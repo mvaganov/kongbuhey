@@ -15,6 +15,11 @@ const { DATA_SCHEMA, decomposeHangul, composeHangul, setFinal, hasBatchim } =
 	(typeof require !== 'undefined' ? require('../core/primitives.js') : window);
 const { VERB_SUFFIX_RULES } =
 	(typeof require !== 'undefined' ? require('../../data/verb_suffix_rules.js') : window);
+const { HANGUL_CONSTANTS: HC } = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js') : window;
+const { conjugateAoStem } = (typeof require !== 'undefined') ? require('../core/stem_engine.js') : window;
+
+const FINAL_SS = 20;                          // jamo index of the final ㅆ: -았/었- fused onto a 아/어 form (배워 -> 배웠)
+const INCHOATIVE_LOGIC = 'change_of_state';   // SemanticData.logic of the -아/어지다 grammar unit
 
 /**
  * Matches conjugated verb ending patterns and recovers the underlying dictionary stem.
@@ -27,6 +32,89 @@ const { VERB_SUFFIX_RULES } =
  * @returns {Object|null} Analysis object or null if no verb match
  */
 function matchVerbSuffix(word, prevWord = "", nextWord = "", index, evaluateSyntaxFrameFn) {
+	const r = matchVerbSuffixRules(word, prevWord, nextWord, index, evaluateSyntaxFrameFn);
+	if (r && r.lexical && r.lexical.unit) return r;
+	return matchByConnectiveStem(word, prevWord, nextWord, index, evaluateSyntaxFrameFn) || r;
+}
+
+/**
+ * The forms the reverse lookup needs, built once per index from the forward conjugator (so every conjugation class in data.js is
+ * covered without per-class rules): ao = 아/어 form -> verb units (배워 -> 배우다, 어때 -> 어떻다), past = that form + ㅆ (배웠, 어땠),
+ * the stand-in verb's forms, the -어지다 auxiliary's forms, and the -어지다 grammar unit.
+ */
+function connectiveStems(index) {
+	if (index._connectiveStems) return index._connectiveStems;
+	const ao = new Map(), past = new Map();
+	const add = (m, k, u) => { if (!m.has(k)) m.set(k, []); if (!m.get(k).includes(u)) m.get(k).push(u); };
+	const pastOf = a => a.slice(0, -1) + setFinal(a.slice(-1), FINAL_SS);
+	const stemOf = v => v.slice(0, -1);
+	for (const units of index.vocabByKo.values()) for (const u of units) {
+		const pos = u[DATA_SCHEMA.PartofSpeech];
+		if (pos !== K.ACTION_VERB && pos !== K.DESCRIPTIVE_VERB) continue;
+		const a = conjugateAoStem(u[DATA_SCHEMA.Korean], u[DATA_SCHEMA.Conjugation]);
+		if (!a) continue;
+		add(ao, a, u);
+		add(past, pastOf(a), u);
+	}
+	const hada = HC.ANALYZER_STAND_IN_VERB, jida = HC.ANALYZER_INCHOATIVE_AUXILIARY;
+	const hAo = conjugateAoStem(hada, K.HADA), jAo = conjugateAoStem(jida);
+	let inchoative = null;
+	for (const u of index.unitById.values()) {
+		const sd = u[DATA_SCHEMA.SemanticData];
+		if (u[DATA_SCHEMA.PartofSpeech] === K.POS_GRAMMAR && sd && sd.logic === INCHOATIVE_LOGIC) { inchoative = u; break; }
+	}
+	index._connectiveStems = {
+		ao, past, hada, inchoative,
+		// [form of the word, the stand-in form that replaces it]: past first (배웠 before 배워), then the 아/어 form
+		stand: { past: pastOf(hAo), ao: hAo },
+		// forms of 지다 after a 아/어 form, each with the stand-in form that replaces it: 졌 -> 했, 져 -> 해, 지 -> 하
+		jida: [[pastOf(jAo), pastOf(hAo)], [jAo, hAo], [stemOf(jida), stemOf(hada)]]
+	};
+	return index._connectiveStems;
+}
+
+/** The rule analysis of `standIn + rest` when it lands on the stand-in verb (its grammar is the ending's grammar), else null. */
+function standInEnding(standIn, rest, prevWord, nextWord, index, evalFn, cs) {
+	if (!rest) return null;
+	const r = matchVerbSuffixRules(standIn + rest, prevWord, nextWord, index, evalFn);
+	return r && r.lexical && r.lexical.text === cs.hada ? r : null;
+}
+
+/**
+ * Reverse lookup for conjugated forms the suffix rules reduce to a verb that does not exist (배워요 -> "뱁다", 다녀요, 어땠어요 ->
+ * "어때다", 더워졌어요 -> "더워져다"): find a known verb's 아/어 form or past form at the start of the word (longest first), analyze
+ * the rest as an ending of the stand-in verb, and put the real verb back. A 지다 form right after the 아/어 form is -어지다
+ * (more grammar, same verb). Runs only after the rules found no known verb, so it never overrides them.
+ */
+function matchByConnectiveStem(word, prevWord, nextWord, index, evalFn) {
+	const cs = connectiveStems(index);
+	for (let len = word.length - 1; len >= 1; len--) {
+		const head = word.slice(0, len), rest = word.slice(len);
+		for (const kind of ['past', 'ao']) {
+			const units = cs[kind].get(head);
+			if (!units) continue;
+			let r = null, extra = null;
+			if (kind === 'ao' && cs.inchoative) {
+				for (const [jForm, hForm] of cs.jida) {
+					if (!rest.startsWith(jForm)) continue;
+					r = standInEnding(hForm, rest.slice(jForm.length), prevWord, nextWord, index, evalFn, cs);
+					if (r) { extra = cs.inchoative; break; }
+				}
+			}
+			if (!r) r = standInEnding(cs.stand[kind], rest, prevWord, nextWord, index, evalFn, cs);
+			if (!r) continue;
+			const [u] = units;   // first verb with this form
+			const grammar = extra ? [{ text: extra[DATA_SCHEMA.Korean], pos: extra[DATA_SCHEMA.PartofSpeech], unit: extra, missing: false,
+				gloss: extra[DATA_SCHEMA.English] }, ...r.grammar] : r.grammar;
+			return { ...r, surface: word, grammar, disambiguation: null,
+				lexical: { text: u[DATA_SCHEMA.Korean], pos: u[DATA_SCHEMA.PartofSpeech], unit: u, missing: false, gloss: u[DATA_SCHEMA.English] } };
+		}
+	}
+	return null;
+}
+
+/** The suffix-rule analysis (VERB_SUFFIX_RULES); matchVerbSuffix adds the connective-stem fallback. */
+function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluateSyntaxFrameFn) {
 	const vocabByKo = index.vocabByKo;
 	const unitById = index.unitById;
 	for (const rule of VERB_SUFFIX_RULES) {

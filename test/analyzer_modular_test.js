@@ -391,6 +391,34 @@ check("analyzing a merged lexical duplicate's spelling yields a live unit, never
 	}
 });
 
+// Connective-stem reverse lookup (verb_morphology matchByConnectiveStem): forms the suffix rules reduced to a non-existent verb.
+check("Connective-stem fallback: contracted 아/어 forms, ㅎ-irregular past and -어지다 after any stem", () => {
+	const idx = analyzer.getIndex();
+	const tok = w => analyzer.analyzeSentence(w + '.', 1, idx).tokens[0];
+	const cases = [
+		['배워요', '배우다', []], ['다녀요', '다니다', []], ['가르쳐요', '가르치다', []], ['마셔요', '마시다', []],
+		['어땠어요', '어떻다', []], ['더워졌어요', '덥다', ['-어지다']], ['많아졌어요', '많다', ['-어지다']],
+		['좋아졌어요', '좋다', ['-어지다']], ['바빠졌어요', '바쁘다', ['-어지다']], ['익숙해지지', '익숙하다', ['-어지다']],
+		['먹어요', '먹다', []], ['갔어요', '가다', []]
+	];
+	for (const [w, lemma, must] of cases) {
+		const t = tok(w);
+		assert.ok(t && t.lexical && t.lexical.unit, `${w}: no known verb`);
+		assert.strictEqual(t.lexical.text, lemma, `${w} -> ${t.lexical.text}, expected ${lemma}`);
+		const g = (t.grammar || []).map(x => x.text);
+		for (const m of must) assert.ok(g.includes(m), `${w}: grammar ${JSON.stringify(g)} lacks ${m}`);
+	}
+});
+
+check("Spaced nouns: a noun written across words joins into one token (spaced or unspaced in data.js)", () => {
+	const idx = analyzer.getIndex();
+	const toks = s => analyzer.analyzeSentence(s, 1, idx).tokens.map(t => `${t.surface}=${t.lexical && t.lexical.text}`);
+	assert.ok(toks('무역 회사에서 일해요.').includes('무역 회사에서=무역 회사'), 'spaced unit 무역 회사');
+	assert.ok(toks('신문 방송학을 전공해요.').includes('신문 방송학을=신문방송학'), 'unspaced unit written with a space');
+	assert.ok(toks('한국 음식을 먹어요.').includes('음식을=음식'), 'two ordinary nouns stay separate');
+	assert.ok(toks('민준 씨, 요즘 어떻게 지내세요?').includes('씨=씨'), 'name suffix 씨 as its own word');
+});
+
 console.log("\n======================================================");
 console.log(`RESULTS: ${passedTests}/${totalTests} tests passed, ${failedTests} failed.`);
 console.log("======================================================");

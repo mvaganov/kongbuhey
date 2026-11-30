@@ -18,6 +18,14 @@
 'use strict';
 
 const HANGUL_CONSTANTS = Object.freeze({
+	// ---- ANALYZER: connective-stem reverse lookup (korean/analyzer/verb_morphology.js matchByConnectiveStem) ----
+
+	// Stand-in verb: an ending after a verb's 아/어 form (배워요, 어땠어요) is analyzed as if it followed this verb's 아/어 form (해요,
+	// 했어요), whose suffix rules cover every ending; the real verb is then put back. Mechanics.
+	ANALYZER_STAND_IN_VERB: '하다',
+	// The auxiliary of -아/어지다: its forms right after a 아/어 form (더워 + 졌어요, 익숙해 + 지지) mark the -어지다 grammar. Mechanics.
+	ANALYZER_INCHOATIVE_AUXILIARY: '지다',
+
 	// ---- SLOT: isUnitEligibleForSlot (korean/generation/verified_sentence_generator.js) ----
 
 	// 개월 (months) is a counter only usable after a number; never fills a non-numeric slot. Data fix: tag counter_numeric_only.

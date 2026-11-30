@@ -406,6 +406,36 @@ function tryMatchMultiWord(rawWords, i, sentenceContext, index) {
 }
 
 /**
+ * A noun written across 2-3 words (longest first), where only the last word carries particles:
+ *   spaced unit:   무역 + 회사에서 -> 무역 회사 (data.js spells it with the space)
+ *   unspaced unit: 신문 + 방송학을 -> 신문방송학 (the book spaces a noun data.js writes as one word)
+ * Words before the last must carry no punctuation (a comma ends the phrase). Returns { token, consumed } or null.
+ */
+const SPACED_NOUN_PUNCT = /[.,!?…:;"'“”‘’()]/;
+function tryMatchSpacedNoun(rawWords, i, sentenceContext, index) {
+	const vocab = index.vocabByKo;
+	const asNoun = u => u && u[DATA_SCHEMA.PartofSpeech] === K.NOUN;
+	for (let n = Math.min(3, rawWords.length - i); n >= 2; n--) {
+		const words = rawWords.slice(i, i + n), heads = words.slice(0, -1), lastWord = words[n - 1];
+		if (heads.some(w => SPACED_NOUN_PUNCT.test(w))) continue;
+		const next = rawWords[i + n] || '';
+		const relabel = (res, unit) => ({ consumed: n, token: { ...res, surface: words.join(' '),
+			lexical: { ...res.lexical, text: unit[DATA_SCHEMA.Korean], pos: unit[DATA_SCHEMA.PartofSpeech], unit, missing: false, gloss: unit[DATA_SCHEMA.English] } } });
+		const last = analyzeSingleToken(lastWord, heads[heads.length - 1], next, sentenceContext, index);
+		if (last && last.lexical && asNoun(last.lexical.unit)) {
+			const unit = (vocab.get([...heads, last.lexical.text].join(' ')) || []).find(asNoun);
+			if (unit) return relabel(last, unit);
+		}
+		const glued = heads.join('');
+		const whole = analyzeSingleToken(glued + lastWord, i > 0 ? rawWords[i - 1] : '', next, sentenceContext, index);
+		if (whole && whole.lexical && asNoun(whole.lexical.unit) && whole.lexical.text.startsWith(glued) && whole.lexical.text.length > glued.length) {
+			return relabel(whole, whole.lexical.unit);
+		}
+	}
+	return null;
+}
+
+/**
  * Analyzes a full Korean sentence, parsing multi-word grammar patterns and single tokens.
  * 
  * @param {string} sentText The sentence text
@@ -438,6 +468,12 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 	let i = 0;
 
 	while (i < rawWords.length) {
+		const nounMatch = tryMatchSpacedNoun(rawWords, i, sentenceContext, index);
+		if (nounMatch) {
+			tokens.push(nounMatch.token);
+			i += nounMatch.consumed;
+			continue;
+		}
 		const mweMatch = tryMatchMultiWord(rawWords, i, sentenceContext, index);
 		if (mweMatch) {
 			tokens.push(mweMatch.token);
@@ -463,6 +499,7 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 if (typeof window !== 'undefined') {
 	window.analyzeSentence = analyzeSentence;
 	window.tryMatchMultiWord = tryMatchMultiWord;
+	window.tryMatchSpacedNoun = tryMatchSpacedNoun;
 	window.isInformalConnective = isInformalConnective;
 }
 
@@ -470,6 +507,7 @@ if (typeof module !== 'undefined' && module.exports) {
 	module.exports = {
 		analyzeSentence,
 		tryMatchMultiWord,
+		tryMatchSpacedNoun,
 		isInformalConnective
 	};
 }

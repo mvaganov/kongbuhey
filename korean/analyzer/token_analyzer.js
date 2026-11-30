@@ -1,6 +1,7 @@
 (function() {
 // Universal Constants
 const { K } = (typeof require !== 'undefined') ? require('../../data/constants.js') : (typeof window !== 'undefined' ? window : {});
+const SPACED_SUFFIX_KIND = 'suffix';   // SemanticData.en.kind of a name suffix that may stand as its own word (씨)
 
 /**
  * korean/analyzer/token_analyzer.js
@@ -303,6 +304,20 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 				} : null
 			};
 		}
+	}
+	// 2.4 A name suffix written as its own word (민준 씨, ...): a Grammar unit whose English is a suffix (SemanticData.en.kind).
+	const spacedSuffix = (index.grammarByKo && index.grammarByKo.get(word) || []).find(u => {
+		const sd = u[DATA_SCHEMA.SemanticData];
+		return sd && sd.en && sd.en.kind === SPACED_SUFFIX_KIND;
+	});
+	if (spacedSuffix) {
+		return {
+			surface: word,
+			category: K.EXACT_LEXICAL,
+			lexical: { text: spacedSuffix[DATA_SCHEMA.Korean], pos: spacedSuffix[DATA_SCHEMA.PartofSpeech], unit: spacedSuffix, gloss: spacedSuffix[DATA_SCHEMA.English] },
+			grammar: [],
+			disambiguation: null
+		};
 	}
 	// 2.5 Noun + Plural suffix -들 (e.g. 친척들, 학생들, 친구들)
 	if (word.endsWith("들") && word.length > 1 && !vocabByKo.has(word + "다")) {

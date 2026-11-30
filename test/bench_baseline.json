@@ -1,30 +1,30 @@
 {
- "savedAt": "2026-11-25T19:00:23.663Z",
- "dataHash": "86ad974d9bb2",
+ "savedAt": "2026-11-30T15:41:22.657Z",
+ "dataHash": "686836d52fc9",
  "timings": {
-  "loadMs": 460,
-  "initMs": 14.4,
+  "loadMs": 92,
+  "initMs": 7.8,
   "coldCard": {
    "n": 76,
-   "mean": 9.2,
-   "p90": 21.7,
-   "max": 125.4
+   "mean": 8.4,
+   "p90": 19.4,
+   "max": 115.8
   },
   "warmCard": {
    "n": 76,
-   "mean": 3.4,
-   "p90": 6.1,
-   "max": 45.8
+   "mean": 3,
+   "p90": 4.3,
+   "max": 39.2
   },
   "availSweep": {
    "slices": 3,
-   "worstSliceMs": 6.6
+   "worstSliceMs": 6.8
   },
   "quizBuild": {
    "n": 60,
-   "mean": 51.8,
-   "p90": 104.5,
-   "max": 396.2
+   "mean": 54.2,
+   "p90": 98.2,
+   "max": 447.7
   }
  },
  "work": {
@@ -627,7 +627,7 @@
   "1465:all": "efc1b7f46968",
   "1465:owned": "5b3e1b2df8e8",
   "1470:all": "1fb1fe078fae",
-  "1470:owned": "e025f4f426d7",
+  "1470:owned": "49451657de57",
   "1475:all": "510fce72aff0",
   "1475:owned": "0382735af53e",
   "1480:all": "5a3fe71f30fe",
