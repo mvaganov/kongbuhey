@@ -2564,7 +2564,23 @@ const KR_EN_languageUnits = [
 	[2041, "근육", "muscle (body part)", N, ["body", HEALTH], "muscle (body)", "", CUSTOM_PASSAGE, 4, UNIVERSAL, "", {"domain":"body","polarity":1,"en":{"lit":"muscle","nat":"muscle","count":"k"}}, ""],
 	[2042, "사상", "thought, ideology, philosophy, ideas", N, [CONCEPT, "intellectual", "philosophy"], "thought, ideology, philosophy", "", CUSTOM_PASSAGE, 5, UNIVERSAL, "", {"domain":"concept","type":"abstract"}, ""],
 	[2043, "울퉁불퉁하다", "to be bumpy, uneven, rugged, rough", DV, ["descriptive_dimension_spatial", "descriptive_appearance", "shape", "description"], "bumpy, uneven, rugged", HADA, CUSTOM_PASSAGE, 5, UNIVERSAL, "{\"subject\":678}", {"domain":"appearance","polarity":"neutral"}, ""],
-	[2044, "놈", "guy, fellow, rascal (vulgar or colloquial)", N, [PERSON, "male", "colloquial"], "guy, fellow, bastard (colloquial)", "", CUSTOM_PASSAGE, 5, UNIVERSAL, "", {"domain":"person","polarity":-1,"en":{"lit":"guy/bastard","nat":"guy, fellow","count":"k"}}, ""]
+	[2044, "놈", "guy, fellow, rascal (vulgar or colloquial)", N, [PERSON, "male", "colloquial"], "guy, fellow, bastard (colloquial)", "", CUSTOM_PASSAGE, 5, UNIVERSAL, "", {"domain":"person","polarity":-1,"en":{"lit":"guy/bastard","nat":"guy, fellow","count":"k"}}, ""],
+	[2045, "스튜어디스", "flight attendant", "Noun", ["person", "profession"], "", "", "class2011", 3, "", "", {"domain":"person","en":{"lit":"flight-attendant","nat":"flight attendant","count":"c"}}, ""],
+	[2046, "글", "writing, text", "Noun", ["writing", "document", "abstract"], "", "", "class2011", 3, "", "", {"domain":"document","en":{"lit":"writing","nat":"writing","count":"u"}}, ""],
+	[2047, "일기", "diary, journal", "Noun", ["object", "writing", "document"], "", "", "class2011", 3, "", "", {"domain":"document","en":{"lit":"diary","nat":"diary","count":"c"}}, ""],
+	[2048, "운동", "exercise", "Noun", ["activity", "sports", "exercise", "health"], "", "", "class2011", 2, "", "", {"domain":"activity","en":{"lit":"exercise","nat":"exercise","count":"u"}}, ""],
+	[2049, "중국어", "Chinese language", "Noun", ["language", "education", "culture", "abstract"], "", "", "class2011", 2, "", "", {"domain":"language","en":{"lit":"Chinese-language","nat":"Chinese","count":"u"}}, ""],
+	[2050, "부산", "Busan", "Noun", ["place", "city"], "", "", "class2011", 2, "", "", {"domain":"place","en":{"lit":"Busan","nat":"Busan","count":"p"},"venue_allowed_verbs":["살다","여행하다","구경하다","일하다","공부하다","생활하다","가다","오다","도착하다","출발하다","떠나다","찍다","다녀오다"]}, ""],
+	[2051, "천문우주학", "astronomy", "Noun", ["concept", "academic", "abstract"], "", "", "class2012", 4, "", "", {"domain":"academic","en":{"lit":"astronomy-and-space-science","nat":"astronomy","count":"u"}}, ""],
+	[2052, "소개", "introduction", "Noun", ["communication", "activity", "abstract"], "", "", "class2012", 3, "", "", {"domain":"communication","en":{"lit":"introduction","nat":"introduction","count":"c"}}, ""],
+	[2053, "자기소개서", "personal statement", "Noun", ["object", "document", "writing"], "", "", "class2012", 4, "", "", {"domain":"document","en":{"lit":"self-introduction-letter","nat":"personal statement","count":"c"}}, ""],
+	[2054, "학습", "learning, study", "Noun", ["academic", "activity", "abstract"], "", "", "class2012", 4, "", "", {"domain":"education","en":{"lit":"learning","nat":"learning","count":"u"}}, ""],
+	[2055, "무역", "trade", "Noun", ["business", "economy", "abstract"], "", "", "class2012", 3, "", "", {"domain":"business","en":{"lit":"trade","nat":"trade","count":"u"}}, ""],
+	[2056, "학당", "language institute, school", "Noun", ["place", "education", "facility", "institution"], "", "", "class2012", 4, "", "", {"domain":"place","en":{"lit":"institute","nat":"institute","count":"c"}}, ""],
+	[2057, "국어", "Korean (national language)", "Noun", ["language", "education", "academic", "abstract"], "", "", "class2012", 3, "", "", {"domain":"language","en":{"lit":"national-language","nat":"Korean","count":"u"}}, ""],
+	[2058, "경영하다", "to manage, run (a business)", "Action Verb", ["transitive_general", "business"], "", "hada", "class2012", 4, "", "", {"domain":"action","req":"object","en":{"lit":"manage","base":"manage","past":"managed"},"collocation_filter":{"anyTag":["commercial","business","facility"],"notTags":["person","time","temporal","food"]}}, ""],
+	[2059, "및", "and (formal, between nouns)", "Adverb", ["conjunction"], "", "", "class2012", 5, "", "", {"domain":"discourse","en":{"lit":"and","nat":"and"}}, ""],
+	[2060, "건강", "health", "Noun", ["health", "abstract"], "", "", "class2011", 2, "", "", {"domain":"health","en":{"lit":"health","nat":"health","count":"u"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

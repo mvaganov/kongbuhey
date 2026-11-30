@@ -127,6 +127,11 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	assert(res.dup === 1, 'a sentence already ingested in the same run is skipped as a duplicate');
 	const turn = Object.values(res.overlay).find(o => o.ko === '밥을 먹어요.');
 	assert(!turn || (turn.enScope === 'turn' && turn.en === 'I go to school and eat.'), 'unequal sentence counts keep the whole turn\'s English (enScope "turn")');
+	assert(vsTune.substituteNames('가나다 씨와 가나 씨', { '가나': '라마', '가나다': '바사' }) === '바사 씨와 라마 씨', 'substituteNames replaces the longest name first');
+	const named = vsTune.pairsToTemplates(vsTune.parsePairsTsv('1\t1-1\tlisten\t1\t\t가나다 씨는 학생이에요.\tX is a student.\n'),
+		{ source: 'testbook', existing, analyzer, index: analyzer.getIndex(), names: { '가나다': '민수' } });
+	const nv = Object.values(named.overlay)[0];
+	assert(nv && nv.ko === '민수 씨는 학생이에요.' && nv.koBook === '가나다 씨는 학생이에요.', '--pairs builds templates on the project name and keeps the book name privately (koBook)');
 }
 
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);

@@ -54,6 +54,8 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   A turn whose Korean and English have equal sentence counts is paired sentence by sentence,
                                   otherwise each sentence keeps the whole turn's English (enScope "turn"). A sentence that
                                   already exists as a template is skipped. S must be a private (course) source, e.g. ylr2u1.
+                                  Book names are replaced by project names first (local/name_substitutions.json, the same
+                                  map test.js Stage 5 uses); the book's spelling stays in the overlay as koBook.
                                   Make the TSV with local/ocr/bilingual.py, then proofread it against the page.
   ingest <file> [--source S]      add one template per line (default source "minimal"); "# ..." lines are comments;
                                   an optional "| 52,459" suffix lists grammar unit ids the line must cover
@@ -1026,13 +1028,19 @@ function parsePairsTsv(content) {
  * Book pairs -> compact template rows with blank private text, plus the overlay entries that hold it. No file writes.
  * existing: hydrated templates (their originalKo includes overlay text), for duplicate detection.
  */
-function pairsToTemplates(rows, { source, existing, analyzer, index }) {
+/** Replace book names with project names (map from local/name_substitutions.json), longest name first. */
+function substituteNames(text, names) {
+	return Object.keys(names || {}).sort((a, b) => b.length - a.length).reduce((t, k) => t.split(k).join(names[k]), String(text || ''));
+}
+
+function pairsToTemplates(rows, { source, existing, analyzer, index, names }) {
 	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
 	const usedIds = new Set(existing.map(t => t.id));
 	let seq = existing.filter(t => t.source === source).length;
 	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0 };
 	for (const r of rows) {
-		const ko = splitSentences(r.ko), en = splitSentences(r.en), perSentence = ko.length === en.length;
+		const ko = splitSentences(substituteNames(r.ko, names)), book = splitSentences(r.ko), en = splitSentences(r.en);
+		const perSentence = ko.length === en.length;
 		const ref = [`p${r.page}`, r.lesson, r.part, r.item, r.speaker].filter(Boolean).join(' ');
 		ko.forEach((text, k) => {
 			if (knownKo.has(text)) { out.dup++; out.log.push(`SKIP dup   ${text}   (= ${knownKo.get(text)})`); return; }
@@ -1044,6 +1052,7 @@ function pairsToTemplates(rows, { source, existing, analyzer, index }) {
 			const label = `[${source} #${seq}]`;
 			tpl.id = id; tpl.title = label; tpl.originalKo = '';
 			out.overlay[id] = { ko: text, title: `${label} ${text}`, en: perSentence ? en[k] : r.en, enScope: perSentence ? 'sentence' : 'turn', ref };
+			if (book.length === ko.length && book[k] !== text) out.overlay[id].koBook = book[k];   // the book's names, kept privately
 			knownKo.set(text, id); usedIds.add(id);
 			out.rows.push(vg.serializeCompactTemplate(tpl));
 			out.accepted++;
@@ -1068,8 +1077,10 @@ function cmdIngestPairs(file, flags) {
 		throw new Error('--pairs needs --source <private course source, e.g. ylr2u1>: book text must stay in local/verified_originals.js');
 	}
 	const analyzer = require('../korean/analyzer/index.js');
+	const namesFile = path.resolve(__dirname, '..', 'local', 'name_substitutions.json');
+	const names = fs.existsSync(namesFile) ? JSON.parse(fs.readFileSync(namesFile, 'utf8')).map : {};
 	const res = pairsToTemplates(parsePairsTsv(fs.readFileSync(path.resolve(file), 'utf8')),
-		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex() });
+		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names });
 	res.log.forEach(l => console.log(l));
 	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates`);
 	if (!res.rows.length || flags['dry-run']) { if (flags['dry-run']) console.log('(dry run: nothing written)'); return; }
@@ -1289,5 +1300,5 @@ module.exports = {
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,
 	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags,
-	splitSentences, parsePairsTsv, pairsToTemplates
+	splitSentences, parsePairsTsv, pairsToTemplates, substituteNames
 };

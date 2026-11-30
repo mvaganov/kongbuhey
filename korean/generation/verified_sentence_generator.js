@@ -918,8 +918,8 @@ function buildSlotFromToken(token, slotIndex) {
 	const origId = lexUnit[DATA_SCHEMA.Id];
 	const origKo = lexUnit[DATA_SCHEMA.Korean];
 	const origEn = lexUnit[DATA_SCHEMA.English];
-	const rawTags = lexUnit[DATA_SCHEMA.SemanticTags];
-	const tags = (rawTags instanceof Set ? Array.from(rawTags) : (Array.isArray(rawTags) ? [...rawTags] : [])).filter(Boolean);
+	// The default filter (the unit's tags minus validator-only tags), so a new template stores no custom tags unless edited.
+	const tags = defaultSlotTags(lexUnit);
 
 	let morphTemplate = "";
 	let inflection = { prefix: "", stemForm: K.NOMINAL, suffix: "" };
