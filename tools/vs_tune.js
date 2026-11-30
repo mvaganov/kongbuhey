@@ -48,6 +48,13 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   (allow: listed units join without the slot's tags; the slot's own word is always in)
                                          gap {class, text, slot?, units?}   (see gap-classes)
   rule-rm <id> <n>                remove rule number n (from \`rules\`)
+  ingest <file> --pairs --source S [--dry-run]   book Korean/English pairs (TSV: page lesson part item speaker ko en;
+                                  "#" lines are comments): one template per Korean sentence; the Korean and the book's
+                                  English go to the private overlay local/verified_originals.js (never the tracked file).
+                                  A turn whose Korean and English have equal sentence counts is paired sentence by sentence,
+                                  otherwise each sentence keeps the whole turn's English (enScope "turn"). A sentence that
+                                  already exists as a template is skipped. S must be a private (course) source, e.g. ylr2u1.
+                                  Make the TSV with local/ocr/bilingual.py, then proofread it against the page.
   ingest <file> [--source S]      add one template per line (default source "minimal"); "# ..." lines are comments;
                                   an optional "| 52,459" suffix lists grammar unit ids the line must cover
 
@@ -324,6 +331,8 @@ function cmdShow(id, flags) {
 	console.log(`${t.id}  [${t.source}]  ${sentenceOf(t)}`);
 	console.log(`grammar units: ${t.grammarUnitIds.map(g => shortUnit(U(g))).join(' ')}`);
 	if (t.english) console.log(`english frame: ${t.english}`);
+	const priv = require('../korean/generation/verified_originals.js').getVerifiedOriginals()[t.id];
+	if (priv && priv.en) console.log(`book english (private, per ${priv.enScope || 'sentence'}): ${priv.en}${priv.ref ? '   [' + priv.ref + ']' : ''}`);
 	t.slots.forEach((s, i) => {
 		const pool = vg.getSlotCandidates(s);
 		const custom = rawCustomTags(id, i);
@@ -994,7 +1003,84 @@ function rowText(row, kmap) {
 	return `[${head},[${row[5].map(slotText).join(',')}]${rest}]`;
 }
 
+/** Why an analyzed sentence made no template: its unrecognized tokens, or the validator/no-predicate case. */
+function rejectReason(analyzed) {
+	const bad = (analyzed.tokens || []).filter(tk => !tk || tk.category === 'unknown' || (tk.lexical && tk.lexical.missing) || (tk.grammar || []).some(g => g.missing));
+	return bad.length ? 'unrecognized: ' + bad.map(b => b.surface || b.text || '?').join(' ') : 'validator rejected / no predicate';
+}
+
+/** Sentences of one turn, Korean or English: split after . ? ! or … (the mark stays with its sentence). */
+function splitSentences(text) {
+	return String(text || '').replace(/\s+/g, ' ').trim().split(/(?<=[.?!…]["”’)]?)\s+/).map(x => x.trim()).filter(Boolean);
+}
+
+/** Rows of a pairs TSV (page lesson part item speaker ko en); "#" lines and rows without Korean are skipped. */
+function parsePairsTsv(content) {
+	return String(content).split(/\r?\n/).map((line, i) => ({ line, n: i + 1 })).filter(x => x.line.trim() && !x.line.startsWith('#')).map(({ line, n }) => {
+		const [page, lesson, part, item, speaker, ko, en] = line.split('\t').map(c => (c || '').trim());
+		return { page, lesson, part, item, speaker, ko, en, n };
+	}).filter(r => r.ko);
+}
+
+/**
+ * Book pairs -> compact template rows with blank private text, plus the overlay entries that hold it. No file writes.
+ * existing: hydrated templates (their originalKo includes overlay text), for duplicate detection.
+ */
+function pairsToTemplates(rows, { source, existing, analyzer, index }) {
+	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
+	const usedIds = new Set(existing.map(t => t.id));
+	let seq = existing.filter(t => t.source === source).length;
+	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0 };
+	for (const r of rows) {
+		const ko = splitSentences(r.ko), en = splitSentences(r.en), perSentence = ko.length === en.length;
+		const ref = [`p${r.page}`, r.lesson, r.part, r.item, r.speaker].filter(Boolean).join(' ');
+		ko.forEach((text, k) => {
+			if (knownKo.has(text)) { out.dup++; out.log.push(`SKIP dup   ${text}   (= ${knownKo.get(text)})`); return; }
+			let id;
+			do { seq++; id = `vs_${source}_${seq}`; } while (usedIds.has(id));
+			const analyzed = analyzer.analyzeSentence(text, seq, index);
+			const tpl = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
+			if (!tpl) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${rejectReason(analyzed)}   [${ref}]`); return; }
+			const label = `[${source} #${seq}]`;
+			tpl.id = id; tpl.title = label; tpl.originalKo = '';
+			out.overlay[id] = { ko: text, title: `${label} ${text}`, en: perSentence ? en[k] : r.en, enScope: perSentence ? 'sentence' : 'turn', ref };
+			knownKo.set(text, id); usedIds.add(id);
+			out.rows.push(vg.serializeCompactTemplate(tpl));
+			out.accepted++;
+			out.log.push(`OK ${id.padEnd(18)} ${tpl.slots.length} slots  ${text}`);
+		});
+	}
+	return out;
+}
+
+/** Append compact rows to the VERIFIED_SENTENCES block of data/verified_sentences.js. */
+function appendTemplateRows(newRows) {
+	const src = readSrc();
+	const kmap = kNameMap(src);
+	const blockStart = src.indexOf('const VERIFIED_SENTENCES = [');
+	const at = src.indexOf('\n];', blockStart);
+	writeSrc(src.slice(0, at) + ',\n' + newRows.map(r => '\t' + rowText(r, kmap)).join(',\n') + src.slice(at));
+}
+
+function cmdIngestPairs(file, flags) {
+	const { isOpenLicensedSource } = require('../korean/generation/verified_originals.js');
+	if (!flags.source || flags.source === true || isOpenLicensedSource(flags.source)) {
+		throw new Error('--pairs needs --source <private course source, e.g. ylr2u1>: book text must stay in local/verified_originals.js');
+	}
+	const analyzer = require('../korean/analyzer/index.js');
+	const res = pairsToTemplates(parsePairsTsv(fs.readFileSync(path.resolve(file), 'utf8')),
+		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex() });
+	res.log.forEach(l => console.log(l));
+	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates`);
+	if (!res.rows.length || flags['dry-run']) { if (flags['dry-run']) console.log('(dry run: nothing written)'); return; }
+	const ta = require('./text_analyzer.js');
+	ta.writeLocalOriginals(res.overlay, ta.LOCAL_ORIGINALS_PATH);   // private text first: a template row never lands without it
+	appendTemplateRows(res.rows);
+	console.log(`appended ${res.rows.length} templates to data/verified_sentences.js; Korean and book English -> local/verified_originals.js`);
+}
+
 function cmdIngest(file, flags) {
+	if (flags.pairs) return cmdIngestPairs(file, flags);
 	const source = flags.source || 'minimal';
 	const lines = fs.readFileSync(path.resolve(file), 'utf8').split(/\r?\n/);
 	const existing = vg.getAllVerifiedSentences();
@@ -1018,8 +1104,7 @@ function cmdIngest(file, flags) {
 		if (!tpl) {
 			seq--;
 			rejected++;
-			const bad = (analyzed.tokens || []).filter(tk => !tk || tk.category === 'unknown' || (tk.lexical && tk.lexical.missing) || (tk.grammar || []).some(g => g.missing));
-			console.log(`REJECT     ${text}   ${bad.length ? 'unrecognized: ' + bad.map(b => b.surface || b.text || '?').join(' ') : 'validator rejected / no predicate'}`);
+			console.log(`REJECT     ${text}   ${rejectReason(analyzed)}`);
 			continue;
 		}
 		tpl.id = id;
@@ -1039,12 +1124,7 @@ function cmdIngest(file, flags) {
 	}
 	console.log(`${newRows.length} accepted, ${rejected} rejected`);
 	if (!newRows.length || flags['dry-run']) { if (flags['dry-run']) console.log('(dry run: nothing written)'); return; }
-	const src = readSrc();
-	const kmap = kNameMap(src);
-	const endMarker = '\n];';
-	const blockStart = src.indexOf('const VERIFIED_SENTENCES = [');
-	const at = src.indexOf(endMarker, blockStart);
-	writeSrc(src.slice(0, at) + ',\n' + newRows.map(r => '\t' + rowText(r, kmap)).join(',\n') + src.slice(at));
+	appendTemplateRows(newRows);
 	console.log(`appended ${newRows.length} templates to data/verified_sentences.js`);
 }
 
@@ -1149,7 +1229,7 @@ function cmdEnStatus(flags) {
 function parseArgs(argv) {
 	const pos = [];
 	const flags = {};
-	const BOOL = new Set(['all', 'check', 'dry-run', 'summary', 'unsure', 'open', 'sync', 'deep', 'by-tag', 'low-yield', 'ok', 'critical-path', 'loosened']);
+	const BOOL = new Set(['all', 'check', 'dry-run', 'summary', 'unsure', 'open', 'sync', 'deep', 'by-tag', 'low-yield', 'ok', 'critical-path', 'loosened', 'pairs']);
 	for (let k = 0; k < argv.length; k++) {
 		const a = argv[k];
 		if (a.startsWith('--')) {
@@ -1208,5 +1288,6 @@ if (require.main === module) {
 module.exports = {
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,
-	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags
+	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags,
+	splitSentences, parsePairsTsv, pairsToTemplates
 };

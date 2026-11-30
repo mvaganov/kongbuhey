@@ -462,6 +462,8 @@ if (require.main === module) {
 
 module.exports = {
 	analyzePassage,
+	writeLocalOriginals,
+	LOCAL_ORIGINALS_PATH,
 	loadVerifiedSentencesFromFile,
 	writeVerifiedSentencesToFile,
 	addVerifiedSentencesToFile,

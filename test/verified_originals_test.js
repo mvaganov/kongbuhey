@@ -105,5 +105,29 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	assert(leaks.length === 0, `no tracked file contains a textbook sentence (${sentences.size} checked)${leaks.length ? ': ' + leaks.join(', ') + ' (file (number of textbook sentences found in it)). Textbook text must stay in gitignored local/. Move it there, or if it is deliberate add the file to KNOWN_LEAKS (allowed count) or to the skip list above.' : ''}`);
 }
 
+// vs_tune ingest --pairs (book Korean/English pairs): rows carry no sentence text; Korean and book English go to the overlay.
+// Fixture text is project-authored (not from a book).
+{
+	const vsTune = require('../tools/vs_tune.js');
+	const vg = require('../korean/generation/verified_sentence_generator.js');
+	const analyzer = require('../korean/analyzer/index.js');
+	assert(JSON.stringify(vsTune.splitSentences('저는 학생이에요. 친구는요?  좋아요!')) === '["저는 학생이에요.","친구는요?","좋아요!"]'
+		&& vsTune.splitSentences('가고 싶었는데…. 네.').length === 2, 'splitSentences splits after . ? ! … and keeps the mark');
+	const rows = vsTune.parsePairsTsv('# comment\n1\t1-1\tlisten\t1(1)\t\t저는 학교에 가요.\tI go to school.\n'
+		+ '1\t1-1\tlisten\t2\t민수\t저는 학교에 가요. 밥을 먹어요.\tI go to school and eat.\n1\t1-1\tlisten\t3\t\t\tEnglish only\n');
+	assert(rows.length === 2 && rows[1].speaker === '민수' && rows[0].en === 'I go to school.', 'parsePairsTsv skips comments and rows without Korean');
+	const existing = vg.getAllVerifiedSentences();
+	const res = vsTune.pairsToTemplates(rows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex() });
+	const ids = Object.keys(res.overlay);
+	assert(res.rows.length === ids.length && res.rows.every(r => r[T.OriginalKo] === '' && /^\[testbook #\d+\]$/.test(r[T.Title])),
+		`--pairs rows have blank OriginalKo and label-only titles (${res.rows.length} rows)`);
+	const first = res.overlay[ids[0]];
+	assert(first && first.ko === '저는 학교에 가요.' && first.en === 'I go to school.' && first.enScope === 'sentence' && first.ref === 'p1 1-1 listen 1(1)',
+		'--pairs overlay keeps the Korean, the paired English (per sentence when counts match) and the page reference');
+	assert(res.dup === 1, 'a sentence already ingested in the same run is skipped as a duplicate');
+	const turn = Object.values(res.overlay).find(o => o.ko === '밥을 먹어요.');
+	assert(!turn || (turn.enScope === 'turn' && turn.en === 'I go to school and eat.'), 'unequal sentence counts keep the whole turn\'s English (enScope "turn")');
+}
+
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);
 process.exit(failed > 0 ? 1 : 0);
