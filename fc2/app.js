@@ -120,7 +120,8 @@ class FC2App {
 			canSpeak: () => 'speechSynthesis' in window,
 			persist: { game: () => this.save(), unit: id => this.saveUnit(id), cell: (id, col, value) => this.saveCell(id, col, value) },
 			onSentences: (id, sentences) => this.prefetchSoon(id, sentences),
-			criticalPath: window.examplesCriticalPath ? (owned, cands, n) => window.examplesCriticalPath(owned, cands, n) : null
+			criticalPath: window.examplesCriticalPath ? (owned, cands, n) => window.examplesCriticalPath(owned, cands, n) : null,
+			bookSources: () => (window.getVerifiedTemplatesShared ? G.bookSources(window.getVerifiedTemplatesShared(), window.isOpenLicensedSource || (() => false)) : [])
 		});
 		this.prog = new Map();   // id -> { score, tier, lastCorrect, lastSeen }
 		this.notes = {};
@@ -132,7 +133,7 @@ class FC2App {
 		this.card = null;
 		this.session = this.newSession();
 		this.editingNotes = false;
-		this.pullPack = '';
+		this.pullPack = G.BOOK_PACK;   // the study focus first (falls back to course order when no book source exists)
 		this.cheat = false; this.cheatMinutes = '60';   // run-time only
 		this.bind();
 		this.ready = this.init();
@@ -295,10 +296,10 @@ class FC2App {
 	}
 
 	renderTabs() {
-		const c = this.counts(), due = c.ripe + c.wilted, qs = this.g.quests;
+		const c = this.counts(), due = c.ripe + c.wilted, qs = this.g.quests, fc = this.core.focusCounts();
 		const claim = qs ? qs.list.filter(q => !q.claimed && q.have >= q.need).length + (!qs.bonus && qs.list.every(q => q.claimed) ? 1 : 0) : 0;
 		const tab = (id, icon, label, badge = '') => `<button type="button" class="tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}"><span>${icon}</span>${label}${badge}</button>`;
-		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', due ? `<em>${due}</em>` : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
+		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', due || (fc && fc.due) ? `<em>${fc && fc.due ? `📖${fc.due} · ` : ''}${due}</em>` : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
 	}
 
 	go(tab) {
@@ -913,7 +914,9 @@ class FC2App {
 		const g = this.g, c = this.counts(), cost = G.pullCost(g), nursery = c.new + c.learning, cap = G.nurseryCap(g), left = this.playableUnits().length - g.owned.length;
 		const { all, next } = this.packsShown();
 		const blocked = !left ? 'Everything is unlocked' : nursery >= cap ? 'Nursery full: establish some units first' : cost > g.coins ? `Need ${fmt(cost - g.coins)} more 냥` : '';
+		const fc = this.core.focusCounts();
 		const packOpts = ['<option value="">Next in course order' + (next ? ` (${escapeHtml(next.name)})` : '') + '</option>']
+			.concat(fc ? [`<option value="${G.BOOK_PACK}" ${this.pullPack === G.BOOK_PACK ? 'selected' : ''}>📖 Book focus: ${escapeHtml(fc.id)} (${fc.left} left, then course order)</option>`] : [])
 			.concat(window.examplesCriticalPath ? [`<option value="${G.EXAMPLES_PACK}" ${this.pullPack === G.EXAMPLES_PACK ? 'selected' : ''}>Examples Critical Path (most new example sentences)</option>`] : [])
 			.concat(all.filter(p => p.owned < p.ids.length).map(p => `<option value="${escapeHtml(p.name)}" ${this.pullPack === p.name ? 'selected' : ''}>${escapeHtml(p.name)} (${p.ids.length - p.owned} left)</option>`)).join('');
 		const nbLv = (g.games || {}).numbers ? 1 : 0;
@@ -1169,6 +1172,7 @@ class FC2App {
 			<section class="panel"><h2>Options</h2>${check('reverse', 'Test the Korean: show English on the front')}
 				<label class="row">Speak the Korean unit ${select('speak', SPEAK_MODES, o.speak)}</label>
 				<label class="row">Example sentences per card ${select('count', [1, 2, 3, 4, 5, 6].map(n => [n, n]), o.count)}</label>
+				${this.core.bookSources().length ? `<label class="row" title="Units of this book chapter (below ★★) come first in Play, and Shop pulls them first">Study focus ${select('focus', [['', `Newest chapter (${escapeHtml(this.core.bookSources().slice(-1)[0].id)})`], ...this.core.bookSources().map(b => [b.id, escapeHtml(b.id)]), ['off', 'Off']], o.focus || '')}</label>` : ''}
 				${check('onlyOwned', 'Build examples only from unlocked units')}<div class="btn-row"><button type="button" class="btn" data-act="names-open">Names in examples (씨)</button></div>${check('audioTrials', 'Listening trials (hear the Korean, pick the meaning)')}${check('sound', 'Sound effects')}${check('haptics', 'Vibration')}</section>
 			<section class="panel"><h2>Data</h2><div class="btn-row"><button type="button" class="btn" data-act="flags-open">Flagged sentences (${this.flags.length})</button>
 				<button type="button" class="btn" data-act="backup-open">Backup / restore</button>

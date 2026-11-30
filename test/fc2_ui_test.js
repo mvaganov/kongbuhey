@@ -91,6 +91,22 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		app.closeModal();
 	});
 
+	await step('study focus: the Shop offers the newest book chapter (selected by default) and the Menu can change it', async () => {
+		app.go('shop');
+		const books = app.core.bookSources();
+		const opt = d.querySelector(`[data-pack] option[value="${G.BOOK_PACK}"]`);
+		assert(!books.length || (opt && opt.selected && /Book focus/.test(opt.textContent)), 'the 📖 Book focus option is offered and selected by default');
+		app.go('menu');
+		const sel = d.querySelector('select[data-opt="focus"]');
+		assert(!books.length || (sel && sel.options.length === books.length + 2), 'the Menu offers Study focus: newest, each book source, off');
+		if (sel) {
+			sel.value = 'off'; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+			assert(app.opts.focus === 'off' && app.core.focusUnits() === null, 'choosing Off turns the focus off');
+			sel.value = ''; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+			assert(app.core.focusUnits() !== null, 'Newest chapter turns it back on');
+		}
+	});
+
 	await step('pull along the Examples Critical Path', async () => {
 		app.go('shop');
 		const opt = d.querySelector(`[data-pack] option[value="${G.EXAMPLES_PACK}"]`);

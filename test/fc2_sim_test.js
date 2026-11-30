@@ -111,6 +111,26 @@ test('Examples Critical Path: monotone, beats course order, pulls through the Sh
 	assert.match(sim.runCommand(api, 'path 3'), /^verified templates usable now: \d+\n +1 /);
 });
 
+test('study focus: the newest book source is the focus; "pull book" unlocks its units first; Play counts them', () => {
+	const s = sim.createSim({ seed: 2 }), core = s.core;
+	core.newGame(false);
+	const books = core.bookSources();
+	assert.ok(books.length >= 1, 'at least one ingested book source');
+	const focus = core.focusUnits();
+	assert.strictEqual(core.focusInfo().id, books[books.length - 1].id, "opts.focus '' = the newest book source");
+	const before = new Set(core.g.owned);
+	const api = sim.makeRunner(s, null);
+	sim.runCommand(api, 'pull book');
+	const got = core.g.owned.filter(id => !before.has(id));
+	assert.ok(got.length > 0 && got.every(id => focus.has(id)), `a book pull takes only focus units while some are left (${got.join(',')})`);
+	const fc = core.focusCounts();
+	assert.ok(fc && fc.due >= got.length && fc.left >= 0, `focus counts: ${JSON.stringify(fc)}`);
+	core.pickCard();
+	assert.ok(core.card && focus.has(core.card.id), 'the first card after a book pull is a focus unit');
+	core.opts.focus = 'off';
+	assert.strictEqual(core.focusUnits(), null, "opts.focus 'off' turns the focus off");
+});
+
 test('inventory slots in the controller: name address, audio card, victory card, retired shelf, sim commands', () => {
 	const G = require('../fc2/game.js'), s = sim.createSim({ seed: 4 }), core = s.core;
 	core.newGame(false);

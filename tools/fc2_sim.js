@@ -9,7 +9,8 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *   run      batch play; prints a compact summary, writes one JSON line per card to --log
  *            --cards N (200)  --days D (3)  --sessions S per day (2)  --policy correct|wrong|mixed (mixed)
  *            --quiz R  share of cards that take a sentence test (0.1)   --pull auto|never (auto)   --sec-per-card S (20)
- *            --pull-from course|examples|<Source> (course): what auto-pulls unlock (examples = the Examples Critical Path)
+ *            --pull-from course|examples|book|<Source> (course): what auto-pulls unlock (examples = the Examples Critical Path,
+ *            book = the study focus: units of the newest book source, opts.focus)
  *            --sentences file.tsv: every distinct example sentence (count, V verified / G generator, template, cards, ko, en),
  *            generator ones first: the file to read in a sentence quality pass (docs: handoff.md "Simulator sentence QA")
  *   step     play by commands: --do "card; answer 1; trial right; status" (or commands from piped stdin, one per line;
@@ -81,7 +82,8 @@ function createSim({ seed = 1, startMs = null, speech = true, opts = null } = {}
 		templateIds: () => templateIds,
 		canSpeak: () => speech,
 		persist: { game() {}, unit() {}, cell() {} },
-		criticalPath: (owned, cands, n) => vg.examplesCriticalPath(owned, cands, n)
+		criticalPath: (owned, cands, n) => vg.examplesCriticalPath(owned, cands, n),
+		bookSources: () => G.bookSources(vg.getVerifiedTemplatesShared(), require('../korean/generation/verified_originals.js').isOpenLicensedSource)
 	});
 	core.opts = { ...DEFAULT_OPTS, ...(opts || {}) };
 	sim.core = core;
@@ -278,7 +280,7 @@ function makeRunner(sim, logPath) {
 		unretire(id) { return core.unretire(Number(id)) ? `returned ${ko(Number(id))}` : 'not on the shelf'; },
 		/** pack: a Source name, "examples" (the Examples Critical Path), "course" or nothing (course order). */
 		pull(pack) {
-			const res = core.pull(pack === 'examples' ? G.EXAMPLES_PACK : pack === 'course' ? null : pack || null);
+			const res = core.pull(pack === 'examples' ? G.EXAMPLES_PACK : pack === 'book' ? G.BOOK_PACK : pack === 'course' ? null : pack || null);
 			if (res.blocked) return `pull blocked: ${res.blocked === 'coins' ? `needs ${G.pullCost(core.g)} coins` : 'nursery full (establish some units first)'}`;
 			if (!res.ids.length) return 'nothing left to pull';
 			stats.pulls.push({ t: new Date(sim.ms).toISOString(), level: core.g.level, ids: res.ids, ko: res.ids.map(ko), cost: res.cost, examples: res.examples });

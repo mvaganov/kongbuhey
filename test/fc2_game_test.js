@@ -84,6 +84,27 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	s.front = [4];
 	assert(G.nextCard(g, units, st, s).mode === 'practice', 'a queued card jumps the line');
 }
+{ // study focus: the newest book source's units below ★★ come before other due units
+	const tpl = (id, source, ids, gr = []) => ({ id, source, slots: ids.map(u => ({ originalUnitId: u })), grammarUnitIds: gr });
+	const books = G.bookSources([tpl('vs_1', 'krx1', [1]), tpl('vs_bookA_1', 'bookA', [10, 11], [50]), tpl('vs_minimal_1', 'minimal', [12]),
+		tpl('vs_bookB_1', 'bookB', [20]), tpl('vs_bookA_2', 'bookA', [11, 13])], src => src === 'minimal');
+	assert(JSON.stringify(books.map(b => [b.id, b.templates, [...b.units]])) === '[["bookA",2,[10,11,50,13]],["bookB",1,[20]]]',
+		'bookSources: ingested (vs_<source>_n) non-open sources in the order added, with slot and grammar units');
+	assert(G.focusSource(books, '').id === 'bookB' && G.focusSource(books, 'bookA').id === 'bookA' && G.focusSource(books, 'off') === null
+		&& G.focusSource([], '') === null, "focusSource: '' = newest, a named source, 'off' = none");
+	const g = G.blankGame(NOW); g.owned = [1, 2, 3, 4];
+	// 1 wilted (not focus), 2 ripe (focus), 3 new (focus), 4 ripe but ★★ (focus)
+	const units = new Map([[1, est(0, 20 * HOUR)], [2, est(0, 5 * HOUR)], [3, unit()], [4, est(2, 80 * HOUR)]]);
+	const st = G.classify(units, g.owned, NOW), s = () => ({ n: 0, due: new Map(), last: null, front: [] });
+	assert(st.get(1) === 'wilted' && st.get(2) === 'ripe' && st.get(4) === 'ripe', 'focus fixture statuses');
+	assert(G.nextCard(g, units, st, s()).id === 1, 'without a focus the wilted card comes first');
+	const focus = new Set([2, 3, 4]);
+	assert(G.nextCard(g, units, st, s(), focus).id === 2 && G.nextCard(g, units, st, s(), focus).book, 'a due focus unit comes before a wilted non-focus unit');
+	st.set(2, 'growing');
+	assert(G.nextCard(g, units, st, s(), focus).id === 3, 'then new focus units, still before the wilted non-focus unit');
+	st.set(3, 'growing');
+	assert(G.nextCard(g, units, st, s(), focus).id === 1, 'a focus unit at ★★ or above does not jump the queue');
+}
 { // trials: the promoting harvest is objective
 	assert(G.isTrial(est(0, 5 * HOUR), 0, 'ripe') && !G.isTrial(est(1, 30 * HOUR), 0, 'ripe') && G.isTrial(est(1, 30 * HOUR), 1, 'ripe') && !G.isTrial(est(0, HOUR), 0, 'growing') && !G.isTrial(est(3, 999 * HOUR), 9, 'wilted'), 'only the promoting review of a ripe unit is a trial');
 	let r = G.answerTrial(est(1, 30 * HOUR), 1, true, NOW, 'ripe');

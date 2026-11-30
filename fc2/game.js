@@ -384,6 +384,34 @@ const rarity = priority => priority >= 5 ? 3 : priority >= 4 ? 2 : priority >= 3
  */
 /** Shop "From" value for the Examples Critical Path (verified_sentence_generator.examplesCriticalPath); not a Source name. */
 const EXAMPLES_PACK = '@examples';
+/** Shop "From" value: the units of the study focus (the newest book source, see bookSources), then course order. */
+const BOOK_PACK = '@book';
+
+/**
+ * Book sources: ingested course text (vs_tune ingest --pairs), one entry per template source in the order the sources were added
+ * (templates are appended, so the last source is the newest chapter). units = every unit the source's templates use (slot words and
+ * grammar). Templates whose id is not vs_<source>_<n> (the original study texts) and open-licensed sources are not book sources.
+ * templates: [{ id, source, slots: [{ originalUnitId }], grammarUnitIds }]; isOpen(source) -> true for tatoeba/minimal.
+ */
+function bookSources(templates, isOpen = () => false) {
+	const bySource = new Map();
+	for (const t of templates || []) {
+		const src = t && t.source;
+		if (!src || isOpen(src) || !String(t.id).startsWith(`vs_${src}_`)) continue;
+		if (!bySource.has(src)) bySource.set(src, { id: src, templates: 0, units: new Set() });
+		const e = bySource.get(src);
+		e.templates++;
+		for (const sl of t.slots || []) if (typeof sl.originalUnitId === 'number') e.units.add(sl.originalUnitId);
+		for (const g of t.grammarUnitIds || []) e.units.add(g);
+	}
+	return [...bySource.values()];
+}
+
+/** The focus source for opts.focus: '' (or missing) = the newest book source, 'off' = none, else that source id. */
+function focusSource(sources, focus) {
+	if (focus === 'off' || !sources || !sources.length) return null;
+	return (focus && sources.find(s => s.id === focus)) || sources[sources.length - 1];
+}
 
 function pickPull(cands, n, rng = Math.random, pack = null) {
 	const sorted = cands.slice().sort((a, b) => ((a.pack === pack ? -1 : packRank(a.pack)) - (b.pack === pack ? -1 : packRank(b.pack)))
@@ -402,25 +430,34 @@ function pickPull(cands, n, rng = Math.random, pack = null) {
  * Next card for the session. st: Map id -> status (classify). s = { n: cards answered, due: Map id -> n at which a learning
  * card returns, last: id just shown, front: [ids queued by the player] }. Returns { id, mode } or null.
  */
-function nextCard(g, units, st, s) {
+function nextCard(g, units, st, s, focus = null) {
 	const not = id => id !== s.last || g.owned.length === 1;
 	while (s.front && s.front.length) { const id = s.front.shift(); if (st.has(id)) return { id, mode: modeOf(st.get(id)) }; }
 	// Focus slots: a focused unit comes up about every T.FOCUS_EVERY cards (the least recently seen one first).
-	const focus = slotUnits(g, 'focus').filter(id => st.has(id) && not(id));
-	if (focus.length && s.n - (s.focusAt === undefined ? -T.FOCUS_EVERY : s.focusAt) >= T.FOCUS_EVERY) {
-		const id = focus.sort((a, b) => ((units.get(a) || {}).lastSeen || 0) - ((units.get(b) || {}).lastSeen || 0))[0];
+	const focusSlot = slotUnits(g, 'focus').filter(id => st.has(id) && not(id));
+	if (focusSlot.length && s.n - (s.focusAt === undefined ? -T.FOCUS_EVERY : s.focusAt) >= T.FOCUS_EVERY) {
+		const id = focusSlot.sort((a, b) => ((units.get(a) || {}).lastSeen || 0) - ((units.get(b) || {}).lastSeen || 0))[0];
 		s.focusAt = s.n;
 		return { id, mode: modeOf(st.get(id)), focus: true };
 	}
-	const by = (want, key) => g.owned.filter(id => want.includes(st.get(id)) && not(id)).sort((a, b) => key(a) - key(b));
+	const by = (want, key, only = null) => g.owned.filter(id => want.includes(st.get(id)) && not(id) && (!only || only.has(id))).sort((a, b) => key(a) - key(b));
 	const dueAt = id => s.due.has(id) ? s.due.get(id) : 0, lc = id => (units.get(id) || {}).lastCorrect || 0, ls = id => (units.get(id) || {}).lastSeen || 0;
 	const learning = by(['learning'], dueAt);
 	if (learning.length && dueAt(learning[0]) <= s.n) return { id: learning[0], mode: 'learn' };
+	// Study focus (the newest book chapter): its reviews and new units come before every other due unit, until they reach
+	// ★★ (T.RETIRE_TIER): words from earlier semesters that the chapter reuses do not jump the queue once they are well known.
+	if (focus && focus.size) focus = new Set([...focus].filter(id => ((units.get(id) || {}).tier || 0) < T.RETIRE_TIER));
+	if (focus && focus.size) {
+		for (const group of [['wilted'], ['ripe'], ['dormant']]) { const l = by(group, lc, focus); if (l.length) return { id: l[0], mode: 'harvest', book: true }; }
+		const freshFocus = g.owned.filter(id => st.get(id) === 'new' && not(id) && focus.has(id));
+		if (freshFocus.length) return { id: freshFocus[0], mode: 'learn', book: true };
+	}
 	for (const group of [['wilted'], ['ripe'], ['dormant']]) { const l = by(group, lc); if (l.length) return { id: l[0], mode: 'harvest' }; }
 	const fresh = g.owned.filter(id => st.get(id) === 'new' && not(id));
 	if (fresh.length) return { id: fresh[0], mode: 'learn' };
 	if (learning.length) return { id: learning[0], mode: 'learn' };
-	const practice = by(['growing'], ls);
+	const inFocus = id => (focus && focus.has(id) ? 0 : 1);
+	const practice = by(['growing'], id => inFocus(id) * 1e12 + ls(id));
 	return practice.length ? { id: practice[0], mode: 'practice' } : null;
 }
 /**
@@ -508,7 +545,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, focusSource, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	nurseryCap, offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

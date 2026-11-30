@@ -89,6 +89,17 @@ Last reviewed 2026-11-22.
   gitignored `local/verified_originals.js` and is overlaid when present; public builds show labels only. Enforced:
   `test/verified_originals_test.js`.
 
+- **Book ingestion** (2026-12-01): `vs_tune ingest <pairs.tsv> --pairs --source <id>` makes one template per Korean sentence of
+  a proofread Korean/English pairs file (OCR: `local/ocr/bilingual.py`). Book names are swapped for project names first
+  (`local/name_substitutions.json`); the Korean, the book's English (`en`, `enScope`, `ref`) and the book spelling (`koBook`) go
+  only to `local/verified_originals.js`. New book templates are locked (an `only` rule per slot = their own word): the book
+  sentence is the product until a tuning batch loosens slots. Enforced: `test/verified_originals_test.js`.
+- **Analyzer fallbacks** (`korean/analyzer`): when the suffix rules reduce a word to a verb that does not exist (배워요 -> "뱁다",
+  어땠어요, 더워졌어요), `matchByConnectiveStem` finds a known verb's 아/어 or past form (built from the forward conjugator
+  `conjugateAoStem`, so every conjugation class is covered) and analyzes the rest as an ending of the stand-in verb 하다; a 지다
+  form after the 아/어 form adds -어지다. `tryMatchSpacedNoun` joins a noun written across 2-3 words (무역 회사에서, 신문 방송학 ->
+  신문방송학). Enforced: `test/analyzer_modular_test.js`.
+
 ## 3. Sentence generation
 Entry point: `shared/sentence_adapter.js generateSentencesForUnit(unitId, count, options)`, which prefers
 `korean/generation/verified_sentence_generator.js` (templates) and falls back to `unit_sentence_generator.js` (free AST generator).
@@ -150,6 +161,11 @@ Rules that keep them exact:
   score/tier ranges, unique owned ids, xp). ~1 s per 200 cards, so use it before asking the owner to play-test.
   Enforced: `test/fc2_sim_test.js` (default: determinism, scripted session, backup round trip, policies, checks; `--full`: 200-card runs
   for every policy with zero check failures).
+- **Study focus** (2026-12-01): `G.bookSources(templates)` groups ingested book templates (`vs_<source>_<n>`, not open-licensed) by
+  source in the order added; `opts.focus` ('' = the newest source, 'off', or a source id) picks one, and its units below ★★ come
+  first in `nextCard` (due reviews, then new units) before every other due unit. Shop "From" `G.BOOK_PACK` (default) pulls focus
+  units in Examples Critical Path order, then course order; the Play badge shows the focus count ("📖n · due"); Menu > Study focus.
+  Simulator: `pull book`, `--pull-from book`. Enforced: `fc2_game_test` (rules), `fc2_sim_test` (controller), `fc2_ui_test` (Shop, Menu).
 - **Examples Critical Path** (`examplesCriticalPath` in `verified_sentence_generator.js`, Shop "From" option `G.EXAMPLES_PACK`, simulator
   `--pull-from examples` / `critical-path`): a verified template is usable when its grammar units are unlocked and each word slot has an
   unlocked unit that fits. The path greedily unlocks the unit with the most progress, where filling one of a template's n missing

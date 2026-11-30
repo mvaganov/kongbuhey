@@ -132,6 +132,25 @@ class FC2Core {
 		for (const id of ids) if (this.units.has(id)) { this.prog.set(id, { ...this.unitOf(id), lastSeen: t }); this.persist.cell(id, 'TimeStampLastSeen', t); }
 	}
 
+	// ---------- study focus (newest book chapter) ----------
+	/** Book sources from the environment (G.bookSources over the templates), computed once: templates do not change at runtime. */
+	bookSources() { if (this._books === undefined) this._books = this.env.bookSources ? this.env.bookSources() : []; return this._books; }
+	/** The focus source ({ id, templates, units }) for opts.focus ('' = newest, 'off', or a source id), or null. */
+	focusInfo() { return G.focusSource(this.bookSources(), this.opts && this.opts.focus); }
+	focusUnits() { const f = this.focusInfo(); return f ? f.units : null; }
+	/** Focus units below ★★ waiting as cards now (reviews due or never answered), and focus units not unlocked yet. */
+	focusCounts(st = this.classify()) {
+		const f = this.focusUnits();
+		if (!f) return null;
+		let due = 0, left = 0;
+		const owned = new Set(this.g.owned);
+		for (const id of f) {
+			if (!owned.has(id)) { if (this.units.has(id)) left++; continue; }
+			if (['wilted', 'ripe', 'dormant', 'new'].includes(st.get(id)) && this.unitOf(id).tier < T.RETIRE_TIER) due++;
+		}
+		return { id: this.focusInfo().id, due, left };
+	}
+
 	// ---------- example sentences ----------
 	templateIds() { return this.env.templateIds ? this.env.templateIds() : null; }
 
@@ -282,7 +301,7 @@ class FC2Core {
 
 	/** The next card (or null when nothing is owned), with its trial and example sentences. */
 	pickCard() {
-		const st = this.classify(), pick = G.nextCard(this.g, this.prog, st, this.session);
+		const st = this.classify(), pick = G.nextCard(this.g, this.prog, st, this.session, this.focusUnits());
 		if (!pick) { this.card = null; return null; }
 		const s = st.get(pick.id), u = this.unitOf(pick.id), trial = G.isTrial(u, this.g.h[pick.id] || 0, s);
 		this.card = { id: pick.id, mode: trial ? 'trial' : pick.mode, st: s, side: 'front', shownAt: this.clock.ms(), trial: trial ? this.buildTrial(pick.id, u.tier) : null, ...this.generateFor(pick.id) };
@@ -444,6 +463,12 @@ class FC2Core {
 			ids = path.ids.slice();
 			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(cands.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
 			examples = { before: path.before, after: path.after };
+		} else if (pack === G.BOOK_PACK) {
+			// Focus units in Examples Critical Path order (the ones that complete the most book sentences), then course order.
+			const focus = this.focusUnits() || new Set(), inFocus = cands.filter(c => focus.has(c.id));
+			ids = this.env.criticalPath && inFocus.length ? this.env.criticalPath(g.owned, inFocus.map(c => c.id), n).ids.slice() : [];
+			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(inFocus.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
+			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(cands.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
 		} else ids = G.pickPull(cands, n, this.rand, pack === G.EXAMPLES_PACK ? null : pack || null);
 		if (!ids.length) return { ids };
 		g.coins -= cost; g.pulls++; g.owned.push(...ids);
