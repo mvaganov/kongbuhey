@@ -86,6 +86,11 @@ const scenes = {
 	'shop': { desc: '3000 냥 and 30 units: the full shop', expect: '[data-act="upgrade"]', setup(app) { reset(app, 3000); own(app, 30); show(app, 'shop'); } },
 	'ascend': { desc: 'Enough stars banked to ascend', expect: '[data-act="ascend"]:not([disabled])', setup(app) { reset(app); own(app, 12).forEach(id => setUnit(app, id, 1, 0, 1)); show(app, 'shop'); } },
 	'levelup': { desc: 'One answer away from a level up', expect: '.k-learn', setup(app) { reset(app); own(app, 6); app.g.xp = G.xpToNext(1) - 1; show(app, 'play'); } },
+	'study': { desc: 'Study tab: the newest study group unlocked, a few new and review units done', expect: '.study-units .su', setup(app) {
+		reset(app); own(app, 6); app.core.setStudy(''); const rows = app.core.studyStatus() || [];
+		rows.filter(r => r.core).slice(0, 3).forEach(r => setUnit(app, r.id, 2)); rows.filter(r => !r.core).slice(0, 4).forEach(r => setUnit(app, r.id, 0, 0, 1, 3));
+		show(app, 'study');
+	} },
 	'names': { desc: 'Menu > Names in examples: course names to tick, your own names to add', expect: '[data-name-id]', setup(app) { reset(app); show(app, 'menu'); app.act('names-open'); } }
 };
 

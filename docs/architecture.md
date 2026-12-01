@@ -161,19 +161,31 @@ Rules that keep them exact:
   score/tier ranges, unique owned ids, xp). ~1 s per 200 cards, so use it before asking the owner to play-test.
   Enforced: `test/fc2_sim_test.js` (default: determinism, scripted session, backup round trip, policies, checks; `--full`: 200-card runs
   for every policy with zero check failures).
-- **Study focus** (2026-12-01): `G.bookSources(templates)` groups ingested book templates (`vs_<source>_<n>`, not open-licensed) by
-  source in the order added; `opts.focus` ('' = the newest source, 'off', or a source id) picks one, and its units below ★★ come
-  first in `nextCard` (due reviews, then new units) before every other due unit. Shop "From" `G.BOOK_PACK` (default) pulls focus
-  units in Examples Critical Path order, then course order; the Play badge shows the focus count ("📖n · due"); Menu > Study focus.
-  Simulator: `pull book`, `--pull-from book`. Enforced: `fc2_game_test` (rules), `fc2_sim_test` (controller), `fc2_ui_test` (Shop, Menu).
+- **Study groups / Study tab** (2026-12-01): a study group is a named list of units to study together, independent of the units'
+  Source column (Source is where a unit entered data.js, often not the chapter that teaches it; chapter ylr2u1 uses 30+ Sources).
+  `data/study_groups.js` holds hand-made groups `{ id, title, templates, core, review }`; `G.studyGroups` merges them with the book
+  sources found in the verified templates (`G.bookSources`: `vs_<source>_<n>`, not open-licensed): a group's units = `core` + `review` +
+  every unit its templates use; a book source without a hand-made group is all core. `opts.study` ('' = newest, 'off', or a group id;
+  older saves' `opts.focus` is read by `G.migrateOpts`) picks one. The 📖 Study tab sets it (`FC2Core.setStudy`) and lists the new
+  (core) and review units (`studyStatus`); tapping one reviews it next. Every unit of the group is unlocked without a pull
+  (`ensureStudyUnlocked`, run with `ensureCoreUnlocked` on load, save and new game; people's names excepted). In `nextCard`, core
+  units come first until `G.studyDone` (★★ or score `T.STUDY_DONE_SCORE` = 5), then review units until established or ★, each due
+  reviews before new ones. The Study tab badge counts study cards waiting. Runtime ingestion of a text (claude/runtime-curriculum-plan.md
+  in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>]`. Enforced: `fc2_game_test` (rules,
+  merge, migration), `fc2_sim_test` (controller), `fc2_ui_test` (Study tab, scene `study`).
+- **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
+- **People's names** (2026-12-01): `G.isNameRow` units (course and custom names) are never pulled or practised (`playableUnits`,
+  `classify` via `nameIds`); old saves that own some keep them owned but unshown. They still appear in example sentences (Menu > Names).
+- **Reversed cards:** `card.rev` is set at pick time (`reversedFor`): English on the front with `opts.reverse`, or with `opts.reverseKnown`
+  (default on) once the unit's score is `T.ESTABLISHED`+. The view reads `cardRev()`, never `opts.reverse` directly.
 - **Examples Critical Path** (`examplesCriticalPath` in `verified_sentence_generator.js`, Shop "From" option `G.EXAMPLES_PACK`, simulator
   `--pull-from examples` / `critical-path`): a verified template is usable when its grammar units are unlocked and each word slot has an
   unlocked unit that fits. The path greedily unlocks the unit with the most progress, where filling one of a template's n missing
   requirements is worth 4^(1-n). From the core grammar: 23 usable templates after 40 unlocks and 204 after 300 (course order: 1 and 1).
   Enforced: `test/fc2_sim_test.js` (monotone, beats course order, pulls through the controller), fc2 UI test (Shop option, reveal).
 - **Inventory slots** (2026-11-26): one slot per level above 1 (`G.slotsOf` grows `g.slots` on read, so old saves need no migration; slots
-  never shrink). An empty slot is specialized once (`T.SLOT_KINDS`: retired shelf, focus, audio, sparkle, name, victory, freeze); the Shop's
-  Unspecialize resets one for rising coins. Rules in `game.js` (`specialize`, `retire`, `touchStreak` freezes, focus in `nextCard`,
+  never shrink). An empty slot is specialized once (`T.SLOT_KINDS`: retired shelf, spotlight (was "focus" before 2026-12-01; `slotsOf` renames old saves), audio, sparkle, name, victory, freeze); the Shop's
+  Unspecialize resets one for rising coins. Rules in `game.js` (`specialize`, `retire`, `touchStreak` freezes, spotlight in `nextCard`,
   `addressable`/`addressSentence`), actions in `FC2Core` (`retire` removes the unit from `classify()`, so it never comes up as a card and is not
   credited by sentence tests; `addressOne` turns one addressable example into "Name 씨, ..." and `buildSentenceTest` addresses the wrong
   answers the same way; `pickCard` sets `card.listen` / `card.victory`). Sim: `slot`, `retire`, `unretire` commands. Tests: `fc2_game_test`

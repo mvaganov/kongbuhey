@@ -56,7 +56,8 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 	await step('boot', async () => {
 		assert(app.debug === '' && !d.querySelector('#modal').classList.contains('hidden'), '?debug opens the scene list');
 		app.closeModal();
-		assert(d.querySelectorAll('#tabs .tab').length === 5 && d.querySelector('#screen .play-big, #screen [data-act="tab"]'), 'boots to a Map with five tabs and an empty-state call to action');
+		const tabs = app.core.studyGroups().length ? 6 : 5;   // the 📖 Study tab exists when a study group does
+		assert(d.querySelectorAll('#tabs .tab').length === tabs && d.querySelector('#screen .play-big, #screen [data-act="tab"]'), `boots to a Map with ${tabs} tabs and a call to action`);
 	});
 
 	await step('build stamp', async () => {
@@ -85,26 +86,36 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 	await step('pull', async () => {
 		app.go('shop');
 		const coins0 = app.g.coins, owned0 = app.g.owned.length;
-		assert(owned0 > 0 && app.g.owned.every(id => app.units.get(id)[w.DATA_SCHEMA.SemanticData].alwaysUnlocked), 'a new game starts with only the always-unlocked core units (~아요, ~습니다, 은/는, 이/가, 을/를)');
+		const study = app.core.studyUnits() || new Set();
+		assert(owned0 > 0 && app.g.owned.every(id => app.units.get(id)[w.DATA_SCHEMA.SemanticData].alwaysUnlocked || study.has(id)), 'a new game starts with the always-unlocked core units (~아요, ~습니다, 은/는, 이/가, 을/를) and the Study tab\'s group');
 		click('[data-act="pull"]');
 		assert(app.g.owned.length === owned0 + G.pullSize(app.g) && app.g.pulls === 1 && app.g.coins === coins0, 'the first pull is free and unlocks a pack of units');
 		app.closeModal();
 	});
 
-	await step('study focus: the Shop offers the newest book chapter (selected by default) and the Menu can change it', async () => {
-		app.go('shop');
-		const books = app.core.bookSources();
-		const opt = d.querySelector(`[data-pack] option[value="${G.BOOK_PACK}"]`);
-		assert(!books.length || (opt && opt.selected && /Book focus/.test(opt.textContent)), 'the 📖 Book focus option is offered and selected by default');
+	await step('study group: the Study tab sets the group, unlocks it at once and lists its new and review units', async () => {
+		const groups = app.core.studyGroups();
+		if (!groups.length) return;
+		assert(!d.querySelector(`[data-pack] option[value="${G.BOOK_PACK}"]`), 'the Shop does not pull the study group (the Study tab unlocks it)');
 		app.go('menu');
-		const sel = d.querySelector('select[data-opt="focus"]');
-		assert(!books.length || (sel && sel.options.length === books.length + 2), 'the Menu offers Study focus: newest, each book source, off');
-		if (sel) {
-			sel.value = 'off'; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
-			assert(app.opts.focus === 'off' && app.core.focusUnits() === null, 'choosing Off turns the focus off');
-			sel.value = ''; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
-			assert(app.core.focusUnits() !== null, 'Newest chapter turns it back on');
-		}
+		assert(!d.querySelector('select[data-opt="focus"], select[data-opt="study"]'), 'the Menu has no study select');
+		app.go('study');
+		const sel = d.querySelector('select[data-study]');
+		assert(sel && sel.options.length === groups.length + 2, 'the Study tab offers: newest, each group, off');
+		sel.value = ''; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+		const f = app.core.studyInfo(), names = app.core.nameIds();
+		assert(f && [...f.units].filter(id => app.units.has(id) && !names.has(id)).every(id => app.g.owned.includes(id)), 'choosing a group unlocks all its units (no pull)');
+		const lists = d.querySelectorAll('.study-units'), rows = d.querySelectorAll('.study-units .su');
+		assert(lists.length === 2 && rows.length === app.core.studyStatus().length, 'the tab lists the new units and the review units');
+		const id = Number(rows[0].dataset.id);
+		assert(f.core.has(id), 'new units are listed first');
+		click(`.study-units .su[data-id="${id}"]`);
+		assert(app.tab === 'play' && app.card && app.card.id === id, 'tapping a unit reviews it next');
+		app.go('study');
+		const off = d.querySelector('select[data-study]');
+		off.value = 'off'; off.dispatchEvent(new w.Event('change', { bubbles: true }));
+		assert(app.opts.study === 'off' && app.core.studyUnits() === null && !d.querySelector('.study-units'), 'Off turns the study group off');
+		app.card = null; app.go('map');   // the group's units stay unlocked: the sentence-test steps below use its book examples
 	});
 
 	await step('pull along the Examples Critical Path', async () => {
@@ -180,6 +191,9 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		click(`[data-act="stest-pick"][data-i="${app.stest.choices.findIndex(c => c.ok)}"]`);
 		const chips = await until(() => d.querySelectorAll('.bchip').length >= 1);
 		assert(chips, 'a right answer shows the sentence-clear chips');
+		const cardEl = d.querySelector('#card');
+		assert(app.card.id === id && cardEl.classList.contains('back') && cardEl.querySelector('.unit-en') && !d.querySelector('.scorebar'),
+			'during the bonus show the card is turned to its back (meaning visible), with no score buttons');
 		const moved = await until(() => app.card && app.card.id !== id && !app.card.done);
 		assert(moved && app.g.totals.answers - answers === 3 + 2 * others && app.g.coins > coins0 && app.g.xp + app.g.level * 1000 > xp0, 'a right answer gives the card unit 3 correct answers and every other unit 2, then moves on');
 		showTestable();
@@ -613,11 +627,11 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		app.renderTabs(); app.go('slots');
 		const n = app.core.slots().length;
 		assert(n >= 4 && d.querySelectorAll('#screen .slot.empty').length === n && d.querySelector('#tabs [data-tab="slots"] em'), 'the Slots tab lists one empty slot per level above 1, with a badge');
-		click('[data-act="slot-spec"][data-i="0"][data-kind="focus"]');
+		click('[data-act="slot-spec"][data-i="0"][data-kind="spotlight"]');
 		click('[data-act="slot-spec"][data-i="1"][data-kind="retired"]');
 		click('[data-act="slot-spec"][data-i="2"][data-kind="victory"]');
 		click('[data-act="slot-spec"][data-i="3"][data-kind="sparkle"]');
-		assert(app.core.slots()[0].kind === 'focus' && app.core.slots()[1].kind === 'retired' && !d.querySelector('[data-act="slot-spec"][data-kind="retired"]'), 'choosing a job specializes a slot; only one retired shelf');
+		assert(app.core.slots()[0].kind === 'spotlight' && app.core.slots()[1].kind === 'retired' && !d.querySelector('[data-act="slot-spec"][data-kind="retired"]'), 'choosing a job specializes a slot; only one retired shelf');
 		d.querySelector('[data-slot-text="2"]').value = '<b class="yay">Done!</b>';
 		click('[data-act="slot-text"][data-i="2"]'); click('[data-act="slot-preview"][data-i="2"]');
 		assert(d.querySelector('#modal .victory b.yay'), 'a victory card shows the player\'s own HTML');

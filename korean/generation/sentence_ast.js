@@ -402,7 +402,10 @@ function splitNounAndParticleSegments(surfaceKo, nounUnit, particleUnit, role) {
 	}
 
 	// the noun is not spelled out ("1년쯤" for 년, a numeric phrase): split off a particle form that ends the word
-	const forms = String(particleUnit[DATA_SCHEMA.Korean] || "").split("/").map(f => f.replace(/[\s~\-()]/g, "")).filter(Boolean);
+	// "(이)라고" is both "이라고" and "라고": an optional part in parentheses is tried with and without
+	const forms = String(particleUnit[DATA_SCHEMA.Korean] || "").split("/")
+		.flatMap(f => [f.replace(/\(([^)]*)\)/g, "$1"), f.replace(/\([^)]*\)/g, "")])
+		.map(f => f.replace(/[\s~-]/g, "")).filter(Boolean);
 	const form = forms.filter(f => surfaceKo.length > f.length && surfaceKo.endsWith(f)).sort((a, b) => b.length - a.length)[0];
 	if (form) {
 		return [

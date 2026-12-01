@@ -121,19 +121,20 @@ class FC2App {
 			persist: { game: () => this.save(), unit: id => this.saveUnit(id), cell: (id, col, value) => this.saveCell(id, col, value) },
 			onSentences: (id, sentences) => this.prefetchSoon(id, sentences),
 			criticalPath: window.examplesCriticalPath ? (owned, cands, n) => window.examplesCriticalPath(owned, cands, n) : null,
-			bookSources: () => (window.getVerifiedTemplatesShared ? G.bookSources(window.getVerifiedTemplatesShared(), window.isOpenLicensedSource || (() => false)) : [])
+			bookSources: () => (window.getVerifiedTemplatesShared ? G.bookSources(window.getVerifiedTemplatesShared(), window.isOpenLicensedSource || (() => false)) : []),
+			studyGroups: () => window.KB_STUDY_GROUPS || []
 		});
 		this.prog = new Map();   // id -> { score, tier, lastCorrect, lastSeen }
 		this.notes = {};
 		const savedOpts = ls.get(LS + 'opts', {});
 		if (savedOpts.v !== 2) { savedOpts.onlyOwned = true; savedOpts.v = 2; }   // v2: examples from unlocked units only is the default
-		this.opts = { ...DEFAULT_OPTS, ...savedOpts };
+		this.opts = { ...DEFAULT_OPTS, ...G.migrateOpts(savedOpts) };
 		this.flags = ls.get(LS + 'flags', []);
 		this.tab = 'map';
 		this.card = null;
 		this.session = this.newSession();
 		this.editingNotes = false;
-		this.pullPack = G.BOOK_PACK;   // the study focus first (falls back to course order when no book source exists)
+		this.pullPack = '';   // course order (the study group is unlocked by the Study tab, not pulled)
 		this.cheat = false; this.cheatMinutes = '60';   // run-time only
 		this.bind();
 		this.ready = this.init();
@@ -296,10 +297,10 @@ class FC2App {
 	}
 
 	renderTabs() {
-		const c = this.counts(), due = c.ripe + c.wilted, qs = this.g.quests, fc = this.core.focusCounts();
+		const c = this.counts(), due = c.ripe + c.wilted, qs = this.g.quests, fc = this.core.studyCounts();
 		const claim = qs ? qs.list.filter(q => !q.claimed && q.have >= q.need).length + (!qs.bonus && qs.list.every(q => q.claimed) ? 1 : 0) : 0;
 		const tab = (id, icon, label, badge = '') => `<button type="button" class="tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}"><span>${icon}</span>${label}${badge}</button>`;
-		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', due || (fc && fc.due) ? `<em>${fc && fc.due ? `📖${fc.due} · ` : ''}${due}</em>` : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
+		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', due ? `<em>${due}</em>` : '') + (this.core.studyGroups().length ? tab('study', '📖', 'Study', fc && fc.due ? `<em>${fc.due}</em>` : '') : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
 	}
 
 	go(tab) {
@@ -317,7 +318,7 @@ class FC2App {
 	renderScreen(animate) {
 		const el = this.$('#screen'), y = el.scrollTop;
 		el.className = 'tab-' + this.tab;
-		el.innerHTML = this.tab === 'map' ? this.mapHtml() : this.tab === 'play' ? this.playHtml() : this.tab === 'shop' ? this.shopHtml() : this.tab === 'slots' ? this.slotsHtml() : this.menuHtml();
+		el.innerHTML = this.tab === 'map' ? this.mapHtml() : this.tab === 'play' ? this.playHtml() : this.tab === 'shop' ? this.shopHtml() : this.tab === 'slots' ? this.slotsHtml() : this.tab === 'study' ? this.studyHtml() : this.menuHtml();
 		if (animate) { el.classList.add('enter'); el.scrollTop = 0; } else el.scrollTop = y;
 	}
 
@@ -527,6 +528,10 @@ class FC2App {
 	}
 	/** Units that can be pulled, owned and shown: everything except runtime custom names. */
 	playableUnits() { return this.core.playableUnits(); }
+	/** English on the front of the current card (set when it was picked: opts.reverse, or reverseKnown for an established unit). */
+	cardRev() { const k = this.card; return k && k.rev !== undefined ? k.rev : Boolean(this.opts.reverse); }
+	/** Owned units that count (old saves may own people's names, which are no longer practised). */
+	ownedPlayable() { const names = this.core.nameIds(); return this.g.owned.filter(id => !names.has(id)).length; }
 
 	namesHtml(msg = '') {
 		const nm = G.normalizeNames(this.opts.names), off = new Set(nm.off);
@@ -691,7 +696,7 @@ class FC2App {
 			if (!this.card || this.card.id !== id || this.stest) return;
 			const s = todo.shift();
 			if (!s) return;
-			const rev = this.opts.reverse, key = `${rev}|${this.g.owned.length}`;
+			const rev = this.cardRev(), key = `${rev}|${this.g.owned.length}`;
 			if (!(s.preTest && s.preTest.key === key)) { try { s.preTest = { key, choices: this.buildSentenceTest(s, rev, id) }; } catch (_) { /* built on tap instead */ } }
 			setTimeout(step, 80);
 		};
@@ -702,7 +707,7 @@ class FC2App {
 		const m = this.opts.speak, k = this.card;
 		if (!k || k.side !== side) return;
 		const t = k.mode === 'trial' && !k.done ? k.trial.type : k.listen && side === 'front' ? 'listen' : '';   // a listening trial always speaks; a recall trial never gives the Korean away
-		if (t === 'recall' || (t !== 'listen' && (m === 'none' || (m !== 'both' && m !== side) || (side === 'front' && this.opts.reverse && !t)))) return;
+		if (t === 'recall' || (t !== 'listen' && (m === 'none' || (m !== 'both' && m !== side) || (side === 'front' && this.cardRev() && !t)))) return;
 		window.speakKorean(this.units.get(this.card.id)[C.Korean]);
 	}
 
@@ -730,7 +735,7 @@ class FC2App {
 	}
 
 	cardHtml() {
-		const k = this.card, u = this.units.get(k.id), p = this.unitOf(k.id), rev = this.opts.reverse, rar = G.rarity(u[C.PriorityScore]);
+		const k = this.card, u = this.units.get(k.id), p = this.unitOf(k.id), rev = this.cardRev(), rar = G.rarity(u[C.PriorityScore]);
 		const head = `<div class="card-tags"><span class="pill r${rar}">${RARITY[rar]}</span><span class="pill">${STARS[p.tier]}</span><span class="pill">${escapeHtml(u[C.Source])}</span></div>`;
 		const regen = '<div class="regen-row"><button type="button" class="btn ghost" data-act="regen">↻ New examples</button><button type="button" class="btn ghost" data-act="slot-pick" aria-label="Slots" title="Put this unit in a slot">🎒</button><button type="button" class="btn ghost" data-act="vq-open" aria-label="Sentence queue" title="Which verified sentences fit this unit, and in what order they come up">☰ Queue</button></div>';
 		if (k.mode === 'trial' && k.side === 'front') return this.trialHtml();
@@ -910,13 +915,46 @@ class FC2App {
 	// ---------- shop ----------
 	pullCandidates() { return this.core.pullCandidates(); }
 
+	/** The Study tab's select: set the study group, unlock its units, save. */
+	studySet(v) {
+		const r = this.core.setStudy(v);
+		ls.set(LS + 'opts', this.opts);
+		this.save();
+		this.renderTabs(); this.renderScreen(false);
+		this.toast(r.id ? `📖 Study: ${r.id}${r.added ? ` · ${r.added} units unlocked` : ''}` : 'Study off');
+	}
+
+	/**
+	 * Study tab: choose the study group (data/study_groups.js, or a book chapter), see its progress and units. Choosing unlocks every
+	 * unit at once. New (core) units come first in Play until ★★ or score 5; review units until established.
+	 */
+	studyHtml() {
+		const groups = this.core.studyGroups(), f = this.core.studyInfo(), cur = this.opts.study || '';
+		const opts = [['', `Newest (${groups.length ? groups[groups.length - 1].title : '-'})`], ...groups.map(b => [b.id, b.title]), ['off', 'Off']]
+			.map(([v, l]) => `<option value="${escapeHtml(v)}" ${cur === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('');
+		const pick = `<label class="row">Study <select data-study>${opts}</select></label>`;
+		const rules = `<p class="muted">Every unit of the group is unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the group uses that you should know already) until they are established (score ${T.ESTABLISHED}).</p>`;
+		if (!f) return `<section class="panel"><h2>📖 Study</h2>${pick}${rules}<p class="muted">Off: Play goes by the usual order.</p></section>`;
+		const rows = this.core.studyStatus(), fc = this.core.studyCounts();
+		const bar = (label, list) => { const done = list.filter(r => r.done).length, pct = list.length ? Math.round(100 * done / list.length) : 0;
+			return `<div class="lvl wide"><b>${label} ${done} / ${list.length}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`; };
+		const item = r => {
+			const u = this.units.get(r.id);
+			return `<li class="su${r.done ? ' done' : ''}" data-act="study-review" data-id="${r.id}" title="Review this unit next"><b>${escapeHtml(u[C.Korean])}</b><small>${escapeHtml(u[C.English])}</small>
+				<span class="pill">${r.done ? '✓ done' : STATUS_LABEL[r.st] || r.st}</span><span class="pill">${STARS[r.tier]} · ${r.score}</span></li>`;
+		};
+		const core = rows.filter(r => r.core), review = rows.filter(r => !r.core);
+		return `<section class="panel"><h2>📖 ${escapeHtml(f.title)}</h2>${pick}${bar('New', core)}${bar('Review', review)}
+			<div class="btn-row"><button type="button" class="btn primary wide" data-act="tab" data-tab="play">▶ Study${fc && fc.due ? ` (${fc.due} waiting)` : ''}</button></div>${rules}</section>
+			${core.length ? `<section class="panel"><h2>New in this group</h2><ul class="study-units">${core.map(item).join('')}</ul></section>` : ''}
+			${review.length ? `<section class="panel"><h2>Review</h2><ul class="study-units">${review.map(item).join('')}</ul></section>` : ''}`;
+	}
+
 	shopHtml() {
-		const g = this.g, c = this.counts(), cost = G.pullCost(g), nursery = c.new + c.learning, cap = G.nurseryCap(g), left = this.playableUnits().length - g.owned.length;
+		const g = this.g, cost = G.pullCost(g), left = this.playableUnits().length - this.ownedPlayable();
 		const { all, next } = this.packsShown();
-		const blocked = !left ? 'Everything is unlocked' : nursery >= cap ? 'Nursery full: establish some units first' : cost > g.coins ? `Need ${fmt(cost - g.coins)} more 냥` : '';
-		const fc = this.core.focusCounts();
+		const blocked = !left ? 'Everything is unlocked' : cost > g.coins ? `Need ${fmt(cost - g.coins)} more 냥` : '';
 		const packOpts = ['<option value="">Next in course order' + (next ? ` (${escapeHtml(next.name)})` : '') + '</option>']
-			.concat(fc ? [`<option value="${G.BOOK_PACK}" ${this.pullPack === G.BOOK_PACK ? 'selected' : ''}>📖 Book focus: ${escapeHtml(fc.id)} (${fc.left} left, then course order)</option>`] : [])
 			.concat(window.examplesCriticalPath ? [`<option value="${G.EXAMPLES_PACK}" ${this.pullPack === G.EXAMPLES_PACK ? 'selected' : ''}>Examples Critical Path (most new example sentences)</option>`] : [])
 			.concat(all.filter(p => p.owned < p.ids.length).map(p => `<option value="${escapeHtml(p.name)}" ${this.pullPack === p.name ? 'selected' : ''}>${escapeHtml(p.name)} (${p.ids.length - p.owned} left)</option>`)).join('');
 		const nbLv = (g.games || {}).numbers ? 1 : 0;
@@ -930,7 +968,7 @@ class FC2App {
 			return `<button type="button" class="btn cos${on ? ' on' : ''}" data-act="cosmetic" data-kind="${kind}" data-key="${key}" ${!has && price > g.coins ? 'disabled' : ''}>${name}<small>${on ? 'equipped' : has ? 'owned' : fmt(price) + ' 냥'}</small></button>`;
 		}).join('');
 		return `<section class="panel pull"><h2>Pull new units</h2>
-				<p class="muted">Reveals ${G.pullSize(g)} units: in course order (easiest first), from one pack, or along the Examples Critical Path (the units that make the most textbook example sentences usable). Nursery ${nursery}/${cap}.</p>
+				<p class="muted">Reveals ${G.pullSize(g)} units: in course order (easiest first), from one pack, or along the Examples Critical Path (the units that make the most textbook example sentences usable).</p>
 				<label class="row">From <select data-pack>${packOpts}</select></label>
 				<button type="button" class="btn primary wide pull-btn" data-act="pull" ${blocked ? 'disabled' : ''}>✨ Pull ×${G.pullSize(g)} <small>${cost ? fmt(cost) + ' 냥' : 'FREE'}</small></button>
 				${blocked ? `<p class="muted center">${blocked}</p>` : ''}</section>
@@ -998,7 +1036,7 @@ class FC2App {
 	sentenceTest(i) {
 		const k = this.card, s = k && k.sentences[i];
 		if (!s || k.done || k.side !== 'front') return;
-		const rev = this.opts.reverse, pre = s.preTest, choices = pre && pre.key === `${rev}|${this.g.owned.length}` && pre.choices ? pre.choices : this.buildSentenceTest(s, rev);
+		const rev = this.cardRev(), pre = s.preTest, choices = pre && pre.key === `${rev}|${this.g.owned.length}` && pre.choices ? pre.choices : this.buildSentenceTest(s, rev);
 		s.preTest = null;   // each quiz is fresh: the next tap builds (or prefetches) a new one
 		if (!choices) { this.toast(this.core.glossOk(s) ? 'No quick test for this sentence. Try ↻ New examples' : 'No quick test yet: this example\'s English is not written. Try ↻ New examples'); FX.sfx('deny'); return; }
 		this.stest = { k, s, choices, rev, done: false, picked: -1, readyAt: this.clock.ms() + this.STEST_GUARD_MS };
@@ -1050,10 +1088,22 @@ class FC2App {
 		const el = this.$('#card');
 		const res = this.core.answerSentence(s, ok, { settled: r => this.settleEffects(r, ok ? 1 : -1, el) });
 		if (!ok) { this.advance(res.settledOut); return; }
+		this.showBackSettled(el);   // the answer is in: show the meaning while the bonus counts up, to confirm it
 		const delay = res.settledOut, total = this.bonusShow(el, res.rows, res.coins, res.xp);
 		if (res.ups) setTimeout(() => this.levelUp(), delay + 500);
 		this.updateHud();
 		this.advance(Math.max(delay, total));
+	}
+
+	/** Turn a settled card to its back in place (same element, so the bonus effects stay anchored; no score bar: it is answered). */
+	showBackSettled(el) {
+		const k = this.card;
+		if (!k || !el || k.side !== 'front' || k.mode === 'trial') return;
+		k.side = 'back';
+		el.innerHTML = this.cardHtml();
+		el.classList.remove('front');
+		el.classList.add('back', 'flip');
+		this.maybeSpeak('back');
 	}
 
 	/** One right answer for a unit that is not the card being settled: everything an answer pays, without per-answer effects. */
@@ -1165,14 +1215,13 @@ class FC2App {
 		const select = (key, list, cur) => `<select data-opt="${key}">${list.map(([v, l]) => `<option value="${v}" ${String(cur) === String(v) ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 		const check = (key, label) => `<label class="row"><input type="checkbox" data-opt="${key}" ${o[key] ? 'checked' : ''}> ${label}</label>`;
 		const stars = g.owned.reduce((n, id) => n + this.unitOf(id).tier, 0);
-		return `<section class="panel"><h2>Progress</h2><table class="kv"><tr><th>Units unlocked</th><td>${g.owned.length} / ${this.playableUnits().length}</td></tr><tr><th>Stars · trials passed</th><td>${stars} ★ · ${fmt(t.trials || 0)}</td></tr><tr><th>Seals</th><td>${g.seals || 0} (+${Math.round((G.sealMult(g) - 1) * 100)}% coins)</td></tr>
+		return `<section class="panel"><h2>Progress</h2><table class="kv"><tr><th>Units unlocked</th><td>${this.ownedPlayable()} / ${this.playableUnits().length}</td></tr><tr><th>Stars · trials passed</th><td>${stars} ★ · ${fmt(t.trials || 0)}</td></tr><tr><th>Seals</th><td>${g.seals || 0} (+${Math.round((G.sealMult(g) - 1) * 100)}% coins)</td></tr>
 				<tr><th>Growing / ripe / wilted</th><td>${c.growing} / ${c.ripe} / ${c.wilted + c.dormant}</td></tr><tr><th>Answers · harvests · rounds</th><td>${fmt(t.answers)} · ${fmt(t.harvests)} · ${fmt(t.rounds)}</td></tr>
 				<tr><th>Coins earned</th><td>${fmt(t.earned)} 냥</td></tr><tr><th>Day streak</th><td>${g.streak.n} (+${Math.round((G.streakMult(g) - 1) * 100)}% coins)</td></tr>
 				${window.examplesCriticalPath ? '<tr title="Textbook (📖) example sentences your unlocked units can fully build. Shop > From > Examples Critical Path raises it fastest."><th>Verified example sentences ready</th><td id="ex-usable">…</td></tr>' : ''}</table></section>
-			<section class="panel"><h2>Options</h2>${check('reverse', 'Test the Korean: show English on the front')}
+			<section class="panel"><h2>Options</h2>${check('reverse', 'Test the Korean: show English on the front')}${check('reverseKnown', 'Once a unit is established (score 3+), show its English on the front')}
 				<label class="row">Speak the Korean unit ${select('speak', SPEAK_MODES, o.speak)}</label>
 				<label class="row">Example sentences per card ${select('count', [1, 2, 3, 4, 5, 6].map(n => [n, n]), o.count)}</label>
-				${this.core.bookSources().length ? `<label class="row" title="Units of this book chapter (below ★★) come first in Play, and Shop pulls them first">Study focus ${select('focus', [['', `Newest chapter (${escapeHtml(this.core.bookSources().slice(-1)[0].id)})`], ...this.core.bookSources().map(b => [b.id, escapeHtml(b.id)]), ['off', 'Off']], o.focus || '')}</label>` : ''}
 				${check('onlyOwned', 'Build examples only from unlocked units')}<div class="btn-row"><button type="button" class="btn" data-act="names-open">Names in examples (씨)</button></div>${check('audioTrials', 'Listening trials (hear the Korean, pick the meaning)')}${check('sound', 'Sound effects')}${check('haptics', 'Vibration')}</section>
 			<section class="panel"><h2>Data</h2><div class="btn-row"><button type="button" class="btn" data-act="flags-open">Flagged sentences (${this.flags.length})</button>
 				<button type="button" class="btn" data-act="backup-open">Backup / restore</button>
@@ -1351,6 +1400,7 @@ class FC2App {
 		this.root.addEventListener('change', ev => {
 			const t = ev.target;
 			if (t.matches('[data-pack]')) { this.pullPack = t.value; return; }
+			if (t.matches('[data-study]')) { this.studySet(t.value); return; }
 			if (t.dataset && t.dataset.edit) { this.applyUnitEdit(Number(t.dataset.id), t.dataset.edit, t.value); return; }
 			if (t.dataset && t.dataset.nameId) { this.nameToggle(Number(t.dataset.nameId), t.checked); return; }
 			const opt = t.dataset && t.dataset.opt;
@@ -1376,6 +1426,7 @@ class FC2App {
 			case 'tab': this.closeModal(); this.go(el.dataset.tab); break;
 			case 'collect': this.collect(el); break;
 			case 'sent-test': this.sentenceTest(Number(el.dataset.i)); break;
+			case 'study-review': this.core.queueNext(Number(el.dataset.id), true); this.card = null; this.go('play'); break;
 			case 'stest-pick': this.stestPick(Number(el.dataset.i), el); break;
 			case 'stest-say': if (this.stest) window.speakKorean(this.stest.s.ko, el); break;
 			case 'nb-buy': this.nbBuy(el); break;

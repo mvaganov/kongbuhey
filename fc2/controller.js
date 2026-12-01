@@ -24,7 +24,7 @@ const Store = () => {
 };
 
 /** Options of a new player (Menu > Options). */
-const DEFAULT_OPTS = { reverse: false, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
+const DEFAULT_OPTS = { reverse: false, reverseKnown: true, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
 
 const defaultClock = () => {
 	const clock = { sec: () => Math.floor(clock.ms() / 1000), ms: () => Date.now() };
@@ -44,6 +44,8 @@ class FC2Core {
 	 *   canSpeak   () => boolean                           listening trials need speech synthesis
 	 *   persist    { game(), unit(id), cell(id, col, value) }   called after state changes (the app writes storage; the sim keeps memory)
 	 *   onSentences (id, sentences) => void                 optional: the app prefetches quizzes for a card's examples
+	 *   bookSources () => G.bookSources(templates)          optional: verified-template sources (book chapters)
+	 *   studyGroups () => data/study_groups.js STUDY_GROUPS optional: hand-made study groups (Study tab)
 	 */
 	constructor(env) {
 		this.env = env;
@@ -88,7 +90,7 @@ class FC2Core {
 	loadBackup(textOrObj) {
 		const data = Store().unpackBackup(textOrObj);
 		this.g = { ...G.blankGame(this.clock.sec()), ...data.game };
-		this.opts = { ...DEFAULT_OPTS, ...data.opts };
+		this.opts = { ...DEFAULT_OPTS, ...G.migrateOpts({ ...data.opts }) };
 		for (const [id, u] of data.prog) this.prog.set(id, u);
 		for (const [k, text] of Object.entries(data.notes)) this.notes[k] = text;
 		this.session = this.newSession();
@@ -110,10 +112,16 @@ class FC2Core {
 	// ---------- reading state ----------
 	unitOf(id) { return this.prog.get(id) || G.blankUnit(); }
 	/** Status of every owned unit except those on the retired shelf (they never come up as cards). */
-	classify() { const off = G.retiredIds(this.g); return G.classify(this.prog, off.size ? this.g.owned.filter(id => !off.has(id)) : this.g.owned, this.clock.sec()); }
+	classify() {
+		const off = G.retiredIds(this.g), names = this.nameIds();
+		return G.classify(this.prog, this.g.owned.filter(id => !off.has(id) && !names.has(id)), this.clock.sec());
+	}
+	/** People's names (G.isNameRow): used in example sentences, never practised (old saves may own some: they stay owned, unshown). */
+	nameIds() { return new Set((this.nameRows || []).map(u => u[this.C.Id])); }
 	counts(st = this.classify()) { const c = { new: 0, learning: 0, growing: 0, ripe: 0, wilted: 0, dormant: 0 }; for (const s of st.values()) c[s]++; return c; }
-	/** Units that can be pulled, owned and shown: everything except runtime custom names. */
-	playableUnits() { return [...this.units.values()].filter(u => u[this.C.Source] !== G.CUSTOM_NAME_SOURCE); }
+	/** Units that can be pulled, owned and shown: everything except people's names (course and custom). */
+	playableUnits() { return [...this.units.values()].filter(u => !G.isNameRow(u, this.C)); }
+	/** Pull candidates; `pack` is the unit's Source (where it entered data.js), not a chapter: chapters are study groups (Study tab). */
 	pullCandidates() {
 		const C = this.C, owned = new Set(this.g.owned);
 		return this.playableUnits().filter(u => !owned.has(u[C.Id])).map(u => ({ id: u[C.Id], pack: String(u[C.Source]), priority: Number(u[C.PriorityScore]) || 0 }));
@@ -125,6 +133,7 @@ class FC2Core {
 		const C = this.C;
 		if (!this.coreIds) this.coreIds = [...this.units.values()].filter(u => u[C.SemanticData] && u[C.SemanticData].alwaysUnlocked).map(u => u[C.Id]);
 		G.ensureUnlocked(this.g, this.coreIds);
+		this.ensureStudyUnlocked();
 	}
 
 	markSeen(ids) {
@@ -132,23 +141,56 @@ class FC2Core {
 		for (const id of ids) if (this.units.has(id)) { this.prog.set(id, { ...this.unitOf(id), lastSeen: t }); this.persist.cell(id, 'TimeStampLastSeen', t); }
 	}
 
-	// ---------- study focus (newest book chapter) ----------
+	// ---------- study group (Study tab) ----------
 	/** Book sources from the environment (G.bookSources over the templates), computed once: templates do not change at runtime. */
 	bookSources() { if (this._books === undefined) this._books = this.env.bookSources ? this.env.bookSources() : []; return this._books; }
-	/** The focus source ({ id, templates, units }) for opts.focus ('' = newest, 'off', or a source id), or null. */
-	focusInfo() { return G.focusSource(this.bookSources(), this.opts && this.opts.focus); }
-	focusUnits() { const f = this.focusInfo(); return f ? f.units : null; }
-	/** Focus units below ★★ waiting as cards now (reviews due or never answered), and focus units not unlocked yet. */
-	focusCounts(st = this.classify()) {
-		const f = this.focusUnits();
+	/** Study groups (G.studyGroups: data/study_groups.js via env.studyGroups, merged with the book sources), computed once. */
+	studyGroups() { if (this._groups === undefined) this._groups = G.studyGroups(this.env.studyGroups ? this.env.studyGroups() : [], this.bookSources()); return this._groups; }
+	/** The study group ({ id, title, core, units }) for opts.study ('' = newest, 'off', or a group id), or null. */
+	studyInfo() { return G.studySource(this.studyGroups(), this.opts && this.opts.study); }
+	studyUnits() { const f = this.studyInfo(); return f ? f.units : null; }
+	/**
+	 * Every unit of the study group is in the card set at once, without a pull (people's names excepted: they are not practised).
+	 * Runs with ensureCoreUnlocked (load, save, new game) and setStudy. Returns how many units were added.
+	 */
+	ensureStudyUnlocked() {
+		const f = this.studyUnits();
+		if (!f || !this.g) return 0;
+		const names = this.nameIds(), add = [...f].filter(id => this.units.has(id) && !names.has(id));
+		const before = this.g.owned.length;
+		G.ensureUnlocked(this.g, add);
+		return this.g.owned.length - before;
+	}
+	/** Study tab: opts.study = '' (newest group), 'off' or a group id. Unlocks its units; returns { id, added }. */
+	setStudy(v) {
+		this.opts.study = v || '';
+		const added = this.ensureStudyUnlocked();
+		this.persist.game();
+		this.card = null;
+		const f = this.studyInfo();
+		return { id: f ? f.id : null, added };
+	}
+	/** Study units waiting as cards now (due, new or learning) and not done yet (G.studyDone), and units not unlocked yet. */
+	studyCounts(st = this.classify()) {
+		const f = this.studyInfo();
 		if (!f) return null;
 		let due = 0, left = 0;
-		const owned = new Set(this.g.owned);
-		for (const id of f) {
-			if (!owned.has(id)) { if (this.units.has(id)) left++; continue; }
-			if (['wilted', 'ripe', 'dormant', 'new'].includes(st.get(id)) && this.unitOf(id).tier < T.RETIRE_TIER) due++;
+		const owned = new Set(this.g.owned), names = this.nameIds();
+		for (const id of f.units) {
+			if (!owned.has(id)) { if (this.units.has(id) && !names.has(id)) left++; continue; }
+			if (['wilted', 'ripe', 'dormant', 'new', 'learning'].includes(st.get(id)) && !G.studyDone(this.prog.get(id), f.core.has(id))) due++;
 		}
-		return { id: this.focusInfo().id, due, left };
+		return { id: f.id, due, left };
+	}
+	/** Study tab rows: [{ id, core, score, tier, st, done }]: core first, open before done, lowest score first; null without a group. */
+	studyStatus(st = this.classify()) {
+		const f = this.studyInfo();
+		if (!f) return null;
+		const rows = [...f.units].filter(id => st.has(id)).map(id => {
+			const u = this.unitOf(id), core = f.core.has(id);
+			return { id, core, score: u.score, tier: u.tier, st: st.get(id), done: G.studyDone(this.prog.get(id), core) };
+		});
+		return rows.sort((a, b) => (b.core - a.core) || (a.done - b.done) || (a.score - b.score) || (a.id - b.id));
 	}
 
 	// ---------- example sentences ----------
@@ -301,19 +343,29 @@ class FC2Core {
 
 	/** The next card (or null when nothing is owned), with its trial and example sentences. */
 	pickCard() {
-		const st = this.classify(), pick = G.nextCard(this.g, this.prog, st, this.session, this.focusUnits());
+		const st = this.classify(), pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo());
 		if (!pick) { this.card = null; return null; }
 		const s = st.get(pick.id), u = this.unitOf(pick.id), trial = G.isTrial(u, this.g.h[pick.id] || 0, s);
 		this.card = { id: pick.id, mode: trial ? 'trial' : pick.mode, st: s, side: 'front', shownAt: this.clock.ms(), trial: trial ? this.buildTrial(pick.id, u.tier) : null, ...this.generateFor(pick.id) };
-		// Audio slot: the card is a listening test (hear it, then flip). Focus: picked by the focus rotation.
+		// Audio slot: the card is a listening test (hear it, then flip). Spotlight: picked by the spotlight rotation.
 		if (!trial && G.slotUnits(this.g, 'audio').includes(pick.id) && this.env.canSpeak && this.env.canSpeak()) this.card.listen = true;
-		if (pick.focus) this.card.focus = true;
+		if (pick.spotlight) this.card.spotlight = true;
+		this.card.rev = this.reversedFor(pick.id);
 		// Victory card: the first time the due cards run out (only practice is left), show one of the player's messages.
 		if (pick.mode === 'practice' && !trial) {
 			const wins = G.slotTexts(this.g, 'victory');
 			if (wins.length && !this.session.victory) { this.card.victory = wins[Math.floor(this.rand() * wins.length)].text; this.session.victory = true; }
 		} else this.session.victory = false;
 		return this.card;
+	}
+
+	/**
+	 * English on the front for this unit's card: always with opts.reverse, or with opts.reverseKnown (default on) once the unit
+	 * is established (score T.ESTABLISHED+), so a unit you recognise is then tested the other way round.
+	 */
+	reversedFor(id) {
+		const o = this.opts || {};
+		return Boolean(o.reverse || (o.reverseKnown && this.unitOf(id).score >= T.ESTABLISHED));
 	}
 
 	/** Turn the front of a learn/harvest card over. False when there is nothing to flip. */
@@ -443,10 +495,10 @@ class FC2Core {
 		return n;
 	}
 
-	/** Why a pull is not possible now ('coins' | 'nursery'), or '' when it is. */
+	/** Why a pull is not possible now ('coins'), or '' when it is. No cap on units in learning: the class sets the pace. */
 	pullBlocked() {
-		const g = this.g, c = this.counts();
-		return G.pullCost(g) > g.coins ? 'coins' : c.new + c.learning >= G.nurseryCap(g) ? 'nursery' : '';
+		const g = this.g;
+		return G.pullCost(g) > g.coins ? 'coins' : '';
 	}
 
 	/** Unlock a pack of units (pack: a Source, or null for course order). Returns { ids, cost } or { blocked } ({ ids: [] } when none left). */
@@ -464,10 +516,10 @@ class FC2Core {
 			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(cands.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
 			examples = { before: path.before, after: path.after };
 		} else if (pack === G.BOOK_PACK) {
-			// Focus units in Examples Critical Path order (the ones that complete the most book sentences), then course order.
-			const focus = this.focusUnits() || new Set(), inFocus = cands.filter(c => focus.has(c.id));
-			ids = this.env.criticalPath && inFocus.length ? this.env.criticalPath(g.owned, inFocus.map(c => c.id), n).ids.slice() : [];
-			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(inFocus.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
+			// Study units not unlocked yet (none once the Study tab unlocked them) in Examples Critical Path order, then course order.
+			const study = this.studyUnits() || new Set(), inStudy = cands.filter(c => study.has(c.id));
+			ids = this.env.criticalPath && inStudy.length ? this.env.criticalPath(g.owned, inStudy.map(c => c.id), n).ids.slice() : [];
+			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(inStudy.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
 			if (ids.length < n) { const taken = new Set(ids); ids.push(...G.pickPull(cands.filter(c => !taken.has(c.id)), n - ids.length, this.rand, null)); }
 		} else ids = G.pickPull(cands, n, this.rand, pack === G.EXAMPLES_PACK ? null : pack || null);
 		if (!ids.length) return { ids };

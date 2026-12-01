@@ -368,6 +368,7 @@ function realizeNaturalClause(clause, ast, isSubordinate = false) {
 	let locationParts = [];
 	let timeParts = [];
 	let adverbParts = [];
+	let npiSaysNot = false;
 
 	for (const con of constituents) {
 		const role = con.role || "modifier";
@@ -393,12 +394,17 @@ function realizeNaturalClause(clause, ast, isSubordinate = false) {
 		} else if (role === K.ADVERB || role === "adverbial") {
 			const a = realizeNaturalConstituent(con, clauseContext);
 			if (a) adverbParts.push(a);
+			// a negative polarity item whose English already says "not" (전혀 "not at all", 별로 "not particularly")
+			const sd = parseSemanticData(con.unit || con.nounUnit);
+			if (sd && sd.npi && /^not\b/i.test(String(a || ""))) npiSaysNot = true;
 		}
 	}
 
 	const speechAct = (!isSubordinate && ast.speechAct) || (pred && pred.speechAct) || K.DECLARATIVE;
 	const tense = (pred && pred.tense) || ast.tense || K.PRESENT;
-	const polarity = (pred && pred.polarity) || ast.polarity || K.AFFIRMATIVE;
+	// the NPI adverb carries the English negation: the verb does not add a second "not" ("was not at all okay")
+	const rawPolarity = (pred && pred.polarity) || ast.polarity || K.AFFIRMATIVE;
+	const polarity = npiSaysNot && rawPolarity === K.NEGATIVE ? K.AFFIRMATIVE : rawPolarity;
 	const modality = (pred && pred.modality) || ast.modality || null;
 	const grammarUnit = (pred && (pred.grammarUnit || pred.endingUnit || pred.connectiveUnit)) || ast.grammarUnit || null;
 	const gKo = grammarUnit ? (grammarUnit[DATA_SCHEMA.Korean] || "") : "";

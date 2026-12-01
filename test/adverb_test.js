@@ -490,6 +490,18 @@ for (const npi of npiList) {
 	assert(n > 0 && bad.length === 0, `열심히 never modifies a one-time event (${n} sentences)`, bad.slice(0, 2).join(' | '));
 }
 
+// NPI adverbs whose English already says "not" (전혀 "not at all", 별로 "not particularly"): one "not" in the natural English
+{
+	const { generateSentencesForUnit: gen } = require('../shared/sentence_adapter.js');
+	const D = require('../data/data.js');
+	const idOf = ko => D.KR_EN_languageUnits.find(u => u[D.DATA_SCHEMA.Korean] === ko)[D.DATA_SCHEMA.Id];
+	for (const ko of ['전혀', '별로']) {
+		const xs = Array.from(gen(idOf(ko), 8, {})).filter(x => x.ko.includes(ko));
+		const bad = xs.filter(x => /\bnot not\b/.test(x.enNatural || ''));
+		assert(xs.length > 0 && bad.length === 0, `${ko}: no doubled "not" in natural English (${xs.length} sentences)`, bad.slice(0, 2).map(x => x.enNatural).join(' | '));
+	}
+}
+
 console.log("\n======================================================");
 console.log(`TOTAL TESTS: ${totalTests}`);
 console.log(`PASSED:      ${passedTests}`);

@@ -84,26 +84,37 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	s.front = [4];
 	assert(G.nextCard(g, units, st, s).mode === 'practice', 'a queued card jumps the line');
 }
-{ // study focus: the newest book source's units below ★★ come before other due units
+{ // study groups (Study tab): new (core) units, then review units, come before other due units until done
 	const tpl = (id, source, ids, gr = []) => ({ id, source, slots: ids.map(u => ({ originalUnitId: u })), grammarUnitIds: gr });
 	const books = G.bookSources([tpl('vs_1', 'krx1', [1]), tpl('vs_bookA_1', 'bookA', [10, 11], [50]), tpl('vs_minimal_1', 'minimal', [12]),
 		tpl('vs_bookB_1', 'bookB', [20]), tpl('vs_bookA_2', 'bookA', [11, 13])], src => src === 'minimal');
 	assert(JSON.stringify(books.map(b => [b.id, b.templates, [...b.units]])) === '[["bookA",2,[10,11,50,13]],["bookB",1,[20]]]',
 		'bookSources: ingested (vs_<source>_n) non-open sources in the order added, with slot and grammar units');
-	assert(G.focusSource(books, '').id === 'bookB' && G.focusSource(books, 'bookA').id === 'bookA' && G.focusSource(books, 'off') === null
-		&& G.focusSource([], '') === null, "focusSource: '' = newest, a named source, 'off' = none");
-	const g = G.blankGame(NOW); g.owned = [1, 2, 3, 4];
-	// 1 wilted (not focus), 2 ripe (focus), 3 new (focus), 4 ripe but ★★ (focus)
-	const units = new Map([[1, est(0, 20 * HOUR)], [2, est(0, 5 * HOUR)], [3, unit()], [4, est(2, 80 * HOUR)]]);
+	const groups = G.studyGroups([{ id: 'A', title: 'Chapter A', templates: 'bookA', core: [11], review: [99] }, { id: 'X', title: 'Text X', templates: null, core: [7] }], books);
+	assert(JSON.stringify(groups.map(x => [x.id, x.title, [...x.core], [...x.units].sort((p, q) => p - q)])) === '[["A","Chapter A",[11],[10,11,13,50,99]],["bookB","bookB",[20],[20]],["X","Text X",[7],[7]]]',
+		'studyGroups: a hand-made group takes its book\'s template units (core listed by hand, the rest review); a book without one is all core; groups without templates last');
+	assert(G.studySource(groups, '').id === 'X' && G.studySource(groups, 'A').id === 'A' && G.studySource(groups, 'off') === null
+		&& G.studySource([], '') === null, "studySource: '' = newest, a named group, 'off' = none");
+	const o = G.migrateOpts({ focus: 'bookA', count: 3 });
+	assert(o.study === 'bookA' && !('focus' in o) && G.migrateOpts({ focus: 'x', study: 'y' }).study === 'y', 'migrateOpts: an old "focus" option reads as "study"');
+	const g = G.blankGame(NOW); g.owned = [1, 2, 3, 4, 5, 6];
+	// 1 wilted (not study), 2 ripe (core), 3 new (core), 4 ripe but ★★ (core), 5 ripe and established (review: done), 6 new (review)
+	const units = new Map([[1, est(0, 20 * HOUR)], [2, est(0, 5 * HOUR)], [3, unit()], [4, est(2, 80 * HOUR)], [5, est(0, 5 * HOUR)], [6, unit()]]);
 	const st = G.classify(units, g.owned, NOW), s = () => ({ n: 0, due: new Map(), last: null, front: [] });
-	assert(st.get(1) === 'wilted' && st.get(2) === 'ripe' && st.get(4) === 'ripe', 'focus fixture statuses');
-	assert(G.nextCard(g, units, st, s()).id === 1, 'without a focus the wilted card comes first');
-	const focus = new Set([2, 3, 4]);
-	assert(G.nextCard(g, units, st, s(), focus).id === 2 && G.nextCard(g, units, st, s(), focus).book, 'a due focus unit comes before a wilted non-focus unit');
+	assert(st.get(1) === 'wilted' && st.get(2) === 'ripe' && st.get(4) === 'ripe', 'study fixture statuses');
+	assert(G.nextCard(g, units, st, s()).id === 1, 'without a study group the wilted card comes first');
+	const study = { core: new Set([2, 3, 4]), units: new Set([2, 3, 4, 5, 6]) };
+	assert(G.nextCard(g, units, st, s(), study).id === 2 && G.nextCard(g, units, st, s(), study).book, 'a due core unit comes before a wilted unit outside the group');
 	st.set(2, 'growing');
-	assert(G.nextCard(g, units, st, s(), focus).id === 3, 'then new focus units, still before the wilted non-focus unit');
+	assert(G.nextCard(g, units, st, s(), study).id === 3, 'then new core units');
 	st.set(3, 'growing');
-	assert(G.nextCard(g, units, st, s(), focus).id === 1, 'a focus unit at ★★ or above does not jump the queue');
+	assert(G.nextCard(g, units, st, s(), study).id === 6, 'a core unit at ★★ is done, and so is an established review unit; then new review units, still before the wilted unit outside the group');
+	st.set(6, 'growing');
+	assert(G.nextCard(g, units, st, s(), study).id === 1, 'everything done or waiting: the usual order');
+	assert(G.studyDone({ tier: 0, score: T.STUDY_DONE_SCORE }) && !G.studyDone({ tier: 1, score: 4 }) && G.studyDone({ tier: 2, score: 0 }) && !G.studyDone(undefined),
+		`core done: ★★ or score ${T.STUDY_DONE_SCORE}`);
+	assert(G.studyDone({ tier: 0, score: T.ESTABLISHED }, false) && G.studyDone({ tier: 1, score: 0 }, false) && !G.studyDone({ tier: 0, score: 2 }, false),
+		'review done: established or ★ (moved along quickly)');
 }
 { // trials: the promoting harvest is objective
 	assert(G.isTrial(est(0, 5 * HOUR), 0, 'ripe') && !G.isTrial(est(1, 30 * HOUR), 0, 'ripe') && G.isTrial(est(1, 30 * HOUR), 1, 'ripe') && !G.isTrial(est(0, HOUR), 0, 'growing') && !G.isTrial(est(3, 999 * HOUR), 9, 'wilted'), 'only the promoting review of a ripe unit is a trial');
@@ -210,7 +221,8 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 }
 { // fc2/index.html loads the same engine scripts as flashcards/index.html
 	const srcs = dir => [...fs.readFileSync(path.join(__dirname, '..', dir, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1].replace(/\?.*$/, ""));
-	const eng = l => l.filter(s => s.startsWith('../data/') || s.startsWith('../korean/'));
+	// data/study_groups.js is fc2's own data (the Study tab), not engine: the old flashcards page has no use for it
+	const eng = l => l.filter(s => (s.startsWith('../data/') || s.startsWith('../korean/')) && s !== '../data/study_groups.js');
 	const mine = srcs('fc2');
 	assert(JSON.stringify(eng(mine)) === JSON.stringify(eng(srcs('flashcards'))), 'fc2/index.html loads the same data/ and korean/ scripts as flashcards/index.html');
 }
@@ -287,11 +299,11 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	g.level = 5;
 	assert(G.slotsOf(g).length === 4 && G.slotsOf(g).every(x => x.kind === null), 'one empty slot per level above 1 (old saves grow their slots on read)');
 	g.level = 3; assert(G.slotsOf(g).length === 4, 'slots never shrink');
-	assert(G.specialize(g, 0, 'retired') && !G.specialize(g, 1, 'retired') && !G.specialize(g, 0, 'focus'), 'one retired shelf; a specialized slot keeps its job');
-	assert(G.specialize(g, 1, 'focus') && G.specialize(g, 2, 'name') && G.specialize(g, 3, 'freeze') && !G.specialize(g, 9, 'audio') && !G.specialize(g, 1, 'nope'), 'specialize only empty, existing slots with a known kind');
+	assert(G.specialize(g, 0, 'retired') && !G.specialize(g, 1, 'retired') && !G.specialize(g, 0, 'spotlight'), 'one retired shelf; a specialized slot keeps its job');
+	assert(G.specialize(g, 1, 'spotlight') && G.specialize(g, 2, 'name') && G.specialize(g, 3, 'freeze') && !G.specialize(g, 9, 'audio') && !G.specialize(g, 1, 'nope'), 'specialize only empty, existing slots with a known kind');
 	g.owned = [10, 11];
-	assert(!G.setSlotUnit(g, 1, 99) && G.setSlotUnit(g, 1, 10) && G.slotUnits(g, 'focus')[0] === 10, 'a unit slot takes an unlocked unit only');
-	assert(!G.retire(g, 11, { tier: 1 }) && G.retire(g, 10, { tier: 2 }) && G.retiredIds(g).has(10) && G.slotUnits(g, 'focus').length === 0, 'retire needs the shelf and ★★; a retired unit leaves the other slots');
+	assert(!G.setSlotUnit(g, 1, 99) && G.setSlotUnit(g, 1, 10) && G.slotUnits(g, 'spotlight')[0] === 10, 'a unit slot takes an unlocked unit only');
+	assert(!G.retire(g, 11, { tier: 1 }) && G.retire(g, 10, { tier: 2 }) && G.retiredIds(g).has(10) && G.slotUnits(g, 'spotlight').length === 0, 'retire needs the shelf and ★★; a retired unit leaves the other slots');
 	assert(G.unretire(g, 10) && !G.retiredIds(g).has(10), 'a retired unit can return to the cards');
 	assert(G.setSlotText(g, 2, '  하루카 ', 'Haruka') && G.slotTexts(g, 'name')[0].text === '하루카' && G.slotTexts(g, 'name')[0].en === 'Haruka', 'name slot: Korean and English, trimmed');
 	g.coins = 1000; const c1 = G.unspecCost(g), paid = G.unspecialize(g, 1);
@@ -306,11 +318,13 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	assert(G.touchStreak(g, '2026-12-2', '2026-12-1') === 'frozen', 'a freeze slot is ready again a week later (month boundary)');
 	g.streak = { day: '2026-12-10', n: 2 };
 	assert(G.touchStreak(g, '2026-12-14', '2026-12-13') === 'reset', 'more missed days than ready freeze slots: the streak resets');
-	// focus: a focused unit comes up about every FOCUS_EVERY cards
-	const f = G.blankGame(0); f.level = 2; f.owned = [1, 2, 3]; G.specialize(f, 0, 'focus'); G.setSlotUnit(f, 0, 3);
+	// spotlight: a spotlighted unit comes up about every SPOTLIGHT_EVERY cards
+	const f = G.blankGame(0); f.level = 2; f.owned = [1, 2, 3]; G.specialize(f, 0, 'spotlight'); G.setSlotUnit(f, 0, 3);
 	const st = new Map([[1, 'growing'], [2, 'growing'], [3, 'growing']]), ses = { n: 0, due: new Map(), last: null, front: [] }, seen = [];
 	for (let i = 0; i < 18; i++) { const p = G.nextCard(f, new Map(), st, ses); seen.push(p.id); ses.last = p.id; ses.n++; }
-	assert(seen.filter(x => x === 3).length >= 3 && seen[0] === 3, `a focused unit comes up every ${G.T.FOCUS_EVERY} cards (${seen.join(',')})`);
+	assert(seen.filter(x => x === 3).length >= 3 && seen[0] === 3, `a spotlighted unit comes up every ${G.T.SPOTLIGHT_EVERY} cards (${seen.join(',')})`);
+	const old = G.blankGame(0); old.level = 2; old.slots = [{ kind: 'focus', id: 3 }];   // a save from before the Focus -> Spotlight rename
+	assert(G.slotsOf(old)[0].kind === 'spotlight' && G.slotUnits(old, 'spotlight')[0] === 3, "an old 'focus' slot reads as 'spotlight' and keeps its unit");
 	// name address: only questions, requests and polite endings
 	assert(G.addressable('어디 가요?') && G.addressable('같이 갑시다.') && G.addressable('저는 학생입니다.') && G.addressable('앉으십시오.') && G.addressable('뭐 먹어?'), 'addressable: questions, polite and request endings');
 	assert(!G.addressable('민수가 갔어.') && !G.addressable('밥을 먹는다.') && !G.addressable('민수야, 가자.'), 'not addressable: plain statements, or a sentence that already addresses someone');

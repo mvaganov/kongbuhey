@@ -10,7 +10,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *            --cards N (200)  --days D (3)  --sessions S per day (2)  --policy correct|wrong|mixed (mixed)
  *            --quiz R  share of cards that take a sentence test (0.1)   --pull auto|never (auto)   --sec-per-card S (20)
  *            --pull-from course|examples|book|<Source> (course): what auto-pulls unlock (examples = the Examples Critical Path,
- *            book = the study focus: units of the newest book source, opts.focus)
+ *            book = the study group (Study tab, opts.study): its units not unlocked yet)
  *            --sentences file.tsv: every distinct example sentence (count, V verified / G generator, template, cards, ko, en),
  *            generator ones first: the file to read in a sentence quality pass (docs: handoff.md "Simulator sentence QA")
  *   step     play by commands: --do "card; answer 1; trial right; status" (or commands from piped stdin, one per line;
@@ -18,6 +18,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *            commands: card | answer <-2..2> | trial right|wrong|<i> | quiz right|wrong [i] | next | pull [pack] | collect |
  *                      upgrade <key> | claim <i|-1> | ascend | buy-numbers | wait <hours> | status | units [text] | save <file>
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
+ *                      study [newest|off|<group id>] (no argument: the study group's units and their state; setting it unlocks them)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
  *   critical-path [--n 30]  the Examples Critical Path from the loaded state: units in order, usable verified templates after each
@@ -84,7 +85,8 @@ function createSim({ seed = 1, startMs = null, speech = true, opts = null } = {}
 		canSpeak: () => speech,
 		persist: { game() {}, unit() {}, cell() {} },
 		criticalPath: (owned, cands, n) => vg.examplesCriticalPath(owned, cands, n),
-		bookSources: () => G.bookSources(vg.getVerifiedTemplatesShared(), require('../korean/generation/verified_originals.js').isOpenLicensedSource)
+		bookSources: () => G.bookSources(vg.getVerifiedTemplatesShared(), require('../korean/generation/verified_originals.js').isOpenLicensedSource),
+		studyGroups: () => require('../data/study_groups.js').STUDY_GROUPS
 	});
 	core.opts = { ...DEFAULT_OPTS, ...(opts || {}) };
 	sim.core = core;
@@ -174,7 +176,7 @@ function cardView(core) {
 	const k = core.card;
 	if (!k) return null;
 	const u = core.units.get(k.id), p = core.unitOf(k.id);
-	return { id: k.id, ko: u[D.Korean], en: u[D.English], pos: u[D.PartofSpeech], mode: k.mode, status: k.st, side: k.side, score: p.score, tier: p.tier,
+	return { id: k.id, ko: u[D.Korean], en: u[D.English], pos: u[D.PartofSpeech], mode: k.mode, status: k.st, side: k.side, rev: Boolean(k.rev), score: p.score, tier: p.tier,
 		trial: k.trial && { type: k.trial.type, choices: k.trial.choices.map(c => c.label) }, sentences: (k.sentences || []).map(s => ({ src: srcOf(s), ko: marked(s, k.id), en: s.enNatural || s.en, template: s.verifiedTemplateId || null })) };
 }
 
@@ -259,7 +261,7 @@ function makeRunner(sim, logPath) {
 			if (!k || k.mode === 'trial') return 'no card that can take a sentence test';
 			const s = (k.sentences || [])[i];
 			if (!s) return 'that card has no sentence ' + i;
-			const choices = core.buildSentenceTest(s, Boolean(core.opts.reverse), k.id);
+			const choices = core.buildSentenceTest(s, Boolean(k.rev), k.id);
 			if (!choices) { stats.quizzes.none++; return 'no quiz could be built for this sentence'; }
 			core.markSeen(new Set(choices.flatMap(c => c.ids || [])));
 			const ok = arg === 'right' || arg === true;
@@ -283,12 +285,24 @@ function makeRunner(sim, logPath) {
 			if (ok) afterAction(`slot ${i} ${what}`);
 			return ok ? list() : `slot ${i} ${what}: not allowed`;
 		},
+		study(v) {
+			if (v === undefined) {
+				const rows = core.studyStatus();
+				if (!rows) return 'study: off';
+				const n = rows.filter(r => r.core), d = list => list.filter(r => r.done).length;
+				return `study ${core.studyInfo().id}: core ${d(n)}/${n.length} done, review ${d(rows) - d(n)}/${rows.length - n.length} done\n`
+					+ rows.map(r => `  ${r.done ? '✓' : ' '} ${r.core ? 'core  ' : 'review'} ${ko(r.id)} ${r.st} score ${r.score} tier ${r.tier}`).join('\n');
+			}
+			const r = core.setStudy(v === 'newest' ? '' : v);
+			afterAction(`study ${v}`);
+			return r.id ? `study ${r.id}: ${r.added} units unlocked` : 'study off';
+		},
 		retire(id) { const ok = core.retire(Number(id)); if (ok) afterAction(`retire ${id}`); return ok ? `retired ${ko(Number(id))}` : 'cannot retire (needs a retired shelf slot and ★★)'; },
 		unretire(id) { return core.unretire(Number(id)) ? `returned ${ko(Number(id))}` : 'not on the shelf'; },
 		/** pack: a Source name, "examples" (the Examples Critical Path), "course" or nothing (course order). */
 		pull(pack) {
 			const res = core.pull(pack === 'examples' ? G.EXAMPLES_PACK : pack === 'book' ? G.BOOK_PACK : pack === 'course' ? null : pack || null);
-			if (res.blocked) return `pull blocked: ${res.blocked === 'coins' ? `needs ${G.pullCost(core.g)} coins` : 'nursery full (establish some units first)'}`;
+			if (res.blocked) return `pull blocked: needs ${G.pullCost(core.g)} coins`;
 			if (!res.ids.length) return 'nothing left to pull';
 			stats.pulls.push({ t: new Date(sim.ms).toISOString(), level: core.g.level, ids: res.ids, ko: res.ids.map(ko), cost: res.cost, examples: res.examples });
 			afterAction('pull');

@@ -33,7 +33,7 @@ const T = {
 	TRIAL_TYPES: ['meaning', 'listen', 'recall'], TRIAL_CHOICES: [4, 6, 6],
 	XP: { answer: 5, harvest: 10, establish: 15, promote: 40 },
 	LEARN_GAP: { '-2': 3, '-1': 5, 0: 8, 1: 12, 2: 20 },   // cards until a learning card returns
-	NURSERY_CAP: 15, PULL_SIZE: 5, PULL_BASE: 40, PULL_STEP: 10, PULL_WINDOW: 8,
+	PULL_SIZE: 5, PULL_BASE: 40, PULL_STEP: 10, PULL_WINDOW: 8,
 	ROUND: 10, SWIFT_SEC: 6, SWIFT_BONUS: 0.2, COMBO_STEP: 0.02, COMBO_CAP: 25,
 	CRIT_BASE: 0.05, CRIT_MULT: 3, STREAK_STEP: 0.05, STREAK_CAP: 10, OFFLINE_CAP_H: 8,
 	LEVEL_BASE: 40, LEVEL_STEP: 20, LEVEL_COINS: 10,
@@ -52,20 +52,21 @@ const T = {
 		cap: { name: 'Bigger store', desc: '+2h offline storage', per: 2, base: 100, growth: 1.8, max: 8 },
 		luck: { name: 'Lucky charm', desc: '+2% critical harvest', per: 0.02, base: 120, growth: 1.7, max: 10 },
 		combo: { name: 'Long breath', desc: '+5 combo cap', per: 5, base: 150, growth: 1.9, max: 5 },
-		pull: { name: 'Wider net', desc: '+1 unit per pull', per: 1, base: 200, growth: 2.2, max: 5 },
-		nursery: { name: 'Bigger nursery', desc: '+3 learning slots', per: 3, base: 150, growth: 1.9, max: 5 }
+		pull: { name: 'Wider net', desc: '+1 unit per pull', per: 1, base: 200, growth: 2.2, max: 5 }
+		// (the "Bigger nursery" upgrade and the nursery cap on pulls were removed 2026-12-01: the class sets the pace, not the game;
+		// old saves may still carry up.nursery, which nothing reads)
 	},
 	// Inventory slots: one per level above 1. An empty slot is specialized once (for good); the Shop's Unspecialize resets one for coins.
 	SLOT_KINDS: {
 		retired: { icon: '🗄', name: 'Retired shelf', desc: 'Units with ★★ or more that you know well enough: they leave the card queue and their recognition never drops. Holds any number.' },
-		focus: { icon: '🎯', name: 'Focus', desc: 'One unit that comes up more often (about every 6 cards).' },
+		spotlight: { icon: '🎯', name: 'Spotlight', desc: 'One unit that comes up more often (about every 6 cards).' },
 		audio: { icon: '🔊', name: 'Audio test', desc: 'One unit whose card is always a listening test: you hear it, then flip.' },
 		sparkle: { icon: '✨', name: 'Sparkle hint', desc: 'One unit: when it is the right answer in a quiz, that answer sparkles.' },
 		name: { icon: '🙋', name: 'Name', desc: 'A name you type. Now and then an example starts "Name 씨, ..." (only questions, requests and polite sentences).' },
 		victory: { icon: '🏆', name: 'Victory card', desc: 'A message (HTML allowed) shown when you have cleared every due card.' },
 		freeze: { icon: '🧊', name: 'Streak freeze', desc: 'Covers one missed day of your streak, then recharges for a week.' }
 	},
-	RETIRE_TIER: 2, FOCUS_EVERY: 6, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
+	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
 };
 
 const clamp = (n, lo = T.MIN_SCORE, hi = T.MAX_SCORE) => Math.max(lo, Math.min(hi, n));
@@ -188,7 +189,6 @@ const comboCap = g => T.COMBO_CAP + upLevel(g, 'combo') * T.UPGRADES.combo.per;
 const critChance = g => T.CRIT_BASE + upLevel(g, 'luck') * T.UPGRADES.luck.per;
 const pullSize = g => T.PULL_SIZE + upLevel(g, 'pull');
 const pullCost = g => g.pulls === 0 ? 0 : T.PULL_BASE + T.PULL_STEP * (g.pulls - 1);
-const nurseryCap = g => T.NURSERY_CAP + upLevel(g, 'nursery') * T.UPGRADES.nursery.per;
 const offlineCapH = g => T.OFFLINE_CAP_H + upLevel(g, 'cap') * T.UPGRADES.cap.per;
 const streakMult = g => 1 + Math.min(Math.max(0, g.streak.n - 1), T.STREAK_CAP) * T.STREAK_STEP;
 const xpToNext = level => T.LEVEL_BASE + T.LEVEL_STEP * level;
@@ -261,10 +261,11 @@ const slotCount = g => Math.max(0, (g.level || 1) - 1);
 /** g.slots, grown to one slot per level above 1 (never shrinks). Every reader goes through this, so old saves need no migration. */
 function slotsOf(g) {
 	if (!Array.isArray(g.slots)) g.slots = [];
+	for (const x of g.slots) if (x && x.kind === 'focus') x.kind = 'spotlight';   // renamed 2026-12-01 (Focus -> Spotlight): saves keep 'focus' until read
 	while (g.slots.length < slotCount(g)) g.slots.push({ kind: null });
 	return g.slots;
 }
-const UNIT_KINDS = ['focus', 'audio', 'sparkle'], TEXT_KINDS = ['name', 'victory'];
+const UNIT_KINDS = ['spotlight', 'audio', 'sparkle'], TEXT_KINDS = ['name', 'victory'];
 /** Specialize empty slot i. One retired shelf only (it holds any number of units). Returns false when not allowed. */
 function specialize(g, i, kind) {
 	const slots = slotsOf(g), slot = slots[i];
@@ -369,7 +370,11 @@ function claimQuest(g, i) {
 	return coins;
 }
 
-/** Pack order: this semester's class packs first (numeric), then study texts, then everything else in data order. */
+/**
+ * Pack order: this semester's class packs first (numeric), then study texts, then everything else in data order.
+ * A "pack" is a unit's Source: where the unit entered data.js. It is NOT a book chapter or lesson (a chapter's sentences use units
+ * from many Sources). For "the units of a chapter or text" use study groups (studyGroups, data/study_groups.js).
+ */
 function packRank(source) {
 	const s = String(source), m = /(\d+)/.exec(s), n = m ? Number(m[1]) : 0;
 	if (s.startsWith('class')) return n;
@@ -384,7 +389,7 @@ const rarity = priority => priority >= 5 ? 3 : priority >= 4 ? 2 : priority >= 3
  */
 /** Shop "From" value for the Examples Critical Path (verified_sentence_generator.examplesCriticalPath); not a Source name. */
 const EXAMPLES_PACK = '@examples';
-/** Shop "From" value: the units of the study focus (the newest book source, see bookSources), then course order. */
+/** Shop "From" value (simulator "pull book"): units of the study group not unlocked yet, then course order. */
 const BOOK_PACK = '@book';
 
 /**
@@ -407,10 +412,33 @@ function bookSources(templates, isOpen = () => false) {
 	return [...bySource.values()];
 }
 
-/** The focus source for opts.focus: '' (or missing) = the newest book source, 'off' = none, else that source id. */
-function focusSource(sources, focus) {
-	if (focus === 'off' || !sources || !sources.length) return null;
-	return (focus && sources.find(s => s.id === focus)) || sources[sources.length - 1];
+/**
+ * Study groups (Study tab): the hand-made groups of data/study_groups.js merged with the book sources found in the verified
+ * templates (bookSources). A group = { id, title, core: Set (units new in it), units: Set (every unit: core, review list and the
+ * units its templates use) }. Membership never comes from a unit's Source column (see data/study_groups.js). A book source with
+ * no hand-made group becomes a group whose units are all core. Order: book sources in the order added (newest last), then groups
+ * without templates.
+ */
+function studyGroups(defs, books) {
+	const out = [], used = new Set();
+	const make = (def, book) => {
+		const core = new Set(def ? def.core || [] : book ? book.units : []), units = new Set([...core, ...(def && def.review || []), ...(book ? book.units : [])]);
+		return { id: def ? def.id : book.id, title: (def && def.title) || (book && book.id), core, units };
+	};
+	for (const b of books || []) { const def = (defs || []).find(d => d.templates === b.id); if (def) used.add(def); out.push(make(def, b)); }
+	for (const d of defs || []) if (!used.has(d)) out.push(make(d, null));
+	return out;
+}
+/** The study group for opts.study: '' (or missing) = the newest group, 'off' = none, else that group id. */
+function studySource(groups, sel) {
+	if (sel === 'off' || !groups || !groups.length) return null;
+	return (sel && groups.find(s => s.id === sel)) || groups[groups.length - 1];
+}
+/** Options saved before 2026-12-01 call the study group "focus": read it as "study". Returns the options object. */
+function migrateOpts(o) {
+	if (o && o.focus !== undefined && o.study === undefined) o.study = o.focus;
+	if (o) delete o.focus;
+	return o;
 }
 
 function pickPull(cands, n, rng = Math.random, pack = null) {
@@ -427,37 +455,48 @@ function pickPull(cands, n, rng = Math.random, pack = null) {
 }
 
 /**
+ * A study unit is done (no longer jumps the queue). Core (new in the group): ★★ (T.RETIRE_TIER) or score T.STUDY_DONE_SCORE.
+ * Review (expected to be known already, so moved along quickly): ★ or established (T.ESTABLISHED). u: progress or undefined.
+ */
+function studyDone(u, core = true) {
+	if (!u) return false;
+	return core ? (u.tier || 0) >= T.RETIRE_TIER || (u.score || 0) >= T.STUDY_DONE_SCORE : (u.tier || 0) >= 1 || (u.score || 0) >= T.ESTABLISHED;
+}
+
+/**
  * Next card for the session. st: Map id -> status (classify). s = { n: cards answered, due: Map id -> n at which a learning
  * card returns, last: id just shown, front: [ids queued by the player] }. Returns { id, mode } or null.
  */
-function nextCard(g, units, st, s, focus = null) {
+function nextCard(g, units, st, s, study = null) {
 	const not = id => id !== s.last || g.owned.length === 1;
 	while (s.front && s.front.length) { const id = s.front.shift(); if (st.has(id)) return { id, mode: modeOf(st.get(id)) }; }
-	// Focus slots: a focused unit comes up about every T.FOCUS_EVERY cards (the least recently seen one first).
-	const focusSlot = slotUnits(g, 'focus').filter(id => st.has(id) && not(id));
-	if (focusSlot.length && s.n - (s.focusAt === undefined ? -T.FOCUS_EVERY : s.focusAt) >= T.FOCUS_EVERY) {
-		const id = focusSlot.sort((a, b) => ((units.get(a) || {}).lastSeen || 0) - ((units.get(b) || {}).lastSeen || 0))[0];
-		s.focusAt = s.n;
-		return { id, mode: modeOf(st.get(id)), focus: true };
+	// Spotlight slots: a spotlighted unit comes up about every T.SPOTLIGHT_EVERY cards (the least recently seen one first).
+	const spot = slotUnits(g, 'spotlight').filter(id => st.has(id) && not(id));
+	if (spot.length && s.n - (s.spotAt === undefined ? -T.SPOTLIGHT_EVERY : s.spotAt) >= T.SPOTLIGHT_EVERY) {
+		const id = spot.sort((a, b) => ((units.get(a) || {}).lastSeen || 0) - ((units.get(b) || {}).lastSeen || 0))[0];
+		s.spotAt = s.n;
+		return { id, mode: modeOf(st.get(id)), spotlight: true };
 	}
 	const by = (want, key, only = null) => g.owned.filter(id => want.includes(st.get(id)) && not(id) && (!only || only.has(id))).sort((a, b) => key(a) - key(b));
 	const dueAt = id => s.due.has(id) ? s.due.get(id) : 0, lc = id => (units.get(id) || {}).lastCorrect || 0, ls = id => (units.get(id) || {}).lastSeen || 0;
 	const learning = by(['learning'], dueAt);
 	if (learning.length && dueAt(learning[0]) <= s.n) return { id: learning[0], mode: 'learn' };
-	// Study focus (the newest book chapter): its reviews and new units come before every other due unit, until they reach
-	// ★★ (T.RETIRE_TIER): words from earlier semesters that the chapter reuses do not jump the queue once they are well known.
-	if (focus && focus.size) focus = new Set([...focus].filter(id => ((units.get(id) || {}).tier || 0) < T.RETIRE_TIER));
-	if (focus && focus.size) {
-		for (const group of [['wilted'], ['ripe'], ['dormant']]) { const l = by(group, lc, focus); if (l.length) return { id: l[0], mode: 'harvest', book: true }; }
-		const freshFocus = g.owned.filter(id => st.get(id) === 'new' && not(id) && focus.has(id));
-		if (freshFocus.length) return { id: freshFocus[0], mode: 'learn', book: true };
+	// Study group (Study tab): core units, then review units, each due reviews first and then new ones, come before every other due
+	// unit until studyDone. study = { core: Set, units: Set } (G.studyGroups) or null.
+	const tiers = study ? [[...study.core].filter(id => !studyDone(units.get(id), true)), [...study.units].filter(id => !study.core.has(id) && !studyDone(units.get(id), false))] : [];
+	for (const ids of tiers) {
+		const only = new Set(ids);
+		if (!only.size) continue;
+		for (const group of [['wilted'], ['ripe'], ['dormant']]) { const l = by(group, lc, only); if (l.length) return { id: l[0], mode: 'harvest', book: true }; }
+		const fresh = g.owned.filter(id => st.get(id) === 'new' && not(id) && only.has(id));
+		if (fresh.length) return { id: fresh[0], mode: 'learn', book: true };
 	}
 	for (const group of [['wilted'], ['ripe'], ['dormant']]) { const l = by(group, lc); if (l.length) return { id: l[0], mode: 'harvest' }; }
 	const fresh = g.owned.filter(id => st.get(id) === 'new' && not(id));
 	if (fresh.length) return { id: fresh[0], mode: 'learn' };
 	if (learning.length) return { id: learning[0], mode: 'learn' };
-	const inFocus = id => (focus && focus.has(id) ? 0 : 1);
-	const practice = by(['growing'], id => inFocus(id) * 1e12 + ls(id));
+	const inStudy = id => (study && study.units.has(id) ? 0 : 1);
+	const practice = by(['growing'], id => inStudy(id) * 1e12 + ls(id));
 	return practice.length ? { id: practice[0], mode: 'practice' } : null;
 }
 /**
@@ -545,9 +584,9 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, focusSource, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, studyGroups, studySource, migrateOpts, studyDone, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
-	nurseryCap, offlineCapH, streakMult };
+	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

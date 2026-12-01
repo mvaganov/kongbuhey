@@ -89,7 +89,7 @@ test('the checks catch faults', () => {
 
 test('Examples Critical Path: monotone, beats course order, pulls through the Shop option', () => {
 	const vg = require('../korean/generation/verified_sentence_generator.js');
-	const s = sim.createSim({ seed: 2 });
+	const s = sim.createSim({ seed: 2, opts: { study: 'off' } });   // no Study tab unlocks: this measures pulls from the core grammar
 	s.addCustomNames();
 	s.core.newGame(false);
 	s.core.ensureCoreUnlocked();
@@ -111,24 +111,36 @@ test('Examples Critical Path: monotone, beats course order, pulls through the Sh
 	assert.match(sim.runCommand(api, 'path 3'), /^verified templates usable now: \d+\n +1 /);
 });
 
-test('study focus: the newest book source is the focus; "pull book" unlocks its units first; Play counts them', () => {
+test('study group (Study tab): the newest by default, unlocked without a pull, new units then review units first in Play', () => {
+	const G = require('../fc2/game.js'), T = G.T;
 	const s = sim.createSim({ seed: 2 }), core = s.core;
+	s.addCustomNames();
 	core.newGame(false);
-	const books = core.bookSources();
-	assert.ok(books.length >= 1, 'at least one ingested book source');
-	const focus = core.focusUnits();
-	assert.strictEqual(core.focusInfo().id, books[books.length - 1].id, "opts.focus '' = the newest book source");
-	const before = new Set(core.g.owned);
-	const api = sim.makeRunner(s, null);
-	sim.runCommand(api, 'pull book');
-	const got = core.g.owned.filter(id => !before.has(id));
-	assert.ok(got.length > 0 && got.every(id => focus.has(id)), `a book pull takes only focus units while some are left (${got.join(',')})`);
-	const fc = core.focusCounts();
-	assert.ok(fc && fc.due >= got.length && fc.left >= 0, `focus counts: ${JSON.stringify(fc)}`);
+	const groups = core.studyGroups(), file = require('../data/study_groups.js').STUDY_GROUPS;
+	assert.ok(groups.length >= 1, 'at least one study group');
+	const f = core.studyInfo(), names = core.nameIds(), owned = new Set(core.g.owned);
+	assert.strictEqual(f.id, groups[groups.length - 1].id, "opts.study '' = the newest group");
+	const def = file.find(d => d.id === f.id);
+	if (def) assert.deepStrictEqual([...f.core].sort((a, b) => a - b), def.core.slice().sort((a, b) => a - b), 'core comes from data/study_groups.js, not from Source');
+	assert.ok(f.units.size > f.core.size, 'the group has review units too (the rest of its sentences)');
+	assert.ok([...f.units].filter(id => core.units.has(id) && !names.has(id)).every(id => owned.has(id)), 'a new game owns every unit of the group (no pull)');
+	assert.ok(![...f.units].some(id => names.has(id) && owned.has(id)), "people's names in the group are not unlocked");
+	assert.strictEqual(core.studyCounts().left, 0, 'nothing left to pull');
 	core.pickCard();
-	assert.ok(core.card && focus.has(core.card.id), 'the first card after a book pull is a focus unit');
-	core.opts.focus = 'off';
-	assert.strictEqual(core.focusUnits(), null, "opts.focus 'off' turns the focus off");
+	assert.ok(core.card && f.core.has(core.card.id), 'the first card is a new (core) unit of the group');
+	const rows = core.studyStatus();
+	assert.ok(rows.findIndex(r => !r.core) > rows.findLastIndex(r => r.core), 'Study tab rows: core first, then review');
+	const id = core.card.id;
+	core.prog.set(id, { ...core.unitOf(id), score: T.STUDY_DONE_SCORE });
+	assert.ok(core.studyStatus().find(r => r.id === id).done, 'core: score 5 = done');
+	const rid = rows.find(r => !r.core).id;
+	core.prog.set(rid, { ...core.unitOf(rid), score: T.ESTABLISHED });
+	assert.ok(core.studyStatus().find(r => r.id === rid).done, 'review: established = done');
+	const api = sim.makeRunner(s, null);
+	assert.match(sim.runCommand(api, 'study'), /^study \S+: core \d+\/\d+ done, review \d+\/\d+ done/);
+	assert.strictEqual(sim.runCommand(api, 'study off'), 'study off');
+	assert.strictEqual(core.studyUnits(), null, "opts.study 'off' turns the study group off");
+	assert.match(sim.runCommand(api, 'study newest'), /^study \S+: 0 units unlocked/, 'turning it back on: already unlocked');
 });
 
 test('inventory slots in the controller: name address, audio card, victory card, retired shelf, sim commands', () => {
@@ -138,7 +150,7 @@ test('inventory slots in the controller: name address, audio card, victory card,
 	api.pull(); api.pull();
 	core.g.level = 7;
 	assert.match(api.slot(), /0: empty/);
-	for (const [i, kind] of ['name', 'victory', 'audio', 'focus', 'freeze', 'retired'].entries()) assert.doesNotMatch(api.slot(String(i), kind), /not allowed/, kind);
+	for (const [i, kind] of ['name', 'victory', 'audio', 'spotlight', 'freeze', 'retired'].entries()) assert.doesNotMatch(api.slot(String(i), kind), /not allowed/, kind);
 	assert.match(api.slot('6', 'retired'), /not allowed/, 'one retired shelf');
 	api.slot('0', 'text', '하루카'); api.slot('1', 'text', '<b>Done</b>');
 	const id = core.g.owned[0], other = core.g.owned[1];
@@ -172,6 +184,37 @@ test('inventory slots in the controller: name address, audio card, victory card,
 	assert.match(api.slot('3', 'reset'), /3: empty/, 'unspecialize through the sim');
 });
 
+test("people's names are never pulled or practised, even when an old save owns them", () => {
+	const s = sim.createSim({ seed: 4 }); s.addCustomNames(); s.core.newGame(false);
+	const core = s.core, names = core.nameIds();
+	assert.ok(names.size > 0, 'the course has name rows');
+	assert.ok(!core.pullCandidates().some(c => names.has(c.id)), 'a name is a pull candidate');
+	const nameId = [...names][0];
+	core.g.owned.push(nameId);                              // as an old save would
+	assert.ok(!core.classify().has(nameId), 'an owned name is classified as a card');
+	core.queueNext(nameId, true);                           // tapping the name in a sentence
+	const k = core.pickCard();
+	assert.ok(!k || k.id !== nameId, 'a name came up as a card');
+});
+
+test('reverseKnown (default on): an established unit (score 3+) shows English first; off, only opts.reverse does', () => {
+	const s = sim.createSim({ seed: 6 }); s.addCustomNames(); s.core.newGame(false);
+	const core = s.core, id = core.g.owned[0];
+	assert.strictEqual(core.opts.reverseKnown, true, 'default on');
+	core.prog.set(id, { ...core.unitOf(id), score: 2 });
+	assert.strictEqual(core.reversedFor(id), false, 'score 2: Korean first');
+	core.prog.set(id, { ...core.unitOf(id), score: 3 });
+	assert.strictEqual(core.reversedFor(id), true, 'score 3: English first');
+	core.opts.reverseKnown = false;
+	assert.strictEqual(core.reversedFor(id), false, 'option off: Korean first');
+	core.opts.reverse = true;
+	assert.strictEqual(core.reversedFor(id), true, 'reverse always wins');
+	core.opts.reverse = false; core.opts.reverseKnown = true;
+	core.queueNext(id, true);
+	const k = core.pickCard();
+	assert.ok(k && k.id === id && (k.mode === 'trial' || k.rev === true), 'the picked card carries rev');
+});
+
 // The sim prints a card's sentences with the highlighted term in [brackets] (flashcards/render.js sentenceMarked, the same
 // token walk as the app's <mark class="hl">). These pin the highlight bugs fixed 2026-12-01.
 test('highlight: render aligns segments to the sentence, fused grammar ids, one bracket over a multi-word lemma', () => {
@@ -203,6 +246,7 @@ test('highlight: generated sentences bracket the card unit (verified and generat
 	each(653, /\[쯤\]/, '쯤 splits off a numeric phrase');
 	each(786, /\[무역 회사\]/, 'a two-word noun is one bracket');
 	each(800, /\[게\]/, '-게 brackets 게');
+	each(1865, /\[이?라고\]/, '(이)라고 splits off a contracted noun (거라고) and a quoted word');
 	// generator path: future verbs fused with ㄹ, and -게 (the final 아/어요 is the ordinary ending, not -게)
 	const s = sim.createSim({ seed: 3 }); s.addCustomNames(); s.core.newGame(false);
 	const gen = (id, n = 4) => Array.from(s.core.env.generate(id, n, { ...s.core.genOptions(id), onlyOwned: false })).filter(x => !x.isVerifiedStructure);

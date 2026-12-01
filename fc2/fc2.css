@@ -275,3 +275,9 @@ code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; }
 .choice.sparkle::before { content: '✧'; position: absolute; bottom: -5px; left: 10px; font-size: 10px; color: var(--accent); animation: twinkle 2.3s ease-in-out .6s infinite; pointer-events: none; }
 @keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.6) rotate(0); } 50% { opacity: .9; transform: scale(1) rotate(20deg); } }
 .tile.s-retired { opacity: .45; }
+/* Study tab: the study group's units (new, then review), open ones first; tap one to review it next */
+.study-units { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.study-units .su { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; padding: 8px 10px; background: var(--panel2); border-radius: 10px; cursor: pointer; }
+.study-units .su b { font-size: 17px; }
+.study-units .su small { flex: 1; min-width: 40%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.study-units .su.done { opacity: .55; }
