@@ -13,7 +13,7 @@ Updated 2026-11-22. Rules, commands and the flag-review loop are in `CLAUDE.md`;
 
 **fc2 (`fc2/`, the study game, slices 1-3 built 2026-11-16/17; slice 3 untested on a phone):** keeps `flashcards/` as the comparison.
 - Module layout, storage layers and debug scenes: `docs/architecture.md` section 4. All tuning numbers are the `T` table at the top of `game.js`.
-- Loop: Shop pull unlocks units in course order (class packs first, PriorityScore low to high: easiest first) -> learn in-session until
+- Loop: the Study tab unlocks a study group (data/study_groups.js) at once; Shop pulls add more units in course order (class packs first, PriorityScore low to high: easiest first) -> learn in-session until
   RecognitionScore 3 -> the unit "grows" and earns idle coins -> ripe after an interval set by LongTermRecognition
   (4h / 20h / 3d / 7d) -> harvest (the spaced review) banks progress to the next tier -> wilts after 3 intervals (miss = lose a tier,
   capped at 20 at-risk units, the rest are dormant). Coins never depend on the self-score picked.

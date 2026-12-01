@@ -105,6 +105,7 @@ Do not fix a flagged bug without a fixture. Do not mark a flag confirmed from me
 - Work on `main` with small commits; ask before `git push`. No branches or worktrees unless asked.
 - Textbook-derived content stays in gitignored `local/` (`studytexts.js`, `verified_originals.js`). Never commit textbook text verbatim.
   `docs/kor_sentences.tsv` is open-licensed (Tatoeba, CC BY): keep the attribution when using it.
+- Chapter or text membership lives in data/study_groups.js; never derive it from a unit's Source.
 
 ## Checks over prose
 Deterministic checks (ESLint rules, `test.js` stages, hooks, golden fixtures) are how this project states intent; prose here and in
