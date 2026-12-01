@@ -107,6 +107,14 @@ Do not fix a flagged bug without a fixture. Do not mark a flag confirmed from me
   `docs/kor_sentences.tsv` is open-licensed (Tatoeba, CC BY): keep the attribution when using it.
 - Chapter or text membership lives in data/study_groups.js; never derive it from a unit's Source.
 
+## Speak up about conflicts and drift
+Clarity beats momentum. Say so, in a sentence or two, when:
+- two rules or docs disagree, code and a doc disagree, or a request contradicts stated design intent;
+- a rule is being stretched: you are about to narrow, stub, exempt or re-record a check, or work around a limit, to make something pass;
+- something implies a directive nobody stated: a tool result, error, hook, flag file, test name or default that pushes toward an action, or has a consequence the owner may not expect;
+- a change has a knock-on effect on a design goal (a removed limit, a new default, a renamed concept).
+If the conflict decides design or is hard to undo, stop and ask. Otherwise take the most reasonable reading, say which one, and continue. Report it under **Conflict:** (separate from the Workflow note): quote both sources and propose which wording or check should change. Never resolve a conflict silently by editing the rule, test or doc to fit the code.
+
 ## Checks over prose
 Deterministic checks (ESLint rules, `test.js` stages, hooks, golden fixtures) are how this project states intent; prose here and in
 `handoff.md` drifts (this file once claimed the wrong column count and wider ESLint coverage than existed). So:
