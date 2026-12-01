@@ -377,7 +377,9 @@ function splitNounAndParticleSegments(surfaceKo, nounUnit, particleUnit, role) {
 		return [makeSegment(surfaceKo, particleUnit, K.PARTICLE, role)];
 	}
 
-	const nounKo = nounUnit[DATA_SCHEMA.Korean] || "";
+	const fullNounKo = nounUnit[DATA_SCHEMA.Korean] || "";
+	// a multi-word lemma split over eojeols ("무역 회사" -> "무역" | "회사에서"): the last word starts with its last token
+	const nounKo = surfaceKo.startsWith(fullNounKo) ? fullNounKo : fullNounKo.split(/\s+/).pop();
 	if (nounKo && surfaceKo.startsWith(nounKo) && surfaceKo.length > nounKo.length) {
 		const stemPart = surfaceKo.slice(0, nounKo.length);
 		const particlePart = surfaceKo.slice(nounKo.length);
@@ -399,7 +401,24 @@ function splitNounAndParticleSegments(surfaceKo, nounUnit, particleUnit, role) {
 		return [makeSegment(surfaceKo, nounUnit, "lexical", role)];
 	}
 
+	// the noun is not spelled out ("1년쯤" for 년, a numeric phrase): split off a particle form that ends the word
+	const forms = String(particleUnit[DATA_SCHEMA.Korean] || "").split("/").map(f => f.replace(/[\s~\-()]/g, "")).filter(Boolean);
+	const form = forms.filter(f => surfaceKo.length > f.length && surfaceKo.endsWith(f)).sort((a, b) => b.length - a.length)[0];
+	if (form) {
+		return [
+			makeSegment(surfaceKo.slice(0, -form.length), nounUnit, "lexical", role),
+			makeSegment(surfaceKo.slice(-form.length), particleUnit, K.PARTICLE, role)
+		];
+	}
+
 	return [makeSegment(surfaceKo, nounUnit, "lexical", role)];
+}
+
+/** Marks a grammar unit fused into `seg` (no syllable of its own): seg.alsoUnitIds, read by flashcards/render.js. */
+function withAlso(seg, unit) {
+	const id = unit ? unit[DATA_SCHEMA.Id] : null;
+	if (typeof id === "number" && id !== seg.unitId) seg.alsoUnitIds = [id];
+	return seg;
 }
 
 /**
@@ -459,15 +478,18 @@ function splitSingleVerbWordSegments(wordKo, headUnit, endingUnit, role = K.PRED
 		];
 	}
 
-	// Case 4: wordKo.length === stemLen (e.g. intimate panmal "공부해" where stemLen=3)
+	// Case 4: wordKo.length === stemLen, the ending fused into the stem's last syllable ("다니" -> "다닐", "공부하" -> "공부해").
+	// That syllable is the stem's (as in Case 3: 다녀+요) and also the ending's: the verb's card highlights [다닐], the
+	// ending's card highlights 다[닐 거예요] (flashcards/render.js joins it with the next word's ending).
 	if (wordKo.length === stemLen && stemLen > 1) {
 		return [
 			makeSegment(wordKo.slice(0, stemLen - 1), headUnit, "lexical", role),
-			makeSegment(wordKo.slice(stemLen - 1), endingUnit, K.GRAMMAR, role)
+			withAlso(makeSegment(wordKo.slice(stemLen - 1), headUnit, "lexical", role), wordKo !== rawStem ? endingUnit : null)
 		];
 	}
 
-	return [makeSegment(wordKo, headUnit, "lexical", role)];
+	// the ending fused into a one-syllable stem ("오" + "-(으)ㄴ" = "온"): one segment for both
+	return [withAlso(makeSegment(wordKo, headUnit, "lexical", role), wordKo !== rawStem ? endingUnit : null)];
 }
 
 /**
@@ -602,7 +624,10 @@ function buildConstituentEojeols(constituent, surfaceKo) {
 	// 4. Standard single-unit constituent (including multi-word lexical lemmas like "미국 사람" or "가족 여행")
 	if (!counterUnit && !positionUnit && !determinerUnit && primaryUnit) {
 		const fullTrimmed = surfaceKo.trim();
-		const segs = splitNounAndParticleSegments(fullTrimmed, primaryUnit, particleUnit, role);
+		const pos = primaryUnit[DATA_SCHEMA.PartofSpeech];
+		const isVerbWord = (pos === K.ACTION_VERB || pos === K.DESCRIPTIVE_VERB) && particleUnit && words.length === 1;
+		const segs = isVerbWord ? splitSingleVerbWordSegments(fullTrimmed, primaryUnit, particleUnit, role)
+			: splitNounAndParticleSegments(fullTrimmed, primaryUnit, particleUnit, role);
 		return [{
 			surfaceKo: fullTrimmed,
 			role,

@@ -44,6 +44,7 @@ const { generateSentencesForUnit } = require('../shared/sentence_adapter.js');
 const vg = require('../korean/generation/verified_sentence_generator.js');
 const { validateSentenceString } = require('../korean/generation/sentence_validator.js');
 const { buildAliasMap } = require('../korean/core/primitives.js');
+const { sentenceMarked } = require('../flashcards/render.js');
 
 // ---------------------------------------------------------------- args
 function parseArgs(argv) {
@@ -165,20 +166,22 @@ const POLICIES = {
 // ---------------------------------------------------------------- actions (shared by run, step and script)
 /** V = from a verified (textbook) template, G = built by the fallback generator (the app shows 📖 / ⚙). */
 const srcOf = s => (s && s.isVerifiedStructure ? 'V' : 'G');
-const logSentences = list => (list || []).map(s => `${srcOf(s)} ${s.ko}`);
+/** The sentence with the card's unit in [brackets], exactly what the app highlights; {whole sentence} = nothing highlighted. */
+const marked = (s, id) => sentenceMarked(s, id);
+const logSentences = (list, id) => (list || []).map(s => `${srcOf(s)} ${marked(s, id)}`);
 
 function cardView(core) {
 	const k = core.card;
 	if (!k) return null;
 	const u = core.units.get(k.id), p = core.unitOf(k.id);
 	return { id: k.id, ko: u[D.Korean], en: u[D.English], pos: u[D.PartofSpeech], mode: k.mode, status: k.st, side: k.side, score: p.score, tier: p.tier,
-		trial: k.trial && { type: k.trial.type, choices: k.trial.choices.map(c => c.label) }, sentences: (k.sentences || []).map(s => ({ src: srcOf(s), ko: s.ko, en: s.enNatural || s.en, template: s.verifiedTemplateId || null })) };
+		trial: k.trial && { type: k.trial.type, choices: k.trial.choices.map(c => c.label) }, sentences: (k.sentences || []).map(s => ({ src: srcOf(s), ko: marked(s, k.id), en: s.enNatural || s.en, template: s.verifiedTemplateId || null })) };
 }
 
 function makeRunner(sim, logPath) {
 	const core = sim.core;
 	const stats = { cards: 0, modes: {}, self: {}, trials: { passed: 0, failed: 0 }, quizzes: { right: 0, wrong: 0, none: 0 }, harvests: 0, established: 0, promoted: 0, lapsed: 0, demoted: 0, rounds: 0,
-		pulls: [], sentenceN: 0, sentences: {}, byKo: {}, endings: {}, finals: {}, paths: {}, checks: {}, checkEx: {}, stateChecks: {}, timeline: [] };
+		pulls: [], sentenceN: 0, sentences: {}, byKo: {}, endings: {}, finals: {}, paths: {}, checks: {}, checkEx: {}, stateChecks: {}, timeline: [], hl: {}, hlEx: {} };
 	const logLines = [];
 	const bump = (m, k, n = 1) => { m[k] = (m[k] || 0) + n; };
 	const check = (name, example) => { bump(stats.checks, name); if (!stats.checkEx[name]) stats.checkEx[name] = example; };
@@ -194,6 +197,10 @@ function makeRunner(sim, logPath) {
 			if (content.length) bump(stats.finals, `${ko(content[content.length - 1].unitId)}`);
 			bump(stats.paths, s.verifiedTemplateId ? 'verified' : 'generator');
 			for (const c of sentenceChecks(s)) check(c, `${s.ko} (card ${ko(cardId)})`);
+			const m = marked(s, cardId), n = (m.match(/\[/g) || []).length;
+			const kind = m.startsWith('{') ? 'none (segments do not rebuild)' : n === 0 ? 'none (unit not in segments)' : n > 1 ? 'several runs' : 'one run';
+			bump(stats.hl, kind);
+			(stats.hlEx[kind] || (stats.hlEx[kind] = [])).length < 4 && stats.hlEx[kind].push(`${ko(cardId)}: ${m}`);
 		}
 	};
 	const afterAction = (label) => {
@@ -228,7 +235,7 @@ function makeRunner(sim, logPath) {
 			core.flip();
 			const r = core.answerSelf(v);
 			stats.cards++; bump(stats.modes, k.mode); bump(stats.self, v);
-			book(r, { mode: k.mode, status: k.st, self: v, sentences: logSentences(k.sentences) });
+			book(r, { mode: k.mode, status: k.st, self: v, sentences: logSentences(k.sentences, k.id) });
 			afterAction(`answer ${v} on ${ko(k.id)}`);
 			sim.ms += (sim.secPerCard || 20) * 1000;
 			return `${ko(k.id)} ${k.mode} ${v > 0 ? '+' : ''}${v}: +${r.coins} coins${r.ev.established ? ', established' : ''}${r.ev.promoted ? ', promoted' : ''}${r.ev.harvested ? ', harvested' : ''}${r.ev.lapsed ? ', lapsed' : ''}`;
@@ -241,7 +248,7 @@ function makeRunner(sim, logPath) {
 			const r = core.answerTrial(i);
 			core.continueCard();
 			stats.cards++; bump(stats.modes, 'trial'); stats.trials[k.passed ? 'passed' : 'failed']++;
-			book(r, { mode: 'trial', trialType: k.trial.type, passed: k.passed, sentences: logSentences(k.sentences) });
+			book(r, { mode: 'trial', trialType: k.trial.type, passed: k.passed, sentences: logSentences(k.sentences, k.id) });
 			afterAction(`trial on ${ko(k.id)}`);
 			sim.ms += (sim.secPerCard || 20) * 1000;
 			return `${ko(k.id)} trial (${k.trial.type}) ${k.passed ? 'passed' : 'failed'}: +${r.coins} coins`;
@@ -390,6 +397,8 @@ function summary(sim, api, played, flags) {
 	out.push(`pulls: ${st.pulls.length ? st.pulls.map(p => `[Lv${p.level} ${p.cost}c] ${p.ko.join(' ')}`).join(' | ') : 'none'}`);
 	out.push(`generator paths: ${top(st.paths).map(([k, n]) => `${k} ${pct(n)}`).join(', ')}`);
 	out.push(`verified templates usable: ${st.usable !== undefined ? st.usable : '?'} -> ${api.usable()}   (pulls from: ${flags['pull-from'] || 'course'})`);
+	out.push(`highlight: ${Object.entries(st.hl).map(([k, n]) => `${n} ${k}`).join(' · ')}`);
+	for (const [k, ex] of Object.entries(st.hlEx)) if (k !== 'one run') out.push(`  ${k}: ${ex.join(' | ')}`);
 	out.push(`most repeated sentences: ${top(st.sentences, 5).map(([k, n]) => `${n}x ${st.byKo[k] ? st.byKo[k].src : ''} ${k}`).join(' | ')}`);
 	out.push(`most common endings: ${top(st.endings, 6).map(([k, n]) => `${pct(n)} ${k}`).join(' | ')}`);
 	out.push(`final content words: ${top(st.finals, 8).map(([k, n]) => `${pct(n)} ${k}`).join(' | ')}`);

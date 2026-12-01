@@ -1449,6 +1449,19 @@ function getGrammarLiteralSuffix(grammarItems, activeUnit = null, surfaceKo = ""
 	return tags.join('');
 }
 
+
+/**
+ * One ending segment can realize several grammar units of a slot ("보냈어요": -았/었- and -아요 in "어요"; the tense infix
+ * fused into the stem syllable). The segment keeps the slot's last grammar unit as unitId; the others go in alsoUnitIds,
+ * so a card for any of them can highlight it (flashcards/render.js).
+ */
+function markFusedGrammar(segs, grammarUnits) {
+	if (segs.length < 2 || grammarUnits.length < 2) return;
+	const last = segs[segs.length - 1];
+	const also = grammarUnits.map(g => g[DATA_SCHEMA.Id]).filter(id => id !== last.unitId);
+	if (also.length) last.alsoUnitIds = Array.from(new Set(also));
+}
+
 /**
  * Inflects a chosen Language Unit into a Verified Sentence slot, returning
  * surface Korean, eojeols with morpheme segments, and literal/natural English tokens.
@@ -1603,9 +1616,13 @@ function realizeSlot(slot, chosenUnit, realizeOptions = {}) {
 		const w = words[0] || surfaceKo;
 		let segs;
 		if (inf.stemForm === K.FIXED_GRAMMAR) {
-			segs = [makeSegment(w, activeUnit || primaryGrammarUnit, K.GRAMMAR, K.GRAMMAR)];
+			// a fixed noun + particle ("한국어가") still shows its particle when it splits cleanly
+			const nounSplit = activeUnit && primaryGrammarUnit && slot.pos !== K.ACTION_VERB && slot.pos !== K.DESCRIPTIVE_VERB
+				? splitNounAndParticleSegments(w, activeUnit, primaryGrammarUnit, "constituent") : [];
+			segs = nounSplit.length > 1 ? nounSplit : [makeSegment(w, activeUnit || primaryGrammarUnit, K.GRAMMAR, K.GRAMMAR)];
 		} else if (slot.pos === K.ACTION_VERB || slot.pos === K.DESCRIPTIVE_VERB) {
 			segs = splitSingleVerbWordSegments(w, activeUnit, primaryGrammarUnit, K.PREDICATE);
+			markFusedGrammar(segs, grammarUnits);
 		} else {
 			segs = splitNounAndParticleSegments(w, activeUnit, primaryGrammarUnit, "constituent");
 		}
@@ -1639,12 +1656,23 @@ function realizeSlot(slot, chosenUnit, realizeOptions = {}) {
 			if (slot.pos === K.ACTION_VERB || slot.pos === K.DESCRIPTIVE_VERB) {
 				if (isFirst) {
 					segs = splitSingleVerbWordSegments(words[wIdx], activeUnit, grammarUnits[0] || primaryGrammarUnit, K.PREDICATE);
+					// this word's ending holds every grammar unit of the slot but the last (the later words' ending), and any unit
+					// spelled with a space ("-(으)ㄹ 거예요"), which spans the words: 익숙해+질 = -어지다, -(으)ㄹ, -(으)ㄹ 거예요
+					const ending = segs.length > 1 ? segs[segs.length - 1] : segs[0];
+					const spanning = grammarUnits.filter((g, i) => i < grammarUnits.length - 1 || /\s/.test(String(g[DATA_SCHEMA.Korean] || "").trim())).map(g => g[DATA_SCHEMA.Id]);
+					if (ending && (segs.length > 1 || ending.alsoUnitIds)) {
+						const also = [...(ending.alsoUnitIds || []), ...spanning].filter(id => id !== ending.unitId && id !== (activeUnit && activeUnit[DATA_SCHEMA.Id]));
+						if (also.length) ending.alsoUnitIds = Array.from(new Set(also));
+					}
 					if (segs.length > 0) segs[0].textEn = litStem;
 				} else {
 					const auxG = primaryGrammarUnit || activeUnit;
 					const seg = makeSegment(words[wIdx], auxG, K.GRAMMAR, "predicate_aux");
 					seg.textEn = gLitSuffix;
 					segs = [seg];
+					// "싶어요" in "공부하고 싶어요" is ~고 싶다 as well as the ending: a grammar unit spelled with a space spans the words
+					const also = grammarUnits.filter(g => /\s/.test(String(g[DATA_SCHEMA.Korean] || "").trim())).map(g => g[DATA_SCHEMA.Id]).filter(id => id !== seg.unitId);
+					if (also.length) seg.alsoUnitIds = Array.from(new Set(also));
 				}
 			} else {
 				if (isLast) {

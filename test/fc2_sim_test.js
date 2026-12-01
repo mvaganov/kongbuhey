@@ -172,6 +172,45 @@ test('inventory slots in the controller: name address, audio card, victory card,
 	assert.match(api.slot('3', 'reset'), /3: empty/, 'unspecialize through the sim');
 });
 
+// The sim prints a card's sentences with the highlighted term in [brackets] (flashcards/render.js sentenceMarked, the same
+// token walk as the app's <mark class="hl">). These pin the highlight bugs fixed 2026-12-01.
+test('highlight: render aligns segments to the sentence, fused grammar ids, one bracket over a multi-word lemma', () => {
+	const R = require('../flashcards/render.js');
+	const item = (ko, ...words) => ({ ko, eojeols: words.map(w => ({ segments: w.map(([t, id, also]) => ({ textKo: t, unitId: id, alsoUnitIds: also })) })) });
+	const colon = item('제목: 친구를 소개합니다.', [['제목', 1]], [['친구', 2], ['를', 3]], [['소개합', 4], ['니다', 5]]);
+	assert.strictEqual(R.sentenceMarked(colon, 3), '제목: 친구[를] 소개합니다.');   // punctuation inside the sentence no longer blanks it
+	const past = item('보냈어요.', [['보냈', 10], ['어요', 49, [335]]]);
+	assert.strictEqual(R.sentenceMarked(past, 335), '보냈[어요].');
+	assert.strictEqual(R.sentenceMarked(past, 49), '보냈[어요].');
+	const lemma = item('무역 회사에서 일해요.', [['무역', 7]], [['회사', 7], ['에서', 8]], [['일해', 9], ['요', 49]]);
+	assert.strictEqual(R.sentenceMarked(lemma, 7), '[무역 회사]에서 일해요.');
+	const fut = item('다닐 거예요.', [['다', 11], ['닐', 11, [460]]], [['거예요', 460]]);
+	assert.strictEqual(R.sentenceMarked(fut, 11), '[다닐] 거예요.');
+	assert.strictEqual(R.sentenceMarked(fut, 460), '다[닐 거예요].');
+	assert.strictEqual(R.sentenceMarked(item('가요.', [['오', 1]]), 1), '{가요.}');   // segments that do not match: shown plain, in {braces}
+	assert.ok(R.sentenceHtml(lemma, 7).startsWith('<mark class="hl">무역 회사</mark><a href="#" class="ul ul0" data-unit="8">에서</a> '));
+});
+
+test('highlight: generated sentences bracket the card unit (verified and generator paths)', () => {
+	const { generateSentencesForUnit } = require('../shared/sentence_adapter.js');
+	const { sentenceMarked } = require('../flashcards/render.js');
+	require('../korean/index.js').setRandomSeed(7);
+	const marks = id => Array.from(generateSentencesForUnit(id, 6, {})).map(x => sentenceMarked(x, id));
+	const each = (id, re, why) => { const m = marks(id); assert.ok(m.length, `no sentences for ${id}`); for (const x of m) assert.match(x, re, `${id} ${why}: ${x}`); };
+	each(460, /\[[^\]]* 거예요\]/, '-(으)ㄹ 거예요 brackets the fused ㄹ syllable and 거예요');
+	each(646, /\[[^\] ]+\] 거예요|\[[^\]]+\] 것/, '-(으)ㄹ alone brackets only the fused syllable');
+	each(335, /\[/, '-았/었어요 is highlighted when the template tags it with the -아요 ending');
+	each(653, /\[쯤\]/, '쯤 splits off a numeric phrase');
+	each(786, /\[무역 회사\]/, 'a two-word noun is one bracket');
+	each(800, /\[게\]/, '-게 brackets 게');
+	// generator path: future verbs fused with ㄹ, and -게 (the final 아/어요 is the ordinary ending, not -게)
+	const s = sim.createSim({ seed: 3 }); s.addCustomNames(); s.core.newGame(false);
+	const gen = (id, n = 4) => Array.from(s.core.env.generate(id, n, { ...s.core.genOptions(id), onlyOwned: false })).filter(x => !x.isVerifiedStructure);
+	const segOf = (x, t) => [].concat(...x.eojeols.map(e => e.segments)).find(g => g.textKo === t);
+	for (const x of gen(800)) { const last = x.eojeols[x.eojeols.length - 1].segments.slice(-1)[0]; assert.notStrictEqual(last.unitId, 800, `-게 on the final ending: ${x.ko}`); }
+	for (const x of gen(785)) if (/닐 /.test(x.ko)) assert.ok(segOf(x, '다닐') || (segOf(x, '닐') && segOf(x, '닐').unitId === 785), `다닐 split: ${x.ko}`);
+});
+
 if (FULL) {
 	for (const policy of Object.keys(sim.POLICIES)) {
 		test(`full: 200 cards over 3 days, policy ${policy}, no check failures`, () => {

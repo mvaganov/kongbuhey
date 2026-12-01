@@ -3092,6 +3092,7 @@ function buildASTForGrammarUnit(grammarUnit, variationIndex = 0, options = {}) {
 function expandFormulaIntoClause(formula, grammarUnit, tense, politeness, options, targetId, isSubordinate) {
 	const constituents = [];
 	let predicate = null;
+	let targetPlaced = false;   // set when a constituent (adverbial, particle) carries the target grammar unit
 
 	const isInterrogative = formula.includes("?") || hasTag(grammarUnit, K.INTERROGATIVE);
 	const isClauseNeg = hasTag(grammarUnit, K.NEGATIVE, K.INABILITY, K.PROHIBITION) || HC.UNITGEN_EXPAND_FORMULA_INTO_CLAUSE_FORMULA_INCLUDES_ONE_OF.some(_w => formula.includes(_w));
@@ -3209,7 +3210,7 @@ function expandFormulaIntoClause(formula, grammarUnit, tense, politeness, option
 					role: K.PREDICATE,
 					predType: isAction ? K.ACTION : K.DESCRIPTIVE,
 					verbUnit: chosenVerb,
-					grammarUnit,
+					grammarUnit: targetPlaced ? null : grammarUnit,
 					connectiveSuffix: fullSuffix,
 					tense,
 					politeness
@@ -3220,7 +3221,8 @@ function expandFormulaIntoClause(formula, grammarUnit, tense, politeness, option
 					role: K.PREDICATE,
 					predType: isAction ? K.ACTION : K.DESCRIPTIVE,
 					verbUnit: chosenVerb,
-					grammarUnit,
+					// the target already sits on an earlier constituent ("{DVst}게 {VP_AVst}아/어요", "{N:place}에서 {VP_AVst}아/어요"): this ending is the ordinary one
+					grammarUnit: targetPlaced ? null : grammarUnit,
 					connectiveSuffix: suffix || "아/어요",
 					tense,
 					politeness
@@ -3234,6 +3236,7 @@ function expandFormulaIntoClause(formula, grammarUnit, tense, politeness, option
 						particleUnit: grammarUnit,
 						explicitSurfaceKo: realizedMod
 					});
+					targetPlaced = true;
 				} else {
 					predicate = predNode;
 				}
@@ -3327,6 +3330,7 @@ function expandFormulaIntoClause(formula, grammarUnit, tense, politeness, option
 					particleUnit: suffix ? grammarUnit : null,
 					explicitSurfaceKo: withSuffix
 				});
+				if (suffix) targetPlaced = true;
 
 				// If restOfFormula is a literal verb like "있어요" or "없어요", turn it into the predicate!
 				if (!hasMoreTokens && (HC.UNITGEN_EXPAND_FORMULA_INTO_CLAUSE_RESTOFFORMULA_ONE_OF.includes(restOfFormula))) {

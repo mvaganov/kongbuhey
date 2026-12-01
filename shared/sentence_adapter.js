@@ -63,6 +63,7 @@ function generateSentencesForUnit(unitId, count = 3, optionsOrRawUnits = null, d
 					textKo: seg.textKo || '',
 					textEn: seg.textEn || '',
 					unitId: typeof seg.unitId === 'number' ? seg.unitId : null,
+					...(Array.isArray(seg.alsoUnitIds) && seg.alsoUnitIds.length ? { alsoUnitIds: seg.alsoUnitIds } : {}),
 					kind: seg.kind || 'stem',
 					pos: seg.pos || null,
 					role: seg.role || null
