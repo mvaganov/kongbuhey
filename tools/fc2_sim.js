@@ -19,6 +19,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                      upgrade <key> | claim <i|-1> | ascend | buy-numbers | wait <hours> | status | units [text] | save <file>
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
  *                      study [newest|off|<group id>] (no argument: the study group's units and their state; setting it unlocks them)
+ *                      study-only on|off (Study tab "Study cards only": Play shows the group's units and nothing else)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
  *   critical-path [--n 30]  the Examples Critical Path from the loaded state: units in order, usable verified templates after each
@@ -296,6 +297,11 @@ function makeRunner(sim, logPath) {
 			const r = core.setStudy(v === 'newest' ? '' : v);
 			afterAction(`study ${v}`);
 			return r.id ? `study ${r.id}: ${r.added} units unlocked` : 'study off';
+		},
+		'study-only'(v) {
+			core.opts.studyOnly = v === 'on';
+			core.card = null;
+			return `study cards only: ${core.opts.studyOnly ? 'on' : 'off'}`;
 		},
 		retire(id) { const ok = core.retire(Number(id)); if (ok) afterAction(`retire ${id}`); return ok ? `retired ${ko(Number(id))}` : 'cannot retire (needs a retired shelf slot and ★★)'; },
 		unretire(id) { return core.unretire(Number(id)) ? `returned ${ko(Number(id))}` : 'not on the shelf'; },

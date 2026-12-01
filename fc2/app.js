@@ -297,7 +297,7 @@ class FC2App {
 	}
 
 	renderTabs() {
-		const c = this.counts(), due = c.ripe + c.wilted, qs = this.g.quests, fc = this.core.studyCounts();
+		const p = this.core.counts(this.core.playSet()), due = p.ripe + p.wilted, qs = this.g.quests, fc = this.core.studyCounts();
 		const claim = qs ? qs.list.filter(q => !q.claimed && q.have >= q.need).length + (!qs.bonus && qs.list.every(q => q.claimed) ? 1 : 0) : 0;
 		const tab = (id, icon, label, badge = '') => `<button type="button" class="tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}"><span>${icon}</span>${label}${badge}</button>`;
 		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', due ? `<em>${due}</em>` : '') + (this.core.studyGroups().length ? tab('study', '📖', 'Study', fc && fc.due ? `<em>${fc.due}</em>` : '') : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
@@ -932,8 +932,9 @@ class FC2App {
 		const groups = this.core.studyGroups(), f = this.core.studyInfo(), cur = this.opts.study || '';
 		const opts = [['', `Newest (${groups.length ? groups[groups.length - 1].title : '-'})`], ...groups.map(b => [b.id, b.title]), ['off', 'Off']]
 			.map(([v, l]) => `<option value="${escapeHtml(v)}" ${cur === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('');
-		const pick = `<label class="row">Study <select data-study>${opts}</select></label>`;
-		const rules = `<p class="muted">Every unit of the group is unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the group uses that you should know already) until they are established (score ${T.ESTABLISHED}).</p>`;
+		const only = `<label class="row" title="Cards outside the group (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>`;
+		const pick = `<label class="row">Study <select data-study>${opts}</select></label>${only}`;
+		const rules = `<p class="muted">Every unit of the group is unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the group uses that you should know already) until they are established (score ${T.ESTABLISHED}). Every ${T.REVIEW_EVERY} cards a due review of anything else comes up too, unless Study cards only is on.</p>`;
 		if (!f) return `<section class="panel"><h2>📖 Study</h2>${pick}${rules}<p class="muted">Off: Play goes by the usual order.</p></section>`;
 		const rows = this.core.studyStatus(), fc = this.core.studyCounts();
 		const bar = (label, list) => { const done = list.filter(r => r.done).length, pct = list.length ? Math.round(100 * done / list.length) : 0;
@@ -1409,6 +1410,7 @@ class FC2App {
 			ls.set(LS + 'opts', this.opts);
 			this.applyCosmetics();
 			if (this.card && (opt === 'count' || opt === 'onlyOwned')) Object.assign(this.card, this.generateFor(this.card.id));
+			if (opt === 'studyOnly') { this.card = null; this.renderTabs(); }   // Play's card set changed: pick again
 		});
 		this.root.addEventListener('input', ev => {
 			const t = ev.target;

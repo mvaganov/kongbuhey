@@ -111,6 +111,12 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	assert(G.nextCard(g, units, st, s(), study).id === 6, 'a core unit at ★★ is done, and so is an established review unit; then new review units, still before the wilted unit outside the group');
 	st.set(6, 'growing');
 	assert(G.nextCard(g, units, st, s(), study).id === 1, 'everything done or waiting: the usual order');
+	// interleave: every T.REVIEW_EVERY cards a due review comes up even while a learning card waits (study units first)
+	const gi = G.blankGame(NOW); gi.owned = [1, 7, 8, 9];
+	const ui = new Map([[1, est(0, 20 * HOUR)], [7, unit({ score: 1, lastSeen: NOW })], [8, unit({ score: 1, lastSeen: NOW })], [9, est(0, 5 * HOUR)]]);
+	const sti = G.classify(ui, gi.owned, NOW), si = { n: 0, due: new Map([[7, 0], [8, 0]]), last: null, front: [] }, seen = [];
+	for (let i = 0; i < 10; i++) { const p = G.nextCard(gi, ui, sti, si, { core: new Set([9]), units: new Set([9]) }); seen.push(p.id + (p.interleaved ? '*' : '')); if (p.interleaved) sti.set(p.id, 'growing'); si.last = p.id; si.n++; si.due.set(7, si.n); si.due.set(8, si.n); }
+	assert(seen[4] === '9*' && seen[8] === '1*' && seen.filter(x => x.endsWith('*')).length === 2, `a due review every ${T.REVIEW_EVERY} cards, study unit first, while learning cards are always due (${seen.join(' ')})`);
 	assert(G.studyDone({ tier: 0, score: T.STUDY_DONE_SCORE }) && !G.studyDone({ tier: 1, score: 4 }) && G.studyDone({ tier: 2, score: 0 }) && !G.studyDone(undefined),
 		`core done: ★★ or score ${T.STUDY_DONE_SCORE}`);
 	assert(G.studyDone({ tier: 0, score: T.ESTABLISHED }, false) && G.studyDone({ tier: 1, score: 0 }, false) && !G.studyDone({ tier: 0, score: 2 }, false),

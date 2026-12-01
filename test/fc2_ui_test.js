@@ -107,6 +107,13 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(f && [...f.units].filter(id => app.units.has(id) && !names.has(id)).every(id => app.g.owned.includes(id)), 'choosing a group unlocks all its units (no pull)');
 		const lists = d.querySelectorAll('.study-units'), rows = d.querySelectorAll('.study-units .su');
 		assert(lists.length === 2 && rows.length === app.core.studyStatus().length, 'the tab lists the new units and the review units');
+		const only = d.querySelector('input[data-opt="studyOnly"]');
+		assert(only && !only.checked && app.opts.studyOnly === false, 'the Study tab has "Study cards only", off by default');
+		only.checked = true; only.dispatchEvent(new w.Event('change', { bubbles: true }));
+		assert(app.opts.studyOnly === true && [...app.core.playSet().keys()].every(u => f.units.has(u)), 'turning it on limits Play to the group');
+		const only2 = d.querySelector('input[data-opt="studyOnly"]') || only;
+		only2.checked = false; only2.dispatchEvent(new w.Event('change', { bubbles: true }));
+		assert(app.opts.studyOnly === false, 'and off again');
 		const id = Number(rows[0].dataset.id);
 		assert(f.core.has(id), 'new units are listed first');
 		click(`.study-units .su[data-id="${id}"]`);

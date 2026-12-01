@@ -24,7 +24,7 @@ const Store = () => {
 };
 
 /** Options of a new player (Menu > Options). */
-const DEFAULT_OPTS = { reverse: false, reverseKnown: true, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
+const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
 
 const defaultClock = () => {
 	const clock = { sec: () => Math.floor(clock.ms() / 1000), ms: () => Date.now() };
@@ -169,6 +169,15 @@ class FC2Core {
 		this.card = null;
 		const f = this.studyInfo();
 		return { id: f ? f.id : null, added };
+	}
+	/**
+	 * The units Play picks from: classify(), or with opts.studyOnly (Study tab, default off) only the study group's units, so cards
+	 * outside the group never come up, even when ripe.
+	 */
+	playSet() {
+		const st = this.classify(), f = this.opts && this.opts.studyOnly ? this.studyInfo() : null;
+		if (f) for (const id of [...st.keys()]) if (!f.units.has(id)) st.delete(id);
+		return st;
 	}
 	/** Study units waiting as cards now (due, new or learning) and not done yet (G.studyDone), and units not unlocked yet. */
 	studyCounts(st = this.classify()) {
@@ -343,7 +352,7 @@ class FC2Core {
 
 	/** The next card (or null when nothing is owned), with its trial and example sentences. */
 	pickCard() {
-		const st = this.classify(), pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo());
+		const st = this.playSet(), pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo());
 		if (!pick) { this.card = null; return null; }
 		const s = st.get(pick.id), u = this.unitOf(pick.id), trial = G.isTrial(u, this.g.h[pick.id] || 0, s);
 		this.card = { id: pick.id, mode: trial ? 'trial' : pick.mode, st: s, side: 'front', shownAt: this.clock.ms(), trial: trial ? this.buildTrial(pick.id, u.tier) : null, ...this.generateFor(pick.id) };

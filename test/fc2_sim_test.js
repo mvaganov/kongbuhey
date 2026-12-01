@@ -143,6 +143,23 @@ test('study group (Study tab): the newest by default, unlocked without a pull, n
 	assert.match(sim.runCommand(api, 'study newest'), /^study \S+: 0 units unlocked/, 'turning it back on: already unlocked');
 });
 
+test('study-only (Study tab option, default off): Play shows only the study group, even when other units are ripe', () => {
+	const s = sim.createSim({ seed: 5 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	assert.strictEqual(core.opts.studyOnly, false, 'default off');
+	const f = core.studyInfo(), outside = core.pullCandidates().find(c => !f.units.has(c.id)).id;
+	core.g.owned.push(outside);
+	const now = core.clock.sec();
+	core.prog.set(outside, { score: 4, tier: 0, lastCorrect: now - 5 * 3600, lastSeen: now - 5 * 3600 });   // ripe, outside the group
+	assert.strictEqual(core.classify().get(outside), 'ripe');
+	const api = sim.makeRunner(s, null);
+	assert.strictEqual(sim.runCommand(api, 'study-only on'), 'study cards only: on');
+	assert.ok(!core.playSet().has(outside), 'outside units leave the play set');
+	for (let i = 0; i < 12; i++) { const k = core.pickCard(); assert.ok(k && f.units.has(k.id), `card ${i} is a study unit`); k.done = true; core.session.n++; }
+	sim.runCommand(api, 'study-only off');
+	assert.ok(core.playSet().has(outside), 'off: everything is back');
+});
+
 test('inventory slots in the controller: name address, audio card, victory card, retired shelf, sim commands', () => {
 	const G = require('../fc2/game.js'), s = sim.createSim({ seed: 4 }), core = s.core;
 	core.newGame(false);

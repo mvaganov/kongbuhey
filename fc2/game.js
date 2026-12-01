@@ -66,7 +66,7 @@ const T = {
 		victory: { icon: '🏆', name: 'Victory card', desc: 'A message (HTML allowed) shown when you have cleared every due card.' },
 		freeze: { icon: '🧊', name: 'Streak freeze', desc: 'Covers one missed day of your streak, then recharges for a week.' }
 	},
-	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
+	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, REVIEW_EVERY: 4, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
 };
 
 const clamp = (n, lo = T.MIN_SCORE, hi = T.MAX_SCORE) => Math.max(lo, Math.min(hi, n));
@@ -479,6 +479,13 @@ function nextCard(g, units, st, s, study = null) {
 	}
 	const by = (want, key, only = null) => g.owned.filter(id => want.includes(st.get(id)) && not(id) && (!only || only.has(id))).sort((a, b) => key(a) - key(b));
 	const dueAt = id => s.due.has(id) ? s.due.get(id) : 0, lc = id => (units.get(id) || {}).lastCorrect || 0, ls = id => (units.get(id) || {}).lastSeen || 0;
+	// Interleave: every T.REVIEW_EVERY cards a due review (wilted, then ripe; study units first) comes up even while learning cards
+	// wait. Without it, many units in learning (no cap since 2026-12-01) keep a learning card always due and learned units wilt.
+	// The first one comes after T.REVIEW_EVERY cards, so a session still opens with the study order.
+	if (s.n - (s.reviewAt || 0) >= T.REVIEW_EVERY) {
+		const inS = id => (study && study.units.has(id) ? 0 : 1), due = [...by(['wilted'], lc), ...by(['ripe'], lc)].sort((a, b) => inS(a) - inS(b));
+		if (due.length) { s.reviewAt = s.n; return { id: due[0], mode: 'harvest', interleaved: true }; }
+	}
 	const learning = by(['learning'], dueAt);
 	if (learning.length && dueAt(learning[0]) <= s.n) return { id: learning[0], mode: 'learn' };
 	// Study group (Study tab): core units, then review units, each due reviews first and then new ones, come before every other due

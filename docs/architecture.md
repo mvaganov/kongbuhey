@@ -174,6 +174,10 @@ Rules that keep them exact:
   in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>]`. Enforced: `fc2_game_test` (rules,
   merge, migration), `fc2_sim_test` (controller), `fc2_ui_test` (Study tab, scene `study`).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
+  So reviews cannot starve: `nextCard` interleaves a due review (wilted, then ripe; study units first) every `T.REVIEW_EVERY` (4)
+  cards, ahead of waiting learning cards (sim, 600 cards: 0 -> 58 harvests, 74 -> 0 dormant). Study tab option `opts.studyOnly`
+  ("Study cards only", default off) limits Play to the study group (`FC2Core.playSet`), blocking other units even when ripe.
+  Sim: `study-only on|off`.
 - **People's names** (2026-12-01): `G.isNameRow` units (course and custom names) are never pulled or practised (`playableUnits`,
   `classify` via `nameIds`); old saves that own some keep them owned but unshown. They still appear in example sentences (Menu > Names).
 - **Reversed cards:** `card.rev` is set at pick time (`reversedFor`): English on the front with `opts.reverse`, or with `opts.reverseKnown`
