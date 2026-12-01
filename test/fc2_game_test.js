@@ -93,6 +93,9 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	const groups = G.studyGroups([{ id: 'A', title: 'Chapter A', templates: 'bookA', core: [11], review: [99] }, { id: 'X', title: 'Text X', templates: null, core: [7] }], books);
 	assert(JSON.stringify(groups.map(x => [x.id, x.title, [...x.core], [...x.units].sort((p, q) => p - q)])) === '[["A","Chapter A",[11],[10,11,13,50,99]],["bookB","bookB",[20],[20]],["X","Text X",[7],[7]]]',
 		'studyGroups: a hand-made group takes its book\'s template units (core listed by hand, the rest review); a book without one is all core; groups without templates last');
+	const two = G.studyGroups([{ id: 'C1', title: 'Chapter 1', templates: ['bookA', 'bookB'], core: [11] }], books);
+	assert(two.length === 1 && JSON.stringify([...two[0].units].sort((p, q) => p - q)) === '[10,11,13,20,50]',
+		'studyGroups: a group whose templates list two sources (a chapter in two books) takes both sources\' units');
 	assert(G.studySource(groups, '').id === 'X' && G.studySource(groups, 'A').id === 'A' && G.studySource(groups, 'off') === null
 		&& G.studySource([], '') === null, "studySource: '' = newest, a named group, 'off' = none");
 	const o = G.migrateOpts({ focus: 'bookA', count: 3 });

@@ -1079,6 +1079,13 @@ function cmdIngestPairs(file, flags) {
 	const analyzer = require('../korean/analyzer/index.js');
 	const namesFile = path.resolve(__dirname, '..', 'local', 'name_substitutions.json');
 	const names = fs.existsSync(namesFile) ? JSON.parse(fs.readFileSync(namesFile, 'utf8')).map : {};
+	// A stand-in name that is also another word (마리: Marie and the animal counter) is read as that word: refuse it.
+	// Place and brand stand-ins (잠실역) are ordinary words; only a name unit sharing its spelling with a non-name unit clashes.
+	const nameTag = u => [...(u[D.SemanticTags] || [])].includes('name');
+	const live = v => UNITS.filter(u => u && u[D.Korean] === v && u[D.PartofSpeech] !== 'Alias');
+	const clash = [...new Set(Object.values(names).map(v => v.replace(/\s*씨$/, '').trim()))]
+		.filter(v => live(v).some(nameTag) && live(v).some(u => !nameTag(u)));
+	if (clash.length) throw new Error(`stand-in names that are also other words (pick another name in local/name_substitutions.json): ${clash.join(', ')}`);
 	const res = pairsToTemplates(parsePairsTsv(fs.readFileSync(path.resolve(file), 'utf8')),
 		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names });
 	res.log.forEach(l => console.log(l));

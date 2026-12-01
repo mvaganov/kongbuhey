@@ -2580,7 +2580,9 @@ const KR_EN_languageUnits = [
 	[2057, "국어", "Korean (national language)", "Noun", ["language", "education", "academic", "abstract"], "", "", "class2012", 3, "", "", {"domain":"language","en":{"lit":"national-language","nat":"Korean","count":"u"}}, ""],
 	[2058, "경영하다", "to manage, run (a business)", "Action Verb", ["transitive_general", "business"], "", "hada", "class2012", 4, "", "", {"domain":"action","req":"object","en":{"lit":"manage","base":"manage","past":"managed"},"collocation_filter":{"anyTag":["commercial","business","facility"],"notTags":["person","time","temporal","food"]}}, ""],
 	[2059, "및", "and (formal, between nouns)", "Adverb", ["conjunction"], "", "", "class2012", 5, "", "", {"domain":"discourse","en":{"lit":"and","nat":"and"}}, ""],
-	[2060, "건강", "health", "Noun", ["health", "abstract"], "", "", "class2011", 2, "", "", {"domain":"health","en":{"lit":"health","nat":"health","count":"u"}}, ""]
+	[2060, "건강", "health", "Noun", ["health", "abstract"], "", "", "class2011", 2, "", "", {"domain":"health","en":{"lit":"health","nat":"health","count":"u"}}, ""],
+	[2061, "아르바이트", "part-time job", "Noun", ["activity", "work"], "", "", "class2011", 2, "", "", {"domain":"activity","en":{"lit":"part-time-job","nat":"part-time job","count":"c"}}, ""],
+	[2062, "동생", "younger sibling", "Noun", ["person", "family"], "", "", "class2012", 1, "", "", {"domain":"person","polarity":1,"en":{"lit":"younger-sibling","nat":"younger brother/sister","count":"k"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

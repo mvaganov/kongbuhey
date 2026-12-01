@@ -425,7 +425,16 @@ function studyGroups(defs, books) {
 		const core = new Set(def ? def.core || [] : book ? book.units : []), units = new Set([...core, ...(def && def.review || []), ...(book ? book.units : [])]);
 		return { id: def ? def.id : book.id, title: (def && def.title) || (book && book.id), core, units };
 	};
-	for (const b of books || []) { const def = (defs || []).find(d => d.templates === b.id); if (def) used.add(def); out.push(make(def, b)); }
+	// A group's templates may name several sources (a chapter in two books): the later ones add their units to the same group.
+	const byDef = new Map();
+	for (const b of books || []) {
+		const def = (defs || []).find(d => [].concat(d.templates || []).includes(b.id));
+		if (def && byDef.has(def)) { for (const u of b.units) byDef.get(def).units.add(u); continue; }
+		if (def) used.add(def);
+		const g = make(def, b);
+		if (def) byDef.set(def, g);
+		out.push(g);
+	}
 	for (const d of defs || []) if (!used.has(d)) out.push(make(d, null));
 	return out;
 }
