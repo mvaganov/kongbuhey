@@ -419,6 +419,30 @@ check("Spaced nouns: a noun written across words joins into one token (spaced or
 	assert.ok(toks('민준 씨, 요즘 어떻게 지내세요?').includes('씨=씨'), 'name suffix 씨 as its own word');
 });
 
+check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle, a weak verb guess yields to a known noun", () => {
+	const idx = analyzer.getIndex();
+	const toks = s => analyzer.analyzeSentence(s, 1, idx).tokens;
+	const one = (w, lemma, must = []) => {
+		const t = toks(w + '.')[0];
+		assert.ok(t && t.lexical && t.lexical.unit, `${w}: no known unit`);
+		assert.strictEqual(t.lexical.text, lemma, `${w} -> ${t.lexical.text}, expected ${lemma}`);
+		const g = (t.grammar || []).map(x => x.text);
+		for (const m of must) assert.ok(g.some(x => x.includes(m)), `${w}: grammar ${JSON.stringify(g)} lacks ${m}`);
+	};
+	one('바쁘시겠어요', '바쁘다', ['시', '-겠-']);          // plain stem + honorific + 겠
+	one('가시겠어요', '가다', ['시', '-겠-']);
+	one('반가웠겠네요', '반갑다', ['-았/었-', '-겠-', '-네요']);   // past + 겠 + 네요
+	one('생일이네요', '생일', ['-네요']);                   // noun + copula + 네요
+	one('공부하기가', '공부하다', ['-기']);                 // nominalizer + particle
+	one('먹기를', '먹다', ['-기']);
+	one('얘기를', '얘기', []);                              // 이야기 via SemanticData.aliases, not a verb "얘다"
+	const show = s => toks(s).map(t => `${t.surface}=${t.lexical && t.lexical.text}`);
+	assert.ok(show('왕웨이 씨하고 오세요.').includes('씨하고=씨'), 'a non-existent verb guess (씨하다) yields to 씨 + 하고');
+	assert.ok(show('미진 씨예요.').includes('씨예요=씨'), '씨 + copula');
+	assert.ok(show('소개해줬어요.').includes('소개해 줬어요.=소개하다'), 'an attached auxiliary (소개해줬어요) is read like the spaced spelling');
+	assert.ok(show('항상 엄마 일을 많이 도와 드려요.').includes('도와 드려요.=돕다'), '-아/어 드리다 with 드려요');
+});
+
 console.log("\n======================================================");
 console.log(`RESULTS: ${passedTests}/${totalTests} tests passed, ${failedTests} failed.`);
 console.log("======================================================");

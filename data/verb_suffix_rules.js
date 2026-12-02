@@ -182,6 +182,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "봐", stemType: K.FIXED_BASE, baseVerb: "보다", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal / sequential (ID 459)" }] },
 	{ suffix: "사가지고", stemType: K.FIXED_BASE, baseVerb: "사다", grammar: [{ text: "-아/어 가지고", pos: "Grammar Pattern", id: 1140, gloss: "and then, having done (ID 1140)" }] },
 	{ suffix: "이니까", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },
+	{ suffix: "이네요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-네요", pos: "Verb Ending", id: 839, gloss: "realization/surprise (ID 839)" }] },
 	{ suffix: "그래요", stemType: K.FIXED_BASE, baseVerb: "그렇다", grammar: [{ text: "-아/어요", pos: "Verb Ending", id: 49, gloss: "polite informal (ID 49)" }] },
 	{ suffix: "이래요", stemType: K.FIXED_BASE, baseVerb: "이렇다", grammar: [{ text: "-아/어요", pos: "Verb Ending", id: 49, gloss: "polite informal (ID 49)" }] },
 	// Polite additive and connective -고 endings
@@ -417,6 +418,12 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	// Nominalizer additive (-기도)
 	{ suffix: "하기도", stemType: K.HADA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "도", pos: "Particle", id: 136, gloss: "also/even (ID 136)" }] },
 	{ suffix: "기도", stemType: K.STEM_DA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "도", pos: "Particle", id: 136, gloss: "also/even (ID 136)" }] },
+	{ suffix: "하기가", stemType: K.HADA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "가", pos: "Particle", id: 96, gloss: "subject marker (ID 96)" }] },
+	{ suffix: "기가", stemType: K.STEM_DA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "가", pos: "Particle", id: 96, gloss: "subject marker (ID 96)" }] },
+	{ suffix: "하기는", stemType: K.HADA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "는", pos: "Particle", id: 36, gloss: "topic marker (ID 36)" }] },
+	{ suffix: "기는", stemType: K.STEM_DA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "는", pos: "Particle", id: 36, gloss: "topic marker (ID 36)" }] },
+	{ suffix: "하기를", stemType: K.HADA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "를", pos: "Particle", id: 173, gloss: "object marker (ID 173)" }] },
+	{ suffix: "기를", stemType: K.STEM_DA, grammar: [{ text: "-기", pos: "Verb Ending", id: 1815, gloss: "nominalizing suffix (ID 1815)" }, { text: "를", pos: "Particle", id: 173, gloss: "object marker (ID 173)" }] },
 	// Uncertainty clause connective (-(으)ㄹ지 ID 1987)
 	{ suffix: "할지", stemType: K.HADA, grammar: [{ text: "-(으)ㄹ지", pos: "Verb Ending", id: 1987, gloss: "uncertainty connective (ID 1987)" }] },
 	{ suffix: "을지", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄹ지", pos: "Verb Ending", id: 1987, gloss: "uncertainty connective (ID 1987)" }] },

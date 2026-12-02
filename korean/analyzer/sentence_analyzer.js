@@ -20,7 +20,7 @@ const { PARTICLE_SPECS } =
 const { evaluateSyntaxFrame } =
 	(typeof require !== 'undefined' ? require('./syntax_frame.js') : window);
 
-const { matchAdnominalEnding } =
+const { matchAdnominalEnding, splitConnective } =
 	(typeof require !== 'undefined' ? require('./verb_morphology.js') : window);
 
 const { analyzeSingleToken } =
@@ -468,6 +468,11 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 	let i = 0;
 
 	while (i < rawWords.length) {
+		// An auxiliary written attached to its verb (소개해줬어요): read it as the spaced spelling (소개해 줬어요) so the multi-word
+		// frames apply. Only for a word the single-token analysis cannot tie to a known unit.
+		const single = analyzeSingleToken(rawWords[i], i > 0 ? rawWords[i - 1] : '', rawWords[i + 1] || '', sentenceContext, index);
+		const split = !(single && single.lexical && single.lexical.unit) && splitConnective ? splitConnective(rawWords[i].replace(/[.,!?…]+$/, ''), index, evaluateSyntaxFrame) : null;
+		if (split) { rawWords.splice(i, 1, split[0], rawWords[i].slice(split[0].length)); continue; }
 		const nounMatch = tryMatchSpacedNoun(rawWords, i, sentenceContext, index);
 		if (nounMatch) {
 			tokens.push(nounMatch.token);
@@ -484,7 +489,7 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 		// Standard single token analysis
 		const prev = i > 0 ? rawWords[i - 1] : "";
 		const next = i < rawWords.length - 1 ? rawWords[i + 1] : "";
-		const res = analyzeSingleToken(rawWords[i], prev, next, sentenceContext, index);
+		const res = single;   // same word, neighbours and context as computed above
 		if (res) tokens.push(res);
 		i++;
 	}

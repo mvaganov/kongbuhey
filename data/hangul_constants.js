@@ -25,6 +25,9 @@ const HANGUL_CONSTANTS = Object.freeze({
 	ANALYZER_STAND_IN_VERB: '하다',
 	// The auxiliary of -아/어지다: its forms right after a 아/어 form (더워 + 졌어요, 익숙해 + 지지) mark the -어지다 grammar. Mechanics.
 	ANALYZER_INCHOATIVE_AUXILIARY: '지다',
+	// A polite ending the suffix rules always read after the stand-in's past form (했 + 어요): its analysis supplies the past
+	// grammar item when a past form is followed by an infix (반가웠 + 겠네요 -> 하 + 겠네요 plus past). Mechanics.
+	ANALYZER_PAST_PROBE_ENDING: '어요',
 
 	// ---- SLOT: isUnitEligibleForSlot (korean/generation/verified_sentence_generator.js) ----
 

@@ -38,6 +38,14 @@ const { getIndex } =
  * @param {Object} explicitIndex Optional pre-built index
  * @returns {Object|null} Decomposed token structure or null
  */
+/** The name-suffix Grammar unit spelled `text` (씨), or undefined: SemanticData.en.kind === SPACED_SUFFIX_KIND. */
+function spacedSuffixUnit(text, index) {
+	return (index.grammarByKo && index.grammarByKo.get(text) || []).find(u => {
+		const sd = u[DATA_SCHEMA.SemanticData];
+		return sd && sd.en && sd.en.kind === SPACED_SUFFIX_KIND;
+	});
+}
+
 function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceContext = {}, explicitIndex = null) {
 	const word = rawWord.replace(/['"‘’“”()[\]{}]/g, '').replace(/^[^\w가-힣]+|[^\w가-힣]+$/g, '');
 	if (!word) return null;
@@ -108,7 +116,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		const ending = copulaPoliteMatch[2];
 		const stemUnits = vocabByKo.get(stem) || [];
 		const nounUnits = stemUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN);
-		const nUnit = nounUnits.length > 0 ? nounUnits[0] : null;
+		const nUnit = nounUnits.length > 0 ? nounUnits[0] : (spacedSuffixUnit(stem, index) || null);   // 미진 씨예요: 씨 + copula
 		if (nUnit || vocabByKo.has(stem)) {
 			const copulaUnit = unitById.get(37);
 			return {
@@ -306,10 +314,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		}
 	}
 	// 2.4 A name suffix written as its own word (민준 씨, ...): a Grammar unit whose English is a suffix (SemanticData.en.kind).
-	const spacedSuffix = (index.grammarByKo && index.grammarByKo.get(word) || []).find(u => {
-		const sd = u[DATA_SCHEMA.SemanticData];
-		return sd && sd.en && sd.en.kind === SPACED_SUFFIX_KIND;
-	});
+	const spacedSuffix = spacedSuffixUnit(word, index);
 	if (spacedSuffix) {
 		return {
 			surface: word,
@@ -381,8 +386,14 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		};
 	}
 	// 4. Centralized Declarative Verb & Suffix Matching
-	const verbRes = matchVerbSuffix(word, prevWord, nextWord, index, evaluateSyntaxFrame);
-	if (verbRes) return verbRes;
+	// A verb reading whose verb is not a known unit (씨하고 -> "씨하다") yields to any later reading that finds a known unit
+	// (씨 + 하고); otherwise it stands, as before.
+	const verbRes = sentenceContext.skipVerbMatch ? null : matchVerbSuffix(word, prevWord, nextWord, index, evaluateSyntaxFrame);
+	if (verbRes && verbRes.lexical && verbRes.lexical.unit) return verbRes;
+	if (verbRes) {
+		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true }, explicitIndex);
+		return alt && alt.lexical && alt.lexical.unit ? alt : verbRes;
+	}
 	// 5. Adnominal Participles: ~한, ~은, ~는, ~(으)ㄴ, ~(으)ㄹ
 	const adnominalRes = matchAdnominalEnding(word, index);
 	if (adnominalRes) return adnominalRes;

@@ -966,7 +966,7 @@ const KR_EN_languageUnits = [
 		591, "드리다", "to give (honorific)", AV, [TRANSITIVE_GENERAL, K.DATIVE_PERSON, "humbleVerb", "dative_humble"], "", REGULAR, SUOBI14, 3, "", "",
 		{"domain":"action","req":"person","prod":"given","polarity":1,"plain_counterpart":"주다","en":{"lit":"give(humble)","base":"give","past":"gave","part":"given","s":"gives","ing":"giving"}},
 		({ isInformal, cleanW2 }) => {
-			return isInformal && cleanW2.startsWith('드리')
+			return isInformal && /^드[리려렸]/.test(cleanW2)
 				? { span: 2, pattern: '-아/어 드리다 (Do for someone - honorific)', grammar: [{ text: '-아/어 드리다', pos: 'Auxiliary Verb', gloss: 'to give/do for (honorific)' }], parseW2Grammar: true }
 				: null;
 		}
@@ -1014,7 +1014,7 @@ const KR_EN_languageUnits = [
 	[624, "국가 번호", "country code", N, [OBJECT, COMMUNICATION], "", "", SUOBI15, 3, "", "", {"domain":"object","polarity":0,"en":{"lit":"country-code","nat":"country code","count":"c"}}, ""],
 	[625, "지역 번호", "area code", N, [OBJECT, COMMUNICATION], "", "", SUOBI15, 4, "", "", {"domain":"object","polarity":0,"en":{"lit":"area-code","nat":"area code","count":"c"}}, ""],
 	[626, "휴대전화", "duplicate of #93 휴대전화", "Alias", ["alias"], "", "", "SUOBI15", 1, "", "", {"domain":"alias","logic":"alias","aliasOf":93}, ""],
-	[627, "이야기", "story", N, [CONCEPT, COMMUNICATION], "", "", SUOBI15, 3, "", "", {"domain":"concept","polarity":0,"en":{"lit":"story","nat":"story","count":"c"}}, ""],
+	[627, "이야기", "story", N, [CONCEPT, COMMUNICATION], "", "", SUOBI15, 3, "", "", {"domain":"concept","polarity":0,"aliases":["얘기"],"en":{"lit":"story","nat":"story","count":"c"}}, ""],
 	[628, "파티", "party", N, [K.EVENT, SOCIAL], "", "", SUOBI15, 3, "", "", {"domain":"event","polarity":1,"en":{"lit":"party","nat":"party","count":"c"}}, ""],
 	[629, "여보세요", "hello", EXCL, ["greeting", "phone", DISCOURSE], "", "", SUOBI15, 2, "", "", {"domain":"discourse","en":{"lit":"hello","nat":"hello"}}, ""],
 	[630, "전화를 받다", "to receive a call", AV, [INTRANSITIVE_GENERAL, COMMUNICATION], "", REGULAR, SUOBI15, 3, "", "", {"domain":"action","prod":"answered","polarity":0,"en":{"lit":"receive-a-call","base":"receive a call","past":"received a call"}}, ""],
@@ -2582,7 +2582,17 @@ const KR_EN_languageUnits = [
 	[2059, "및", "and (formal, between nouns)", "Adverb", ["conjunction"], "", "", "class2012", 5, "", "", {"domain":"discourse","en":{"lit":"and","nat":"and"}}, ""],
 	[2060, "건강", "health", "Noun", ["health", "abstract"], "", "", "class2011", 2, "", "", {"domain":"health","en":{"lit":"health","nat":"health","count":"u"}}, ""],
 	[2061, "아르바이트", "part-time job", "Noun", ["activity", "work"], "", "", "class2011", 2, "", "", {"domain":"activity","en":{"lit":"part-time-job","nat":"part-time job","count":"c"}}, ""],
-	[2062, "동생", "younger sibling", "Noun", ["person", "family"], "", "", "class2012", 1, "", "", {"domain":"person","polarity":1,"en":{"lit":"younger-sibling","nat":"younger brother/sister","count":"k"}}, ""]
+	[2062, "동생", "younger sibling", "Noun", ["person", "family"], "", "", "class2012", 1, "", "", {"domain":"person","polarity":1,"en":{"lit":"younger-sibling","nat":"younger brother/sister","count":"k"}}, ""],
+	[2063, "키", "height (of a person)", "Noun", ["bodyPart"], "", "", "class2021", 1, "", "", {"domain":"body","en":{"lit":"height","nat":"height","count":"u"}}, ""],
+	[2064, "눈", "eye", "Noun", ["bodyPart"], "", "", "class2021", 1, "", "", {"domain":"body","en":{"lit":"eye","nat":"eyes","count":"c"}}, ""],
+	[2065, "춤", "dance", "Noun", ["art", "culture", "activity"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"dance","nat":"dance","count":"c"}}, ""],
+	[2066, "추다", "to dance", "Action Verb", ["transitive_general"], "", "regular", "class2021", 2, "", "", {"domain":"action","req":"object","prod":"danced","collocation_filter":{"allow":["춤"],"notTags":["measureWord"]},"en":{"lit":"dance","base":"dance","past":"danced"}}, ""],
+	[2067, "그림", "picture, drawing", "Noun", ["art", "object", "visual_media"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"picture","nat":"picture","count":"c"}}, ""],
+	[2068, "그리다", "to draw, paint", "Action Verb", ["transitive_general"], "", "regular", "class2021", 2, "", "", {"domain":"action","req":"object","prod":"drawn","collocation_filter":{"allow":["그림"],"notTags":["measureWord"]},"en":{"lit":"draw","base":"draw","past":"drew"}}, ""],
+	[2069, "귀엽다", "to be cute", "Descriptive Verb", ["descriptive_person", "gradable"], "", "b_irregular", "class2021", 2, "", "", {"domain":"state","req":"any","polarity":1,"collocation_filter":{"anyTag":["person","animal","bodyPart"],"notTags":["measureWord"]},"en":{"lit":"cute","adj":"cute","copula":true}}, ""],
+	[2070, "넓다", "to be wide, spacious", "Descriptive Verb", ["descriptive_place", "descriptive_dimension_spatial", "gradable"], "", "regular", "class2021", 2, "", "", {"domain":"state","req":"place","polarity":1,"collocation_filter":{"anyTag":["room","place","road","bodyPart"],"notTags":["food","measureWord"]},"en":{"lit":"wide","adj":"wide","copula":true}}, ""],
+	[2071, "경주", "Gyeongju (city)", "Noun", ["place", "city"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"Gyeongju","nat":"Gyeongju","count":"p"},"venue_allowed_verbs":["살다","여행하다","구경하다","가다","오다","떠나다","찍다","다녀오다","소개하다"]}, ""],
+	[2072, "어학당", "language institute", "Noun", ["place", "education", "facility", "institution"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"language-institute","nat":"language institute","count":"c"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

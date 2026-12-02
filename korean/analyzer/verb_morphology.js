@@ -44,7 +44,7 @@ function matchVerbSuffix(word, prevWord = "", nextWord = "", index, evaluateSynt
  */
 function connectiveStems(index) {
 	if (index._connectiveStems) return index._connectiveStems;
-	const ao = new Map(), past = new Map();
+	const ao = new Map(), past = new Map(), stem = new Map();
 	const add = (m, k, u) => { if (!m.has(k)) m.set(k, []); if (!m.get(k).includes(u)) m.get(k).push(u); };
 	const pastOf = a => a.slice(0, -1) + setFinal(a.slice(-1), FINAL_SS);
 	const stemOf = v => v.slice(0, -1);
@@ -55,29 +55,53 @@ function connectiveStems(index) {
 		if (!a) continue;
 		add(ao, a, u);
 		add(past, pastOf(a), u);
+		add(stem, stemOf(u[DATA_SCHEMA.Korean]), u);
 	}
 	const hada = HC.ANALYZER_STAND_IN_VERB, jida = HC.ANALYZER_INCHOATIVE_AUXILIARY;
 	const hAo = conjugateAoStem(hada, K.HADA), jAo = conjugateAoStem(jida);
-	let inchoative = null;
+	let inchoative = null, honorific = null;
 	for (const u of index.unitById.values()) {
 		const sd = u[DATA_SCHEMA.SemanticData];
-		if (u[DATA_SCHEMA.PartofSpeech] === K.POS_GRAMMAR && sd && sd.logic === INCHOATIVE_LOGIC) { inchoative = u; break; }
+		if (u[DATA_SCHEMA.PartofSpeech] !== K.POS_GRAMMAR || !sd) continue;
+		if (!inchoative && sd.logic === INCHOATIVE_LOGIC) inchoative = u;
+		if (!honorific && sd.infix && sd.honorific) honorific = u;   // ~(으)시~
 	}
+	// The honorific infix's syllable, from its unit's spelling (the last Hangul syllable of "~(으)시~")
+	const syllables = honorific ? [...String(honorific[DATA_SCHEMA.Korean])].filter(c => decomposeHangul(c)) : [];
+	const honorificVerb = syllables.length ? stemOf(hada) + syllables[syllables.length - 1] + hada.slice(-1) : null;   // 하시다
 	index._connectiveStems = {
-		ao, past, hada, inchoative,
-		// [form of the word, the stand-in form that replaces it]: past first (배웠 before 배워), then the 아/어 form
-		stand: { past: pastOf(hAo), ao: hAo },
+		ao, past, stem, hada, inchoative, honorific, honorificVerb,
+		// [form of the word, the stand-in form that replaces it]: past first (배웠 before 배워), then the 아/어 form, then the plain
+		// stem (바쁘 + 시겠어요 -> 하시겠어요)
+		stand: { past: pastOf(hAo), ao: hAo, stem: stemOf(hada) },
 		// forms of 지다 after a 아/어 form, each with the stand-in form that replaces it: 졌 -> 했, 져 -> 해, 지 -> 하
 		jida: [[pastOf(jAo), pastOf(hAo)], [jAo, hAo], [stemOf(jida), stemOf(hada)]]
 	};
 	return index._connectiveStems;
 }
 
-/** The rule analysis of `standIn + rest` when it lands on the stand-in verb (its grammar is the ending's grammar), else null. */
+/**
+ * The rule analysis of `standIn + rest` when it lands on the stand-in verb (its grammar is the ending's grammar), else null.
+ * The rules read an honorific stand-in as its own verb (하시겠어요 -> "하시다" + -겠- + -어요): that counts, with ~(으)시~ added.
+ */
 function standInEnding(standIn, rest, prevWord, nextWord, index, evalFn, cs) {
 	if (!rest) return null;
 	const r = matchVerbSuffixRules(standIn + rest, prevWord, nextWord, index, evalFn);
-	return r && r.lexical && r.lexical.text === cs.hada ? r : null;
+	if (r && r.lexical && r.lexical.text === cs.hada) return r;
+	if (r && r.lexical && cs.honorificVerb && r.lexical.text === cs.honorificVerb) {
+		const h = cs.honorific;
+		return { ...r, grammar: [{ text: h[DATA_SCHEMA.Korean], pos: h[DATA_SCHEMA.PartofSpeech], unit: h, missing: false, gloss: h[DATA_SCHEMA.English] }, ...r.grammar] };
+	}
+	return null;
+}
+
+/** The past grammar item the rules give the stand-in's past form (했어요 -> -았/었-), computed once per index. */
+function pastItem(cs, index, evalFn) {
+	if (cs.pastItem === undefined) {
+		const r = matchVerbSuffixRules(cs.stand.past + HC.ANALYZER_PAST_PROBE_ENDING, '', '', index, evalFn);
+		cs.pastItem = r && r.lexical && r.lexical.text === cs.hada && r.grammar.length > 1 ? r.grammar[0] : null;
+	}
+	return cs.pastItem;
 }
 
 /**
@@ -88,9 +112,18 @@ function standInEnding(standIn, rest, prevWord, nextWord, index, evalFn, cs) {
  */
 function matchByConnectiveStem(word, prevWord, nextWord, index, evalFn) {
 	const cs = connectiveStems(index);
+	// A word that is exactly a 아/어 form (도와 before 드려요, 가르쳐 before 드리다) is that verb with the bare -아/어 ending.
+	if (cs.ao.has(word)) {
+		const r = matchVerbSuffixRules(cs.stand.ao, prevWord, nextWord, index, evalFn);
+		if (r && r.lexical && r.lexical.text === cs.hada) {
+			const [u] = cs.ao.get(word);
+			return { ...r, surface: word, disambiguation: null,
+				lexical: { text: u[DATA_SCHEMA.Korean], pos: u[DATA_SCHEMA.PartofSpeech], unit: u, missing: false, gloss: u[DATA_SCHEMA.English] } };
+		}
+	}
 	for (let len = word.length - 1; len >= 1; len--) {
 		const head = word.slice(0, len), rest = word.slice(len);
-		for (const kind of ['past', 'ao']) {
+		for (const kind of ['past', 'ao', 'stem']) {
 			const units = cs[kind].get(head);
 			if (!units) continue;
 			let r = null, extra = null;
@@ -102,6 +135,11 @@ function matchByConnectiveStem(word, prevWord, nextWord, index, evalFn) {
 				}
 			}
 			if (!r) r = standInEnding(cs.stand[kind], rest, prevWord, nextWord, index, evalFn, cs);
+			// past form + infix (반가웠 + 겠네요): the rules have no "했겠..." rows; read the rest after the plain stand-in stem, add past
+			if (!r && kind === 'past' && pastItem(cs, index, evalFn)) {
+				const r2 = standInEnding(cs.stand.stem, rest, prevWord, nextWord, index, evalFn, cs);
+				if (r2) r = { ...r2, grammar: [pastItem(cs, index, evalFn), ...r2.grammar] };
+			}
 			if (!r) continue;
 			const [u] = units;   // first verb with this form
 			const grammar = extra ? [{ text: extra[DATA_SCHEMA.Korean], pos: extra[DATA_SCHEMA.PartofSpeech], unit: extra, missing: false,
@@ -109,6 +147,22 @@ function matchByConnectiveStem(word, prevWord, nextWord, index, evalFn) {
 			return { ...r, surface: word, grammar, disambiguation: null,
 				lexical: { text: u[DATA_SCHEMA.Korean], pos: u[DATA_SCHEMA.PartofSpeech], unit: u, missing: false, gloss: u[DATA_SCHEMA.English] } };
 		}
+	}
+	return null;
+}
+
+/**
+ * An auxiliary written attached to the main verb (소개해줬어요 = 소개해 + 줬어요, 도와드려요): [아/어 form, the rest] when the word
+ * starts with a known verb's 아/어 form and the rest is itself a known verb form, else null. The sentence analyzer then reads the
+ * two parts like the spaced spelling, so the multi-word frames (-아/어 주다, -아/어 드리다, -아/어 보다) apply.
+ */
+function splitConnective(word, index, evalFn) {
+	const cs = connectiveStems(index);
+	for (let len = word.length - 1; len >= 2; len--) {
+		const head = word.slice(0, len), rest = word.slice(len);
+		if (!cs.ao.has(head)) continue;
+		const r = matchVerbSuffix(rest, head, '', index, evalFn);
+		if (r && r.lexical && r.lexical.unit && (r.lexical.pos === K.ACTION_VERB || r.lexical.pos === K.DESCRIPTIVE_VERB)) return [head, rest];
 	}
 	return null;
 }
@@ -773,6 +827,7 @@ function matchAdnominalEnding(word, index) {
 if (typeof window !== 'undefined') {
 	window.VERB_SUFFIX_RULES = VERB_SUFFIX_RULES;
 	window.matchVerbSuffix = matchVerbSuffix;
+	window.splitConnective = splitConnective;
 	window.matchAdnominalEnding = matchAdnominalEnding;
 }
 
@@ -780,6 +835,7 @@ if (typeof module !== 'undefined' && module.exports) {
 	module.exports = {
 		VERB_SUFFIX_RULES,
 		matchVerbSuffix,
+		splitConnective,
 		matchAdnominalEnding
 	};
 }
