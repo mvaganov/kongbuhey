@@ -136,6 +136,18 @@ if (!fs.existsSync(studyPath) || !tracked) {
 		{ source: 'testbook', existing, analyzer, index: analyzer.getIndex(), names: { '가나다': '민수' } });
 	const nv = Object.values(named.overlay)[0];
 	assert(nv && nv.ko === '민수 씨는 학생이에요.' && nv.koBook === '가나다 씨는 학생이에요.', '--pairs builds templates on the project name and keeps the book name privately (koBook)');
+	// suspect reads stop a real ingest: 들어 (들다/듣다) is flagged with a stable key; --use settles it only with a unit
+	// that realizes the sentence, --accept keeps the read
+	const susRows = vsTune.parsePairsTsv('1\t1-1\tlisten\t1\t\t노래를 들어 봤어요?\tHave you heard the song?\n');
+	const sus = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex() });
+	const sk = sus.suspects[0] && sus.suspects[0].key;
+	assert(sus.suspects.length === 1 && /^testbook_\d+\.\d+$/.test(sk) && /also spells/.test(sus.suspects[0].why), `들어 is a suspect read (${sk})`);
+	const slot = sk.split('.')[1], other = sus.rows[0][5][slot][0] === 147 ? 1102 : 147;
+	const used = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 147 } } });
+	const acc = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set([sk]), use: {} } });
+	const bad = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 316 } } });
+	assert(used.suspects.length === 0 && used.rows[0][5][slot][0] === 147 && acc.suspects.length === 0 && bad.rejected === 1 && other > 0,
+		'--use <key>:<unitId> sets the slot (and is refused when the unit does not realize the sentence); --accept clears the stop');
 }
 
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);

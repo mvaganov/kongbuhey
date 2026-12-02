@@ -58,10 +58,10 @@ function loadVerifiedSentencesFromFile(filePath = VERIFIED_SENTENCES_PATH) {
 /**
  * Merges private (textbook-derived) template text into the gitignored overlay file. Never deletes existing keys.
  */
-function writeLocalOriginals(newEntries, filePath) {
-	if (Object.keys(newEntries).length === 0) return;
+function writeLocalOriginals(newEntries, filePath, { replace = false } = {}) {
+	if (Object.keys(newEntries).length === 0 && !replace) return;
 	let merged = {};
-	try {
+	if (!replace) try {
 		delete require.cache[require.resolve(filePath)];
 		merged = { ...require(filePath) };
 	} catch (_) {}

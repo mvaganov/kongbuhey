@@ -101,7 +101,10 @@ Last reviewed 2026-11-22.
   word is refused (마리: a name and the animal counter). The Korean, the book's English (`en`, `enScope`, `ref`) and the book
   spelling (`koBook`) go only to `local/verified_originals.js`. New book templates are locked (`vs_tune.js lock-source`: a `staticStudy` rule per
   slot = their own word; like `only`, but select.js INSERT never queues expansion candidates for it): the book sentence is the product until a tuning batch loosens slots. Each chapter's study group
-  (`data/study_groups.js`) lists both books' sources. Enforced: `test/verified_originals_test.js`.
+  (`data/study_groups.js`) lists both books' sources. A real ingest STOPS (exit 3, nothing written) on a suspect read: a verb
+  form read as a non-verb, or a verb form another verb also spells (data/homonyms.js: 들어 = 들다/듣다); rerun with
+  `--accept <key>` or `--use <key>:<unitId>` (must still realize the sentence). `ingest-undo <source> [--from N]` removes
+  templates and overlay entries for a re-ingest; `read-check` audits existing templates. Enforced: `test/verified_originals_test.js`.
 - **Analyzer fallbacks** (`korean/analyzer`, 2026-12-01/02). Each runs only when the rules find no known unit, so it never
   overrides them:
   - `matchByConnectiveStem` (verb_morphology): a word the suffix rules reduce to a verb that does not exist (배워요 -> "뱁다",

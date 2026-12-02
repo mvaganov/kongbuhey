@@ -58,6 +58,13 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   Book names are replaced by project names first (local/name_substitutions.json, the same
                                   map test.js Stage 5 uses); the book's spelling stays in the overlay as koBook.
                                   Make the TSV with local/ocr/bilingual.py, then proofread it against the page.
+                                  SUSPECT READS stop a real run (nothing written, exit 3; --dry-run lists them): a verb form
+                                  read as a non-verb (바다가 as 바 + -다가), or a verb form another verb also spells (들어:
+                                  들다/듣다). Rerun with --accept <key>[,<key>] (the read is right) or --use <key>:<unitId>[,...]
+                                  (read that slot as the unit; it must still realize the sentence), or fix the analyzer.
+  ingest-undo <source> [--from N] [--dry-run]   remove the source's templates (from #N on) and their local/ overlay
+                                  entries, so a chapter can be re-ingested after an analyzer fix (frames and rules go too)
+  read-check [<source>]           list suspect reads (as above) in existing templates (all sources by default; report only)
   ingest <file> [--source S]      add one template per line (default source "minimal"); "# ..." lines are comments;
                                   an optional "| 52,459" suffix lists grammar unit ids the line must cover
 
@@ -1086,11 +1093,80 @@ function substituteNames(text, names) {
 	return out;
 }
 
-function pairsToTemplates(rows, { source, existing, analyzer, index, names }) {
+// ---------------------------------------------------------------- suspect reads (ingest stop)
+const VERB_POS = new Set([K.ACTION_VERB, K.DESCRIPTIVE_VERB, 'Auxiliary Verb']);
+const VERB_FORM_CATEGORIES = new Set([K.CONJUGATED_VERB, K.AUXILIARY_CONSTRUCTION, K.ADNOMINAL_MODIFIER]);
+let _homonyms = null;
+/** Root unit ids data/homonyms.js lists for a surface token (direct ids and the children of conjugation trees). */
+function homonymRoots(token) {
+	if (!_homonyms) _homonyms = require('../data/homonyms.js').HOMONYMS;
+	const out = new Set();
+	for (const x of _homonyms[token] || []) {
+		if (typeof x === 'number') out.add(x);
+		else if (Array.isArray(x) && Array.isArray(x[1])) x[1].forEach(c => { if (typeof c === 'number') out.add(c); });
+	}
+	return out;
+}
+/** Reads of a template's slots that are likely wrong: [{ slot, why }]. Two kinds, both seen in the book chapters:
+ *  a verb form whose unit is not a verb (바다가 read as -다가 on 바다; 간 지 as the noun 간), unless the copula carries it
+ *  (생일이기 때문에); and a verb form another verb also spells (들어: 들다/듣다, 살: 사다/살다), which only context decides. */
+function suspectReads(tpl) {
+	const out = [];
+	tpl.slots.forEach((sl, i) => {
+		const u = UNITS[sl.originalUnitId];
+		if (!u) return;
+		const pos = u[D.PartofSpeech];
+		const copula = (sl.grammar || []).some(g => g.pos === 'Copula' || g.unitId === 56 || g.unitId === 37);
+		if (VERB_FORM_CATEGORIES.has(sl.category) && !VERB_POS.has(pos) && !copula) {
+			out.push({ slot: i, why: `verb form read as ${pos} ${u[D.Korean]}` });
+			return;
+		}
+		if (!VERB_POS.has(pos)) return;
+		const token = String(sl.originalSurface || '').split(' ')[0].replace(/[^가-힣]/g, '');
+		const alt = [...homonymRoots(token)].filter(r => r !== sl.originalUnitId && UNITS[r] && VERB_POS.has(UNITS[r][D.PartofSpeech]));
+		if (alt.length) out.push({ slot: i, why: `${token} also spells ${alt.map(r => `${r} ${UNITS[r][D.Korean]}`).join(', ')}` });
+	});
+	return out;
+}
+function parseResolve(flags) {
+	const list = v => (v && v !== true ? String(v).split(',').map(x => x.trim()).filter(Boolean) : []);
+	const use = {};
+	for (const x of list(flags.use)) {
+		const [k, v] = x.split(':');
+		if (!k || !Number.isInteger(Number(v))) throw new Error(`--use takes <key>:<unitId> (got "${x}")`);
+		use[k] = Number(v);
+	}
+	return { accept: new Set(list(flags.accept)), use };
+}
+/** Apply --use overrides to tpl (in place) and return the suspects --accept/--use do not settle. An override must keep the
+ *  sentence: the template generated without varying must give back `text`. */
+function resolveSuspects(tpl, key, text, resolve) {
+	const norm = x => String(x || '').replace(/[.,?!…]/g, '').replace(/\s+/g, ' ').trim();
+	const used = Object.keys(resolve.use || {}).filter(k => k.startsWith(key + '.'));
+	for (const k of used) {
+		const i = Number(k.slice(key.length + 1)), uid = resolve.use[k];
+		if (!tpl.slots[i]) return { error: `--use ${k}: no slot ${i}` };
+		if (!UNITS[uid]) return { error: `--use ${k}: no unit ${uid}` };
+		const r = realizeWith({ ...tpl, originalKo: text }, i, uid);
+		if (!r.ok || norm(r.ko) !== norm(text)) return { error: `--use ${k}: unit ${uid} does not realize this sentence (${r.ok ? `gives "${r.ko}"` : r.note || 'rejected'})` };
+	}
+	for (const k of used) tpl.slots[Number(k.slice(key.length + 1))].originalUnitId = resolve.use[k];
+	const settled = k => (resolve.accept && resolve.accept.has(k)) || (resolve.use && k in resolve.use);
+	return { open: suspectReads(tpl).map(x => ({ key: `${key}.${x.slot}`, surface: tpl.slots[x.slot].originalSurface,
+		unit: `${tpl.slots[x.slot].originalUnitId} ${UNITS[tpl.slots[x.slot].originalUnitId][D.Korean]}`, why: x.why })).filter(x => !settled(x.key)) };
+}
+function printSuspects(list, dryRun) {
+	console.log(`\n${dryRun ? 'SUSPECT READS (a real run stops here)' : 'STOPPED: suspect reads, nothing written'}: ${list.length}`);
+	for (const x of list) console.log(`  ${x.key.padEnd(14)} ${x.surface} = ${x.unit}   | ${x.why}\n  ${' '.repeat(14)} in: ${x.text}`);
+	console.log('Rerun the same command with --accept <key>[,<key>] (the read is right) and/or --use <key>:<unitId>[,...]'
+		+ ' (read the slot as that unit), or fix the analyzer and rerun. Keys stay the same while the input and earlier lines do.');
+}
+
+function pairsToTemplates(rows, { source, existing, analyzer, index, names, resolve = {} }) {
 	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
 	const usedIds = new Set(existing.map(t => t.id));
 	let seq = existing.filter(t => t.source === source).length;
-	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0 };
+	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [] };
 	for (const r of rows) {
 		const ko = splitSentences(substituteNames(r.ko, names)), book = splitSentences(r.ko), en = splitSentences(r.en);
 		const perSentence = ko.length === en.length;
@@ -1102,6 +1178,10 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names }) {
 			const analyzed = analyzer.analyzeSentence(text, seq, index);
 			const tpl = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
 			if (!tpl) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${rejectReason(analyzed)}   [${ref}]`); return; }
+			const key = `${id.replace(/^vs_/, '')}`;
+			const sus = resolveSuspects(tpl, key, text, resolve);
+			if (sus.error) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${sus.error}   [${ref}]`); return; }
+			out.suspects.push(...sus.open.map(x => ({ ...x, text, ref })));
 			const label = `[${source} #${seq}]`;
 			tpl.id = id; tpl.title = label; tpl.originalKo = '';
 			out.overlay[id] = { ko: text, title: `${label} ${text}`, en: perSentence ? en[k] : r.en, enScope: perSentence ? 'sentence' : 'turn', ref };
@@ -1121,7 +1201,8 @@ function appendTemplateRows(newRows) {
 	const kmap = kNameMap(src);
 	const blockStart = src.indexOf('const VERIFIED_SENTENCES = [');
 	const at = src.indexOf('\n];', blockStart);
-	writeSrc(src.slice(0, at) + ',\n' + newRows.map(r => '\t' + rowText(r, kmap)).join(',\n') + src.slice(at));
+	const head = src.slice(0, at).replace(/,\s*$/, '');   // a trailing comma (left by ingest-undo or a hand edit) is not doubled
+	writeSrc(head + ',\n' + newRows.map(r => '\t' + rowText(r, kmap)).join(',\n') + src.slice(at));
 }
 
 function cmdIngestPairs(file, flags) {
@@ -1140,14 +1221,63 @@ function cmdIngestPairs(file, flags) {
 		.filter(v => live(v).some(nameTag) && live(v).some(u => !nameTag(u)));
 	if (clash.length) throw new Error(`stand-in names that are also other words (pick another name in local/name_substitutions.json): ${clash.join(', ')}`);
 	const res = pairsToTemplates(parsePairsTsv(fs.readFileSync(path.resolve(file), 'utf8')),
-		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names });
+		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names, resolve: parseResolve(flags) });
 	res.log.forEach(l => console.log(l));
 	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates`);
+	if (res.suspects.length) {
+		printSuspects(res.suspects, flags['dry-run']);
+		if (!flags['dry-run']) { process.exitCode = 3; return; }
+	}
 	if (!res.rows.length || flags['dry-run']) { if (flags['dry-run']) console.log('(dry run: nothing written)'); return; }
 	const ta = require('./text_analyzer.js');
 	ta.writeLocalOriginals(res.overlay, ta.LOCAL_ORIGINALS_PATH);   // private text first: a template row never lands without it
 	appendTemplateRows(res.rows);
 	console.log(`appended ${res.rows.length} templates to data/verified_sentences.js; Korean and book English -> local/verified_originals.js`);
+}
+
+/** Remove a source's templates (#from and later) and their private overlay entries. */
+function cmdIngestUndo(source, flags) {
+	if (!source || source === true) throw new Error('ingest-undo needs a source');
+	const from = flags.from ? Number(flags.from) : 1;
+	if (!Number.isInteger(from) || from < 1) throw new Error('--from must be a template number >= 1');
+	const ids = vg.getAllVerifiedSentences().filter(t => t.source === source && Number(t.id.split('_').pop()) >= from).map(t => t.id);
+	if (!ids.length) { console.log(`${source}: no templates from #${from}`); return; }
+	const fx = path.resolve(__dirname, '..', 'test', 'golden_sentences.json');
+	const refs = fs.existsSync(fx) ? ids.filter(id => fs.readFileSync(fx, 'utf8').includes(`"${id}"`)) : [];
+	if (refs.length) throw new Error(`fixtures in test/golden_sentences.json name ${refs.join(', ')}: remove them first (fixture-rm)`);
+	let src = readSrc();
+	for (const id of ids) {
+		const row = locateRow(src, id);
+		const lineStart = src.lastIndexOf('\n', row.start) + 1;
+		let end = row.end + 1;   // locateRow's end is the closing bracket
+		while (end < src.length && /[\s,]/.test(src[end]) && src[end] !== '\n') end++;
+		if (src[end] === '\n') end++;
+		src = src.slice(0, lineStart) + src.slice(end);
+	}
+	const blockStart = src.indexOf('const VERIFIED_SENTENCES = [');
+	const at = src.indexOf('\n];', blockStart);
+	src = src.slice(0, at).replace(/,\s*$/, '') + src.slice(at);   // the new last row has no trailing comma
+	const ta = require('./text_analyzer.js');
+	let overlay = {};
+	try { delete require.cache[require.resolve(ta.LOCAL_ORIGINALS_PATH)]; overlay = { ...require(ta.LOCAL_ORIGINALS_PATH) }; } catch (_) {}
+	const gone = ids.filter(id => id in overlay);
+	console.log(`${source}: ${ids.length} template(s) ${ids[0]} .. ${ids[ids.length - 1]}; ${gone.length} overlay entr${gone.length === 1 ? 'y' : 'ies'}`);
+	if (flags['dry-run']) { console.log('(dry run: nothing written)'); return; }
+	gone.forEach(id => delete overlay[id]);
+	ta.writeLocalOriginals(overlay, ta.LOCAL_ORIGINALS_PATH, { replace: true });
+	writeSrc(src);
+	console.log('removed; re-ingest, then lock-source and en-set again');
+}
+function cmdReadCheck(source) {
+	let n = 0;
+	for (const t of vg.getAllVerifiedSentences().filter(x => !source || x.source === source)) {
+		for (const x of suspectReads(t)) {
+			n++;
+			const sl = t.slots[x.slot];
+			console.log(`${t.id.replace(/^vs_/, '')}.${x.slot}  ${sl.originalSurface} = ${sl.originalUnitId} ${UNITS[sl.originalUnitId][D.Korean]}   | ${x.why}`);
+		}
+	}
+	console.log(`${n} suspect read(s)`);
 }
 
 function cmdIngest(file, flags) {
@@ -1340,6 +1470,8 @@ function main() {
 	case 'expansion-rm': return cmdExpansionRm(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')));
 	case 'evidence': return cmdEvidence([a, b, ...rest].filter(x => x !== undefined));
 	case 'ingest': return cmdIngest(a, flags);
+	case 'ingest-undo': return cmdIngestUndo(a, flags);
+	case 'read-check': return cmdReadCheck(a);
 	case 'batch': return cmdBatch(a, flags);
 	case 'en-batch': return cmdEnBatch(flags);
 	case 'en-set': return cmdEnSet(a, [b, ...rest].join(' '), flags);
@@ -1361,5 +1493,5 @@ module.exports = {
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,
 	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags,
-	splitSentences, parsePairsTsv, pairsToTemplates, substituteNames
+	splitSentences, parsePairsTsv, pairsToTemplates, substituteNames, suspectReads
 };
