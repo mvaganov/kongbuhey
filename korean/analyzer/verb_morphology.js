@@ -476,6 +476,9 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 
 			if (baseVerb) {
 				const vUnits = vocabByKo.get(baseVerb) || [];
+				// A noun spelled like a verb base (바다 + 가 read as 바 + -다가) is not a verb: leave it to the particle rules.
+				const NOMINAL_POS = [K.NOUN, K.PRONOUN, 'Bound Noun', 'Number'];
+				if (vUnits.length > 0 && vUnits.every(u => NOMINAL_POS.includes(u[DATA_SCHEMA.PartofSpeech]))) continue;
 				const vUnit = vUnits.length > 0 ? vUnits[0] : null;
 
 				if (baseVerb.startsWith("안") && !vUnit) {

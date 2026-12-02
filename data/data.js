@@ -1292,8 +1292,8 @@ const KR_EN_languageUnits = [
 	[878, "-어 보다 (attempt)", "try doing (attempt)", "Grammar", ["auxiliary_verb", "attempt"], "attempt", ["{VP_AVst}아/어 봐요", "{VP_AVst}아/어 보세요"], "class2031", 3, "", "", {"logic":"attempt","domain":"action","en":{"kind":"auxiliary","lit":"-try-doing","modal":"try to"}}, ""],
 	[879, "-어 보다 (experience)", "have tried, experienced (experience)", "Grammar", ["auxiliary_verb", "experience", "aspect"], "experience", ["{VP_AVst}아/어 봤어요"], "class2031", 3, "", "", {"logic":"experience","domain":"aspect","en":{"kind":"auxiliary","lit":"-tried-doing","modal":"have tried","tense":"past"}}, ({ isInformal, cleanW2, cleanW3 }) => {
 			if (!isInformal || cleanW2.startsWith('보내') || cleanW2.startsWith('보이') || (cleanW2 === '볼' && cleanW3 === '수')) return null;
-			if (cleanW2 === '보고' && cleanW3 && cleanW3.startsWith('싶')) return { span: 3, pattern: '-아/어 보다 (Try doing / experience)', grammar: [{ text: '-아/어 보다', pos: 'Auxiliary Verb', unitId: 879, gloss: 'to try doing / experience' }, { text: '~고 싶다', pos: 'Grammar Pattern', unitId: 417, gloss: 'want to' }], auxEndingTokenIndex: 3 };
-			if (cleanW2.startsWith('보') || cleanW2.startsWith('볼') || cleanW2.startsWith('봐') || cleanW2 === '본' || cleanW2.startsWith('봤')) return { span: 2, pattern: '-아/어 보다 (Try doing / experience)', grammar: [{ text: '-아/어 보다', pos: 'Auxiliary Verb', gloss: 'to try doing / experience' }], parseW2Grammar: true };
+			if (cleanW2 === '보고' && cleanW3 && cleanW3.startsWith('싶')) return { lexicalType: 'stem_informal_or_da', span: 3, pattern: '-아/어 보다 (Try doing / experience)', grammar: [{ text: '-아/어 보다', pos: 'Auxiliary Verb', unitId: 879, gloss: 'to try doing / experience' }, { text: '~고 싶다', pos: 'Grammar Pattern', unitId: 417, gloss: 'want to' }], auxEndingTokenIndex: 3 };
+			if (cleanW2.startsWith('보') || cleanW2.startsWith('볼') || cleanW2.startsWith('봐') || cleanW2 === '본' || cleanW2.startsWith('봤')) return { lexicalType: 'stem_informal_or_da', span: 2, pattern: '-아/어 보다 (Try doing / experience)', grammar: [{ text: '-아/어 보다', pos: 'Auxiliary Verb', gloss: 'to try doing / experience' }], parseW2Grammar: true };
 			return null;
 		}],
 	[880, "관광지", "tourist attraction, sight", N, [PLACE, "tourism", "attraction"], "", "", "class2032", 2, "", "", {"domain":"place","en":{"lit":"tourist-attraction","nat":"tourist attraction","count":"c"}}, ""],
@@ -1351,7 +1351,7 @@ const KR_EN_languageUnits = [
 		931, "-는 중이다", "in the middle of, currently doing", G, ["auxiliary_verb", "progressive", "aspect"], "", ["{VP_AVst}는 중이에요", "{VP_AVst}는 중입니다"], "class2042", 3, "", "",
 		{"logic":"progressive","domain":"aspect","en":{"kind":"auxiliary","lit":"-in-middle-of","aspect":"progressive"}},
 		({ w1, cleanW2 }) => {
-			return (w1.endsWith('는') || w1.endsWith('은')) && cleanW2.startsWith('중')
+			return (w1.endsWith('는') || w1.endsWith('은')) && /^중(이|입|$)/.test(cleanW2)   // not 중국 (China)
 				? { span: 2, pattern: '-는 중이다 (In the middle of doing)', grammar: [{ text: '-는 중이다', pos: 'Grammar Pattern', gloss: 'in the middle of doing' }], auxEndingTokenIndex: 2 }
 				: null;
 		}
@@ -2606,7 +2606,20 @@ const KR_EN_languageUnits = [
 	[2083, "장난감", "toy", "Noun", ["object", "toy"], "", "", "class2022", 2, "", "", {"domain":"object","en":{"lit":"toy","nat":"toy","count":"c"}}, ""],
 	[2084, "야구공", "baseball (ball)", "Noun", ["object", "sports", "toy"], "", "", "class2022", 3, "", "", {"domain":"object","en":{"lit":"baseball","nat":"baseball","count":"c"}}, ""],
 	[2085, "제주도", "Jeju Island", "Noun", ["place", "proper_noun"], "", "", "class2022", 2, "", "", {"domain":"place","en":{"lit":"Jeju-Island","nat":"Jeju Island","count":"p"},"venue_allowed_verbs":["살다","여행하다","구경하다","가다","오다","떠나다","찍다","다녀오다"]}, ""],
-	[2086, "다은", "Daeun (personal given name)", "Noun", ["person", "name", "proper_noun"], "Korean personal given name", "", "class2022", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Daeun","nat":"Daeun","count":"p"}}, ""]
+	[2086, "다은", "Daeun (personal given name)", "Noun", ["person", "name", "proper_noun"], "Korean personal given name", "", "class2022", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Daeun","nat":"Daeun","count":"p"}}, ""],
+	[2087, "북쪽", "north, northern side", "Noun", [], "cardinal direction north", "", "class2031", 2, "Universal", "", {"domain":"space","type":"direction","en":{"lit":"north","nat":"north","count":"c"}}, ""],
+	[2088, "남쪽", "south, southern side", "Noun", [], "cardinal direction south", "", "class2031", 2, "Universal", "", {"domain":"space","type":"direction","en":{"lit":"south","nat":"south","count":"c"}}, ""],
+	[2089, "서쪽", "west, western side", "Noun", [], "cardinal direction west", "", "class2032", 2, "Universal", "", {"domain":"space","type":"direction","en":{"lit":"west","nat":"west","count":"c"}}, ""],
+	[2090, "우리나라", "our country, my country", "Noun", ["place", "country"], "the speaker's own country", "", "class2031", 2, "", "", {"domain":"place","en":{"lit":"our-country","nat":"my country","count":"p"}}, ""],
+	[2091, "닭갈비", "dak-galbi (spicy stir-fried chicken)", "Noun", ["food", "meat", "koreanFood"], "", "", "class2031", 2, "", "", {"domain":"food","en":{"lit":"dak-galbi","nat":"dak-galbi","count":"u"}}, ""],
+	[2092, "베이징", "Beijing", "Noun", ["place", "city", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Beijing","nat":"Beijing","count":"p"}}, ""],
+	[2093, "오슬로", "Oslo", "Noun", ["place", "city", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Oslo","nat":"Oslo","count":"p"}}, ""],
+	[2094, "호찌민", "Ho Chi Minh City", "Noun", ["place", "city", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Ho-Chi-Minh","nat":"Ho Chi Minh City","count":"p"}}, ""],
+	[2095, "그럼요", "of course, sure", "Exclamation", ["interjection", "discourse"], "emphatic yes (not 그럼 = then)", "", "class2031", 2, "", "", {"domain":"discourse","polarity":1,"en":{"lit":"of-course","nat":"of course"}}, ""],
+	[2096, "다시", "again", "Adverb", ["adverb", "adverb_time"], "once more, again", "", "class2031", 1, "", "", {"domain":"time","en":{"lit":"again","nat":"again"}}, ""],
+	[2097, "남산", "Namsan (mountain in Seoul)", "Noun", ["place", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Namsan","nat":"Namsan","count":"p"}}, ""],
+	[2098, "동대문", "Dongdaemun (area in Seoul)", "Noun", ["place", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Dongdaemun","nat":"Dongdaemun","count":"p"}}, ""],
+	[2099, "생선회", "sliced raw fish (sashimi)", "Noun", ["food", "koreanFood"], "", "", "class2031", 2, "", "", {"domain":"food","en":{"lit":"raw-fish","nat":"raw fish","count":"u"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

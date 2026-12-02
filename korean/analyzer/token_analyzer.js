@@ -46,6 +46,16 @@ function spacedSuffixUnit(text, index) {
 	});
 }
 
+/** nextWord starts with a bound noun (것/거, 때, 적, 데: SemanticTags bound_noun), whole or as its first syllable. */
+function boundNounAhead(nextWord, index) {
+	const tags = index.semanticTagsByUnitId;
+	for (const w of [nextWord, nextWord.slice(0, 1)]) {
+		const units = index.vocabByKo.get(w) || [];
+		if (units.some(u => { const t = tags && tags.get(u[DATA_SCHEMA.Id]); return t && (t.has ? t.has('bound_noun') : t.includes('bound_noun')); })) return true;
+	}
+	return false;
+}
+
 function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceContext = {}, explicitIndex = null) {
 	const word = rawWord.replace(/['"‘’“”()[\]{}]/g, '').replace(/^[^\w가-힣]+|[^\w가-힣]+$/g, '');
 	if (!word) return null;
@@ -287,6 +297,11 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		const candidates = vocabByKo.get(word);
 		const nonVerbs = candidates.filter(u => u[DATA_SCHEMA.PartofSpeech] !== K.ACTION_VERB && u[DATA_SCHEMA.PartofSpeech] !== K.DESCRIPTIVE_VERB);
 
+		// A noun that is also a verb's adnominal form (간: liver / 가다 + -(으)ㄴ) before a bound noun (간 거예요, 간 적) is the verb.
+		if (nonVerbs.length > 0 && nextWord && boundNounAhead(nextWord, index)) {
+			const adn = matchAdnominalEnding(word, index);
+			if (adn && adn.lexical && adn.lexical.unit) return adn;
+		}
 		if (nonVerbs.length > 0) {
 			const nextNounUnit = vocabByKo.has(nextWord) ? vocabByKo.get(nextWord)[0] : null;
 			const nextStem = nextWord ? (getStem(nextWord) || nextWord.slice(0, 1)) : "";

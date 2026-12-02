@@ -446,6 +446,14 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	const yon = toks('연세 대학교 학생인데 친절해요.')[0], age = toks('할머니 연세가 어떻게 되세요?')[1];
 	assert.ok(yon.lexical.text === '연세대학교' && age.lexical.unit && /age/.test(age.lexical.unit[2]),
 		'연세 대학교 joins to the school; 연세 alone stays the honorific "age"');
+	// chapter 3 (2026-12-02): misreads found while ingesting the book
+	const s3 = s => show(s).join(' ');
+	assert.ok(s3('푸른 바다가 아름다워요.').includes('바다가=바다'), 'a noun ending in 다 + 가 is noun + particle, not -다가');
+	assert.ok(!toks('제 고향은 중국 베이징이에요.').some(t => (t.grammar || []).some(g => /중이다/.test(g.text))), '중국 is not -는 중이다');
+	assert.ok(s3('제주도에 가 봤어요?').includes('가 봤어요?=가다'), '가 봤어요: 가다 + -아/어 보다, not the particle 가');
+	assert.ok(s3('고향에는 얼마 만에 간 거예요?').includes('간=가다'), 'a noun homograph before a bound noun (간 거예요) is the adnominal verb');
+	assert.ok(toks('저는 일 년 만에 갔어요.')[1].lexical.unit[3] === 'Number', 'a number word before a counter is the number (일 년)');
+	assert.ok(s3('미진 씨 고향이 제주도지요?').includes('제주도지요=제주도'), 'noun + copula -지요 (제주도지요)');
 });
 
 console.log("\n======================================================");

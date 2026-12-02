@@ -335,6 +335,14 @@ function disambiguateCandidates(candidates, context, index = null) {
 		};
 	}
 
+	// A number word right before a counter is the number (일 년, 삼 개월), whatever frame the previous word suggests.
+	if (context && context.nextUnit && index && index.unitById) {
+		const nd = context.nextUnit[DATA_SCHEMA.SemanticData];
+		const nextIsCounter = nd && typeof nd === 'object' && nd.counter === true;
+		const num = nextIsCounter ? candidates.find(u => u[DATA_SCHEMA.PartofSpeech] === 'Number') : null;
+		if (num) return { chosenUnit: num, confidence: 1.0, rule: `Number before the counter '${context.nextUnit[DATA_SCHEMA.Korean]}'` };
+	}
+
 	const scored = [];
 	for (const unit of candidates) {
 		const evalRes = evaluateSyntaxFrame(unit, context, index);
