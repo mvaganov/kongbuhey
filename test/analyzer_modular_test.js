@@ -454,6 +454,12 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('고향에는 얼마 만에 간 거예요?').includes('간=가다'), 'a noun homograph before a bound noun (간 거예요) is the adnominal verb');
 	assert.ok(toks('저는 일 년 만에 갔어요.')[1].lexical.unit[3] === 'Number', 'a number word before a counter is the number (일 년)');
 	assert.ok(s3('미진 씨 고향이 제주도지요?').includes('제주도지요=제주도'), 'noun + copula -지요 (제주도지요)');
+	assert.ok(s3('형은 키가 큰데 동생은 작아요.').includes('큰데=크다'), 'ㄴ merged into a vowel stem + 데 (큰데, 비싼데)');
+	assert.ok(s3('시험이 끝났기 때문에 한가해요.').includes('끝났기 때문에=끝나다'), 'contracted past + -기 때문에');
+	assert.ok(s3('그리울 때도 있어요.').includes('그리울 때도=그립다'), 'ㅂ-irregular -(으)ㄹ (그리울)');
+	assert.ok(s3('여행을 가서는 사진을 찍어요.').includes('가서는=가다'), 'a connective + particle (가서는) is the verb');
+	assert.ok(s3('아버지는 김치를 좋아하시지 않아요.').includes('좋아하시지 않아요.=좋아하다'), 'honorific stem + -지 않다');
+	assert.ok(!toks('빨리 가서 보고 싶어요.').some(t => (t.grammar || []).some(g => /보다/.test(g.text))), '가서 보고 싶어요 is -아서 + 보다, not -아/어 보다');
 });
 
 console.log("\n======================================================");

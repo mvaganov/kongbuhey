@@ -28,6 +28,9 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// A polite ending the suffix rules always read after the stand-in's past form (했 + 어요): its analysis supplies the past
 	// grammar item when a past form is followed by an infix (반가웠 + 겠네요 -> 하 + 겠네요 plus past). Mechanics.
 	ANALYZER_PAST_PROBE_ENDING: '어요',
+	// A connective the suffix rules read after any stem (좋아하시 + 고): finds the verb and its infixes when a multi-word frame
+	// leaves a stem the frame cannot resolve (좋아하시지 않아요). Mechanics.
+	ANALYZER_CONNECTIVE_PROBE_ENDING: '고',
 
 	// ---- SLOT: isUnitEligibleForSlot (korean/generation/verified_sentence_generator.js) ----
 

@@ -139,6 +139,16 @@ function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 						};
 					}
 				}
+				if (!detectedPastInfix) {
+					// contracted past (끝났기, 왔기, 했기): read stem + polite past ending the way a single word is read
+					const hc = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+					const a1 = analyzeSingleToken(stem + hc.ANALYZER_PAST_PROBE_ENDING, prevW1, w2, sentenceContext, index);
+					const pastG = a1 && a1.lexical && a1.lexical.unit && (a1.grammar || []).find(g => g.pos === 'Tense Infix');
+					if (pastG) {
+						baseVerb = a1.lexical.text;
+						detectedPastInfix = { text: pastG.text, pos: pastG.pos, unitId: pastG.unit ? pastG.unit[DATA_SCHEMA.Id] : null, gloss: pastG.gloss };
+					}
+				}
 			} else if (d && d.final === 4) { // ㄴ batchim (adnominal -ㄴ지 / -(으)ㄴ지, e.g. 튼튼한지 -> 튼튼하다)
 				const strippedChar = setFinal(lastChar, 0);
 				const candVerb = stem.slice(0, -1) + strippedChar + "다";
@@ -184,6 +194,16 @@ function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 					const copUnit = copCandidates[0] || null;
 					detectedCopula = { text: "이다", pos: "Copula", unitId: copUnit ? copUnit[DATA_SCHEMA.Id] : null, gloss: copUnit ? copUnit[DATA_SCHEMA.English] : "copula 'be'" };
 				}
+			}
+		}
+		if (!vocabByKo.has(baseVerb) && stem.length > 0 && !detectedPastInfix && !detectedCopula && !detectedInchoative) {
+			// an infixed stem (좋아하시 + 지 않아요): read stem + a plain connective as one word; keep its infixes
+			const hc = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+			const a1 = analyzeSingleToken(stem + hc.ANALYZER_CONNECTIVE_PROBE_ENDING, prevW1, w2, sentenceContext, index);
+			if (a1 && a1.category === K.CONJUGATED_VERB && a1.lexical && a1.lexical.unit) {
+				baseVerb = a1.lexical.text;
+				const infixes = (a1.grammar || []).slice(0, -1);
+				if (infixes.length) detectedW1Grammar = infixes;
 			}
 		}
 		const vUnit = vocabByKo.get(baseVerb) ? vocabByKo.get(baseVerb)[0] : null;

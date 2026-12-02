@@ -563,6 +563,13 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 				}
 			}
 
+			// No noun before the particle, but a conjugated verb (가서는, 먹고도): the particle marks the verb clause.
+			if (!stemUnit) {
+				const v = analyzeSingleToken(stem, prevWord, nextWord, sentenceContext, explicitIndex);
+				if (v && v.category === K.CONJUGATED_VERB && v.lexical && v.lexical.unit) {
+					return { ...v, surface: word, grammar: [...(v.grammar || []), { text: spec.text, pos: "Particle", unit: chosenParticleUnit, missing: !chosenParticleUnit, gloss: chosenParticleUnit ? chosenParticleUnit[DATA_SCHEMA.English] : spec.desc }] };
+				}
+			}
 			const finalDisambig = disambigInfo || stemDisambigInfo;
 			const grammarList = [];
 			if (isPlural) grammarList.push({ text: "들", pos: "Plural Suffix", unit: unitById.get(550), missing: false, gloss: "plural suffix (ID 550)" });

@@ -164,6 +164,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "한데", stemType: K.HADA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "은데", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "ㄴ데", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
+	{ suffix: "데", stemType: "stem_n_da", grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },   // 큰데, 비싼데: ㄴ merged into the stem syllable
 	// Contracted open informal connectives
 	{ suffix: "꿔", stemType: K.FIXED_BASE, baseVerb: "꾸다", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal (ID 459)" }] },
 	{ suffix: "줘", stemType: K.FIXED_BASE, baseVerb: "주다", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal (ID 459)" }] },
@@ -443,6 +444,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "신", stemType: "honorific_past_adnominal", isAdnominal: true, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-(으)ㄴ", pos: "Adnominal Ending", id: 644, gloss: "past adnominal (ID 644)" }] },
 	{ suffix: "본", stemType: "trial_past_adnominal", isAdnominal: true, grammar: [{ text: "-어 보다 (experience)", pos: "Auxiliary Verb", id: 879, gloss: "experience (ID 879)" }, { text: "-(으)ㄴ", pos: "Adnominal Ending", id: 644, gloss: "past adnominal (ID 644)" }] },
 	{ suffix: "운", stemType: "stem_b_irregular", isAdnominal: true, grammar: [{ text: "-(으)ㄴ", pos: "Adnominal Ending", id: 644, gloss: "relative clause (adjective present) (ID 644)" }] },
+	{ suffix: "울", stemType: "stem_b_irregular", isAdnominal: true, grammar: [{ text: "-(으)ㄹ", pos: "Adnominal Ending", id: 646, gloss: "future adnominal (ID 646)" }] },   // 그리울, 추울 (ㅂ-irregular)
 	{ suffix: "워", stemType: "stem_b_irregular", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal / sequential (ID 459)" }] },
 	{ suffix: "써", stemType: "stem_eu_irregular", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal / sequential (ID 459)" }] },
 	{ suffix: "꺼", stemType: "stem_eu_irregular", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal / sequential (ID 459)" }] },

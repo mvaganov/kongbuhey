@@ -1290,8 +1290,9 @@ const KR_EN_languageUnits = [
 	[876, "해산물", "seafood", N, [FOOD, "ingredient", "seafood"], "", "", "class2031", 3, "", "", {"domain":"food","en":{"lit":"seafood","nat":"seafood","count":"c"}}, ""],
 	[877, "-만에", "after, for the first time in (time duration)", G, [PARTICLE, "temporal", "duration"], "", ["{Number:sinoNumber(1,10)}년만에 {VP_AVst}아/어요", "얼마만에 {VP_AVst}아/어요"], "class2031", 3, "", "", {"logic":"duration","domain":"time","en":{"kind":"particle","lit":"-after(duration)","prep":"after"}}, ""],
 	[878, "-어 보다 (attempt)", "try doing (attempt)", "Grammar", ["auxiliary_verb", "attempt"], "attempt", ["{VP_AVst}아/어 봐요", "{VP_AVst}아/어 보세요"], "class2031", 3, "", "", {"logic":"attempt","domain":"action","en":{"kind":"auxiliary","lit":"-try-doing","modal":"try to"}}, ""],
-	[879, "-어 보다 (experience)", "have tried, experienced (experience)", "Grammar", ["auxiliary_verb", "experience", "aspect"], "experience", ["{VP_AVst}아/어 봤어요"], "class2031", 3, "", "", {"logic":"experience","domain":"aspect","en":{"kind":"auxiliary","lit":"-tried-doing","modal":"have tried","tense":"past"}}, ({ isInformal, cleanW2, cleanW3 }) => {
-			if (!isInformal || cleanW2.startsWith('보내') || cleanW2.startsWith('보이') || (cleanW2 === '볼' && cleanW3 === '수')) return null;
+	[879, "-어 보다 (experience)", "have tried, experienced (experience)", "Grammar", ["auxiliary_verb", "experience", "aspect"], "experience", ["{VP_AVst}아/어 봤어요"], "class2031", 3, "", "", {"logic":"experience","domain":"aspect","en":{"kind":"auxiliary","lit":"-tried-doing","modal":"have tried","tense":"past"}}, ({ w1, isInformal, cleanW2, cleanW3 }) => {
+			if (!isInformal || (w1.length > 1 && w1.endsWith('서')) ||   // 가서 보고 싶어요 = go and see (-아서 + 보다), not -아/어 보다
+				 cleanW2.startsWith('보내') || cleanW2.startsWith('보이') || (cleanW2 === '볼' && cleanW3 === '수')) return null;
 			if (cleanW2 === '보고' && cleanW3 && cleanW3.startsWith('싶')) return { lexicalType: 'stem_informal_or_da', span: 3, pattern: '-아/어 보다 (Try doing / experience)', grammar: [{ text: '-아/어 보다', pos: 'Auxiliary Verb', unitId: 879, gloss: 'to try doing / experience' }, { text: '~고 싶다', pos: 'Grammar Pattern', unitId: 417, gloss: 'want to' }], auxEndingTokenIndex: 3 };
 			if (cleanW2.startsWith('보') || cleanW2.startsWith('볼') || cleanW2.startsWith('봐') || cleanW2 === '본' || cleanW2.startsWith('봤')) return { lexicalType: 'stem_informal_or_da', span: 2, pattern: '-아/어 보다 (Try doing / experience)', grammar: [{ text: '-아/어 보다', pos: 'Auxiliary Verb', gloss: 'to try doing / experience' }], parseW2Grammar: true };
 			return null;
@@ -2619,7 +2620,16 @@ const KR_EN_languageUnits = [
 	[2096, "다시", "again", "Adverb", ["adverb", "adverb_time"], "once more, again", "", "class2031", 1, "", "", {"domain":"time","en":{"lit":"again","nat":"again"}}, ""],
 	[2097, "남산", "Namsan (mountain in Seoul)", "Noun", ["place", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Namsan","nat":"Namsan","count":"p"}}, ""],
 	[2098, "동대문", "Dongdaemun (area in Seoul)", "Noun", ["place", "proper_noun"], "", "", "class2031", 3, "", "", {"domain":"place","en":{"lit":"Dongdaemun","nat":"Dongdaemun","count":"p"}}, ""],
-	[2099, "생선회", "sliced raw fish (sashimi)", "Noun", ["food", "koreanFood"], "", "", "class2031", 2, "", "", {"domain":"food","en":{"lit":"raw-fish","nat":"raw fish","count":"u"}}, ""]
+	[2099, "생선회", "sliced raw fish (sashimi)", "Noun", ["food", "koreanFood"], "", "", "class2031", 2, "", "", {"domain":"food","en":{"lit":"raw-fish","nat":"raw fish","count":"u"}}, ""],
+	[2100, "바닷가", "beach, seaside", "Noun", ["place", "nature", "water"], "", "", "class2032", 2, "", "", {"domain":"place","en":{"lit":"beach","nat":"beach","count":"c"}}, ""],
+	[2101, "공기", "air", "Noun", ["nature", "abstract"], "", "", "class2032", 2, "", "", {"domain":"nature","en":{"lit":"air","nat":"air","count":"u"}}, ""],
+	[2102, "해운대", "Haeundae (beach in Busan)", "Noun", ["place", "proper_noun"], "", "", "class2032", 3, "", "", {"domain":"place","en":{"lit":"Haeundae","nat":"Haeundae","count":"p"}}, ""],
+	[2103, "바닷물", "seawater", "Noun", ["nature", "water"], "", "", "class2032", 2, "", "", {"domain":"nature","en":{"lit":"seawater","nat":"seawater","count":"u"}}, ""],
+	[2104, "물냉면", "cold noodles in broth (mul-naengmyeon)", "Noun", ["food", "koreanFood", "noodle"], "", "", "class2032", 3, "", "", {"domain":"food","en":{"lit":"mul-naengmyeon","nat":"mul-naengmyeon","count":"u"}}, ""],
+	[2105, "비빔냉면", "spicy mixed cold noodles (bibim-naengmyeon)", "Noun", ["food", "koreanFood", "noodle"], "", "", "class2032", 3, "", "", {"domain":"food","en":{"lit":"bibim-naengmyeon","nat":"bibim-naengmyeon","count":"u"}}, ""],
+	[2106, "결혼하다", "to get married", "Action Verb", ["intransitive_general"], "", "hada", "class2032", 2, "", "", {"domain":"life","req":"person","polarity":1,"en":{"lit":"marry","base":"get married","past":"got married"}}, ""],
+	[2107, "지은", "Jieun (personal given name)", "Noun", ["person", "name", "proper_noun"], "Korean personal given name", "", "class2032", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Jieun","nat":"Jieun","count":"p"}}, ""],
+	[2108, "엠마", "Emma (personal given name)", "Noun", ["person", "name", "proper_noun"], "personal given name", "", "class2032", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Emma","nat":"Emma","count":"p"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

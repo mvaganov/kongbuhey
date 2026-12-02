@@ -903,7 +903,9 @@ function cmdLockSource(source, flags) {
 			return r;
 		});
 		const locked = new Set(rules.filter(r => r.kind === 'only' || r.kind === 'staticStudy').map(r => r.slot));
-		for (const i of varyingSlots(t)) {
+		// every slot that could vary, and any slot whose pool lost its own word (별로: an npi adverb the pool filter drops)
+		const toLock = t.slots.map((sl, i) => i).filter(i => !isLocked(t.slots[i]) && vg.getSlotCandidates(t.slots[i]).count !== 1);
+		for (const i of toLock) {
 			if (locked.has(i)) continue;
 			rules.push({ kind: 'staticStudy', slot: i, ids: [t.slots[i].originalUnitId] }); changed = true; nNew++;
 		}

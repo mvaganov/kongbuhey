@@ -120,7 +120,10 @@ Last reviewed 2026-11-22.
   - Chapter 3 fixes (2026-12-02): a noun spelled like a verb base is never read as a verb (바다가 is not 바 + -다가); a noun
     homograph before a bound noun (SemanticTags bound_noun: 간 거예요) is the adnominal verb; a Number before a counter
     (SemanticData.counter: 일 년) wins disambiguation; the -아/어 보다 frame reads w1 as an infinitive (가 봤어요, not the particle
-    가); the -는 중이다 matcher needs 중 + copula (not 중국). Left to the ingester: 들어 (들다/듣다) by context.
+    가) and skips an -아서 word (가서 보고 싶어요); the -는 중이다 matcher needs 중 + copula (not 중국). A frame's stem that is
+    not a verb is read by probing it as one word: + 어요 for a contracted past (끝났기 때문에), + 고 for an infix (좋아하시지
+    않아요); a particle after a conjugated connective (가서는) keeps the verb. Left to the ingester: 들어 (들다/듣다), 사는데
+    (사다/살다) by context.
   - Data, not code: copula rows in `data/verb_suffix_rules.js` (이네요, 이십니다, 지요: 제주도지요), -기 + 가/는/를, spelling variants as
     SemanticData.aliases (이야기: 얘기). Enforced: `test/analyzer_modular_test.js`.
 
