@@ -16,6 +16,7 @@
  *   review     extra units to include as review (optional): every group unit not in core is review, done once established
  * People's names are never practised (fc2 skips them), so they need not be removed from a group.
  *
+ * Chapter groups take both books' template sources (listening ylr2uN, grammar ygr2uN).
  * ylr2u1 core: seeded 2026-12-01 from the chapter's units whose Source is a this-semester class pack (class2xxx), one time
  * only. Edit freely: move a unit out of core when you already know it, add one when the chapter really teaches it.
  */
@@ -35,6 +36,22 @@ const STUDY_GROUPS = [
 			861 /* 다녀오다 */, 1107 /* 시작하다 */, 1110 /* 필요하다 */, 1207 /* 저 */, 1242 /* -(으)로 (status) */, 1292 /* -는데요 (background) */,
 			1312 /* 부터 */, 1377 /* 연휴 */, 1402 /* 만 */, 1510 /* 고등학교 */, 1598 /* 하지만 */, 2048 /* 운동 */,
 			2049 /* 중국어 */, 2050 /* 부산 */, 2052 /* 소개 */, 2058 /* 경영하다 */, 2060 /* 건강 */, 2061 /* 아르바이트 */, 2062 /* 동생 */,
+		],
+		review: []
+	},
+	{
+		id: 'y2u2',
+		title: 'Chapter 2 (listening and grammar 2-1, unit 2-1; 2-2 not yet)',
+		templates: ['ylr2u2', 'ygr2u2'],
+		// seeded 2026-12-02 like ylr2u1 (this-semester class-pack units the chapter's sentences use, minus chapter 1's core); left
+		// out: 연세 (the analyzer reads 연세 대학교 as the honorific "age") and 의 (possessive, first semester)
+		core: [
+			804 /* 교육학 */, 806 /* 대학원 */, 821 /* 똑똑하다 */, 826 /* 성격 */, 831 /* 이마 */,
+			833 /* 잘생기다 */, 834 /* 착하다 */, 839 /* -네요 */, 931 /* -는 중이다 */, 954 /* 찍다 */,
+			1042 /* 항상 */, 1078 /* 밝다 */, 1094 /* 강아지 */, 1102 /* 들다 */, 1239 /* -다가 */, 1241 /* -(으)로 (means) */,
+			1376 /* 연예인 */, 1519 /* 초등학교 */, 1735 /* 어떤 */, 1739 /* 못 */, 2063 /* 키 */, 2064 /* 눈 */,
+			2065 /* 춤 */, 2066 /* 추다 */, 2067 /* 그림 */, 2068 /* 그리다 */, 2069 /* 귀엽다 */, 2070 /* 넓다 */,
+			2071 /* 경주 */, 2072 /* 어학당 */,
 		],
 		review: []
 	}

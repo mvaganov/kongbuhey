@@ -1028,9 +1028,34 @@ function parsePairsTsv(content) {
  * Book pairs -> compact template rows with blank private text, plus the overlay entries that hold it. No file writes.
  * existing: hydrated templates (their originalKo includes overlay text), for duplicate detection.
  */
-/** Replace book names with project names (map from local/name_substitutions.json), longest name first. */
+/**
+ * Replace book names with project names (map from local/name_substitutions.json), longest name first. When the book name and its
+ * stand-in differ in ending with a consonant (왕샤오링 -> 클로이), the particle or copula attached to it follows the stand-in
+ * (왕샤오링이에요 -> 클로이예요, 노라는 -> 수진은). ㄹ-final names take 로 like vowel-final ones.
+ */
+const NAME_ALLOMORPHS = [['이에요', '예요'], ['이었', '였'], ['은', '는'], ['을', '를'], ['이', '가'], ['과', '와'], ['이랑', '랑'], ['으로', '로'], ['아', '야']];
+function finalJamo(word) {
+	const c = String(word).slice(-1).charCodeAt(0) - 0xAC00;
+	return c >= 0 && c < 11172 ? c % 28 : -1;   // 0 = no final consonant, 8 = ㄹ
+}
 function substituteNames(text, names) {
-	return Object.keys(names || {}).sort((a, b) => b.length - a.length).reduce((t, k) => t.split(k).join(names[k]), String(text || ''));
+	let out = String(text || '');
+	for (const k of Object.keys(names || {}).sort((a, b) => b.length - a.length)) {
+		const v = names[k];
+		// "vowel-like" for a particle pair: no final consonant, or (for 으로/로 only) a final ㄹ
+		const vowelLike = (w, c) => finalJamo(w) === 0 || (c === '으로' && finalJamo(w) === 8);
+		out = out.split(k).map((part, i) => {
+			if (i === 0) return part;
+			for (const [c, vw] of NAME_ALLOMORPHS) {   // c: after a consonant, vw: after a vowel; only a particle that ends the word
+				const kv = vowelLike(k, c), vv = vowelLike(v, c);
+				if (kv === vv) continue;
+				const from = kv ? vw : c, to = vv ? vw : c;
+				if (part.startsWith(from) && !/^[\uAC00-\uD7A3]/.test(part.slice(from.length))) return to + part.slice(from.length);
+			}
+			return part;
+		}).join(v);
+	}
+	return out;
 }
 
 function pairsToTemplates(rows, { source, existing, analyzer, index, names }) {
