@@ -45,6 +45,7 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
   rule-add <id> '<json>'          e.g. '{"slot":2,"kind":"noTags","tags":["family"]}'
                                   kinds: anyTags {tags} | noTags {tags} | deny {ids} | allow {ids} | sd {key, values}
                                   only {ids}: the pool is exactly these units + the slot's own word (deny still applies)
+                                  staticStudy {ids}: same as only, for study-text locks; never queued by select.js INSERT
                                   (allow: listed units join without the slot's tags; the slot's own word is always in)
                                          gap {class, text, slot?, units?}   (see gap-classes)
   rule-rm <id> <n>                remove rule number n (from \`rules\`)
@@ -92,6 +93,8 @@ FIXTURES (test/golden_sentences.json; checked by test/golden_sentences_test.js w
                                   (TODO_check_sentences_for_expansion_options.json): validates each, drops the ones
                                   the validator rejects, shows the rest in their sentence
   only-add <id> <i> <unitId>...   add words to a slot's only list (and clear them from the queue)
+  lock-source <source> [--dry-run]  study-text lock: every varying slot of the source's templates gets a staticStudy
+                                  rule (its own word); old one-word only locks become staticStudy. Run after ingest.
   expansion-rm <id> <i> <unitId>  drop a queued candidate (judged unnatural)
   fixture-rm <gid>                delete a slot fixture (a mistaken one; to change it, delete and add again)
   fixtures --sync                 mark open fixtures the generator now satisfies as fixed (the suite fails until you do)
@@ -139,7 +142,7 @@ function validateRule(rule) {
 	}
 	if (typeof rule.slot !== 'number') return 'slot rules need a numeric "slot"';
 	if ((rule.kind === 'anyTags' || rule.kind === 'noTags') && !(Array.isArray(rule.tags) && rule.tags.length)) return `${rule.kind} needs a non-empty "tags" array`;
-	if (['deny', 'allow', 'only'].includes(rule.kind) && !(Array.isArray(rule.ids) && rule.ids.length && rule.ids.every(Number.isInteger))) return `${rule.kind} needs a non-empty "ids" array of unit ids`;
+	if (['deny', 'allow', 'only', 'staticStudy'].includes(rule.kind) && !(Array.isArray(rule.ids) && rule.ids.length && rule.ids.every(Number.isInteger))) return `${rule.kind} needs a non-empty "ids" array of unit ids`;
 	if (rule.kind === 'sd' && !(rule.key && Array.isArray(rule.values))) return 'sd needs "key" and a "values" array';
 	return null;
 }
@@ -485,7 +488,7 @@ function cmdReset(id, i, flags) {
 	console.log(flags['dry-run'] ? '  (dry run: nothing written)' : `  ${id}: reset ${i === undefined ? 'all slots' : 'slot ' + i} to default tags`);
 }
 
-const RULE_KINDS = ['anyTags', 'noTags', 'deny', 'allow', 'only', 'sd', 'gap'];
+const RULE_KINDS = ['anyTags', 'noTags', 'deny', 'allow', 'only', 'staticStudy', 'sd', 'gap'];
 function cmdRules(id) {
 	const t = getTpl(id);
 	if (!t.rules.length) { console.log(`${id}: no rules`); return; }
@@ -885,6 +888,29 @@ function cmdOnlyAdd(id, i, ids, flags) {
 	if (flags['dry-run']) { console.log('  (dry run: nothing written)'); return; }
 	rawSetRules(id, after.rules);
 	console.log(`  written: ${id}[${i}] only += ${ids.join(',')}; ${dropQueued(id, i, ids)} queued candidate(s) cleared`);
+}
+/** Study-text lock: book sentences are the product, so every slot that could vary keeps its own word (staticStudy, which,
+ * unlike only, select.js INSERT never queues expansion candidates for). Old one-word only locks are converted. */
+function cmdLockSource(source, flags) {
+	if (!source) throw new Error('lock-source needs a source');
+	let src = readSrc(), nT = 0, nNew = 0, nConv = 0;
+	for (const t of vg.getAllVerifiedSentences().filter(x => x.source === source)) {
+		let changed = false;
+		const rules = (t.rules || []).map(r => {
+			if (r.kind === 'only' && Array.isArray(r.ids) && r.ids.length === 1 && t.slots[r.slot] && r.ids[0] === t.slots[r.slot].originalUnitId) {
+				changed = true; nConv++; return { ...r, kind: 'staticStudy' };
+			}
+			return r;
+		});
+		const locked = new Set(rules.filter(r => r.kind === 'only' || r.kind === 'staticStudy').map(r => r.slot));
+		for (const i of varyingSlots(t)) {
+			if (locked.has(i)) continue;
+			rules.push({ kind: 'staticStudy', slot: i, ids: [t.slots[i].originalUnitId] }); changed = true; nNew++;
+		}
+		if (changed) { nT++; src = editRules(src, t.id, rules); }
+	}
+	if (!flags['dry-run'] && nT) writeSrc(src);
+	console.log(`${source}: ${nT} template(s): ${nNew} slot(s) locked, ${nConv} only lock(s) converted${flags['dry-run'] ? ' (dry run: nothing written)' : ''}`);
 }
 function cmdExpansionRm(id, i, ids) {
 	console.log(`${dropQueued(id, i, ids)} queued candidate(s) removed`);
@@ -1307,6 +1333,7 @@ function main() {
 	case 'unit': return cmdUnit([a, b, ...rest].filter(x => x !== undefined));
 	case 'fixture-rm': return cmdFixtureRm(a, flags);
 	case 'expansions': return cmdExpansions(flags);
+	case 'lock-source': return cmdLockSource(a, flags);
 	case 'only-add': return cmdOnlyAdd(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')), flags);
 	case 'expansion-rm': return cmdExpansionRm(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')));
 	case 'evidence': return cmdEvidence([a, b, ...rest].filter(x => x !== undefined));

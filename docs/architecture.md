@@ -99,8 +99,8 @@ Last reviewed 2026-11-22.
   Book names are swapped for project names first (`local/name_substitutions.json`): the particle or copula attached to a name
   is fitted to the stand-in (왕샤오링이에요 -> 클로이예요, 노라는 -> 수진은; ㄹ takes 로), and a stand-in that is also another
   word is refused (마리: a name and the animal counter). The Korean, the book's English (`en`, `enScope`, `ref`) and the book
-  spelling (`koBook`) go only to `local/verified_originals.js`. New book templates are locked (an `only` rule per slot = their own
-  word): the book sentence is the product until a tuning batch loosens slots. Each chapter's study group
+  spelling (`koBook`) go only to `local/verified_originals.js`. New book templates are locked (`vs_tune.js lock-source`: a `staticStudy` rule per
+  slot = their own word; like `only`, but select.js INSERT never queues expansion candidates for it): the book sentence is the product until a tuning batch loosens slots. Each chapter's study group
   (`data/study_groups.js`) lists both books' sources. Enforced: `test/verified_originals_test.js`.
 - **Analyzer fallbacks** (`korean/analyzer`, 2026-12-01/02). Each runs only when the rules find no known unit, so it never
   overrides them:

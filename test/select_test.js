@@ -62,6 +62,9 @@ try {
 		const rows = require('../data/verified_sentences.js').VERIFIED_SENTENCES;
 		const target = oe.onlySlots(load().KR_EN_languageUnits, D, rows).find(x => x.shared.length && x.pos === 'Action Verb');
 		assert(Boolean(target), 'there is an only-list verb slot with shared tags to test against');
+		const locked = rows.filter(r => (r[6] || []).some(x => x && x.kind === 'staticStudy'));
+		assert(locked.length > 0 && oe.onlySlots(load().KR_EN_languageUnits, D, locked).every(x => (locked.find(r => r[0] === x.templateId)[6] || []).some(y => y.kind === 'only' && y.slot === x.slot)),
+			'staticStudy (study-text lock) slots are never offered for only-list expansion');
 		const newId = load().KR_EN_languageUnits.length;
 		fs.writeFileSync(REC, JSON.stringify([{ Id: newId, Korean: '시험삼다', English: 'test verb', PartofSpeech: 'Action Verb', PriorityScore: 3, SemanticTags: target.shared }]));
 		select.executeUpdateFromFile(REC, null, { dataFile: TMP, dryRun: true, expansionTodoPath: TODO });
