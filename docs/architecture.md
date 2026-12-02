@@ -127,6 +127,10 @@ Last reviewed 2026-11-22.
     not a verb is read by probing it as one word: + 어요 for a contracted past (끝났기 때문에), + 고 for an infix (좋아하시지
     않아요); a particle after a conjugated connective (가서는) keeps the verb. Left to the ingester: 들어 (들다/듣다), 사는데
     (사다/살다) by context.
+  - Chapter 4 (2026-12-03): a word that is exactly a noun is never an informal verb form for a frame (이사 준비가 is not
+    -아/어 주다); -어야겠다 (#911) rows for -어요/-네요 and contracted stems; past + 으면 좋겠- is #912 (matcher on the unit).
+    Ingest retries a validator rejection with a same-spelled verb of the other kind (싸다 cheap/pack) and reports it as a
+    suspect read to accept.
   - Data, not code: copula rows in `data/verb_suffix_rules.js` (이네요, 이십니다, 지요: 제주도지요), -기 + 가/는/를, spelling variants as
     SemanticData.aliases (이야기: 얘기). Enforced: `test/analyzer_modular_test.js`.
 

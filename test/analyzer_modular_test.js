@@ -459,6 +459,10 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('그리울 때도 있어요.').includes('그리울 때도=그립다'), 'ㅂ-irregular -(으)ㄹ (그리울)');
 	assert.ok(s3('여행을 가서는 사진을 찍어요.').includes('가서는=가다'), 'a connective + particle (가서는) is the verb');
 	assert.ok(s3('아버지는 김치를 좋아하시지 않아요.').includes('좋아하시지 않아요.=좋아하다'), 'honorific stem + -지 않다');
+	const gids = s => toks(s).flatMap(t => (t.grammar || []).map(g => g.unit && g.unit[0]));
+	assert.ok(['그럼 빨리 짐을 싸야겠네요.', '제가 도와줘야겠어요.', '저는 공부를 해야겠어요.', '택시를 타야겠습니다.'].every(x => gids(x).includes(911)), '-어야겠다 (#911) in polite, -네요, contracted and formal forms');
+	assert.ok(gids('방이 컸으면 좋겠어요.').includes(912) && !gids('비가 오면 좋겠어요.').includes(912), 'past + 으면 좋겠다 is -었으면 좋겠다 (#912); the present form is not');
+	assert.ok(s3('이사 준비가 힘들지요?').includes('이사=이사') || !gids('이사 준비가 힘들지요?').includes(322), 'a noun before 준비 is not an -아/어 주다 infinitive');
 	assert.ok(!toks('빨리 가서 보고 싶어요.').some(t => (t.grammar || []).some(g => /보다/.test(g.text))), '가서 보고 싶어요 is -아서 + 보다, not -아/어 보다');
 });
 

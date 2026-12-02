@@ -85,6 +85,9 @@ function isAdnominalL(word) {
  */
 function isInformalConnective(word, index = null) {
 	if (!word || /^[\d,]/.test(word) || word.endsWith("에서") || word.endsWith("에게서")) return false;
+	// a word that is exactly a known noun (이사 in 이사 준비가) is not a verb's informal form
+	const exact = index && index.vocabByKo && index.vocabByKo.get(word);
+	if (exact && exact.length && exact.every(u => [K.NOUN, K.PRONOUN, 'Bound Noun', 'Number'].includes(u[DATA_SCHEMA.PartofSpeech]))) return false;
 	const set = (index && index.informalConnectiveEndings) || DEFAULT_INFORMAL_CONNECTIVES;
 	return set.has(word.slice(-1)) || (word.length >= 2 && set.has(word.slice(-2)));
 }

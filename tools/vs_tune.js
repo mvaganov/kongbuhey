@@ -1128,6 +1128,28 @@ function suspectReads(tpl) {
 	});
 	return out;
 }
+/** extractVerifiedSentenceTemplate, and when the validator rejects the sentence, the same with one verb read as a
+ *  same-spelled verb of the other kind (싸다: cheap / pack): { tpl, swap: { slot, from, to } | null }. */
+function extractWithHomographs(analyzed, source, seq) {
+	const tpl = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
+	if (tpl) return { tpl, swap: null };
+	for (const tok of analyzed.tokens || []) {
+		const u = tok.lexical && tok.lexical.unit;
+		if (!u || !VERB_POS.has(u[D.PartofSpeech])) continue;
+		const alts = UNITS.filter(x => x && x !== u && x[D.Korean] === u[D.Korean] && VERB_POS.has(x[D.PartofSpeech]));
+		for (const alt of alts) {
+			const keep = tok.lexical;
+			tok.lexical = { ...keep, unit: alt, pos: alt[D.PartofSpeech], gloss: alt[D.English] };
+			const t2 = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
+			if (t2) {
+				const slot = t2.slots.findIndex(sl => sl.originalUnitId === alt[D.Id]);
+				return { tpl: t2, swap: { slot: Math.max(slot, 0), from: u[D.Id], to: alt[D.Id] } };
+			}
+			tok.lexical = keep;
+		}
+	}
+	return { tpl: null, swap: null };
+}
 function parseResolve(flags) {
 	const list = v => (v && v !== true ? String(v).split(',').map(x => x.trim()).filter(Boolean) : []);
 	const use = {};
@@ -1176,12 +1198,17 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 			let id;
 			do { seq++; id = `vs_${source}_${seq}`; } while (usedIds.has(id));
 			const analyzed = analyzer.analyzeSentence(text, seq, index);
-			const tpl = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
+			const ex = extractWithHomographs(analyzed, source, seq);
+			const tpl = ex.tpl;
 			if (!tpl) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${rejectReason(analyzed)}   [${ref}]`); return; }
 			const key = `${id.replace(/^vs_/, '')}`;
 			const sus = resolveSuspects(tpl, key, text, resolve);
 			if (sus.error) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${sus.error}   [${ref}]`); return; }
-			out.suspects.push(...sus.open.map(x => ({ ...x, text, ref })));
+			// a homograph the validator chose (싸다: cheap -> pack) is a suspect read too, until accepted
+			const swapped = ex.swap ? [{ key: `${key}.${ex.swap.slot}`, surface: tpl.slots[ex.swap.slot].originalSurface,
+				unit: `${ex.swap.to} ${UNITS[ex.swap.to][D.Korean]}`, why: `the analyzer's ${ex.swap.from} (${UNITS[ex.swap.from][D.English]}) fails the validator; read as ${ex.swap.to} (${UNITS[ex.swap.to][D.English]})` }]
+				.filter(x => !(resolve.accept && resolve.accept.has(x.key)) && !sus.open.some(o => o.key === x.key)) : [];
+			out.suspects.push(...[...sus.open, ...swapped].map(x => ({ ...x, text, ref })));
 			const label = `[${source} #${seq}]`;
 			tpl.id = id; tpl.title = label; tpl.originalKo = '';
 			out.overlay[id] = { ko: text, title: `${label} ${text}`, en: perSentence ? en[k] : r.en, enScope: perSentence ? 'sentence' : 'turn', ref };

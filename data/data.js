@@ -1329,7 +1329,15 @@ const KR_EN_languageUnits = [
 	[909, "짐", "luggage, load, baggage", N, [OBJECT, "luggage"], "", "", "class2041", 2, "", "", {"domain":"object","en":{"lit":"luggage","nat":"luggage","count":"c"}}, ""],
 	[910, "찜질방", "duplicate of #164 찜질방", "Alias", ["alias"], "", "", "class2041", 3, "", "", {"domain":"alias","logic":"alias","aliasOf":164}, ""],
 	[911, "-어야겠다", "must, should, ought to (strong intention)", G, ["auxiliary_verb", "obligation", "intention"], "", ["{VP_AVst}아/어야겠어요"], "class2041", 3, "", "", {"logic":"obligation","domain":"aspect","en":{"kind":"ending","lit":"-should/must","modal":"should"}}, ""],
-	[912, "-었으면 좋겠다", "I wish, I hope (hope or desire)", G, ["auxiliary_verb", "desire"], "", ["{VP_AVst}았/었으면 좋겠어요", "{VP_DVst}았/었으면 좋겠어요"], "class2041", 3, "", "", {"logic":"desire","domain":"aspect","en":{"kind":"ending","lit":"-wish-that","modal":"wish that"}}, ""],
+	[912, "-었으면 좋겠다", "I wish, I hope (hope or desire)", G, ["auxiliary_verb", "desire"], "", ["{VP_AVst}았/었으면 좋겠어요", "{VP_DVst}았/었으면 좋겠어요"], "class2041", 3, "", "", {"logic":"desire","domain":"aspect","en":{"kind":"ending","lit":"-wish-that","modal":"wish that"}},
+		({ w1, cleanW2, decomposeHangul }) => {   // past stem + 으면 좋겠- (컸으면, 봤으면, 했으면); the present form is #1646
+			if (!w1.endsWith('으면') || w1.length < 3 || !cleanW2.startsWith('좋겠')) return null;
+			const d = decomposeHangul(w1.slice(-3, -2));
+			return d && d.final === 20
+				? { span: 2, pattern: '-었으면 좋겠다 (I wish)', grammar: [{ text: '-었으면 좋겠다', pos: 'Grammar Pattern', gloss: 'I wish' }], auxEndingTokenIndex: 2 }
+				: null;
+		}
+	],
 	[913, "거실", "living room", N, [PLACE, K.ROOM], "", "", "class2042", 2, "", "", {"domain":"place","en":{"lit":"living-room","nat":"living room","count":"c"}}, ""],
 	[914, "거의", "almost, nearly", K.ADV, ["adverb_degree", K.DEGREE], "", "", "class2042", 2, "", "", {"domain":"degree","polarity":0,"en":{"lit":"almost","nat":"almost"},"adverb_concord":{"dvAllowAffirmative":["없다","모르다","비슷하다","같다"]}}, ""],
 	[915, "걸다", "to hang, make (a phone call), bet", K.AV, [K.TRANSITIVE_GENERAL], "to hang, call", K.L_IRREGULAR, "class2042", 2, "", "", {"domain":"action","req":"object","prod":"hung","en":{"lit":"hang","base":"hang","past":"hung","s":"hangs","ing":"hanging"},"collocation_filter":{"anyTag":["clothing"],"allow":["전화","사진","모자","가방","시계"],"notTags":["place","facility","measureWord"]}}, ""],
@@ -2273,7 +2281,7 @@ const KR_EN_languageUnits = [
 	[1757, "커피숍", "coffee shop, café", N, [PLACE, "place_indoor", "commercial", "beverage", K.LOCATIVE_GOAL, K.LOCATIVE_STATIC], "coffee shop", "", "studytext31", 2, UNIVERSAL, "", {"domain":"institution","type":"cafe","en":{"lit":"coffee-shop","nat":"coffee shop","count":"c"}}, ""],
 	[1758, "꼭", "surely, certainly, by all means", ADV, [K.ADVERB, K.ADVERB_MANNER, "emphasis"], "emphasis adverb (must, definitely)", "", "studytext31", 1, UNIVERSAL, "", {"domain":"emphasis","type":"necessity","en":{"lit":"surely","nat":"surely"}}, ""],
 	[1759, "편하다", "comfortable, convenient", K.DV, [K.DESCRIPTIVE_GENERAL, K.GRADABLE], "", K.HADA, "studytext41", 2, "", "", {"domain":"state","polarity":1,"en":{"lit":"comfortable","adj":"comfortable","copula":true},"collocation_filter":{"allow":["신발","구두","운동화","옷","바지","치마","의자","소파","침대","방","집","차","버스","지하철","자리","마음","생활","시간","길","위치","환경"],"notTags":["measureWord"]}}, ""],
-	[1760, "이사", "moving, relocation", N, [ACTION, GENERAL, ABSTRACT], "", "", "studytext41", 2, "", "", {"domain":"action","en":{"lit":"moving","nat":"moving","count":"c"}}, ""],
+	[1760, "이사", "moving, relocation", "Noun", ["action", "general", "abstract", "motion_activity"], "", "", "studytext41", 2, "", "", {"domain":"action","en":{"lit":"moving","nat":"moving","count":"c"}}, ""],
 	[1761, "하숙집", "boarding house, homestay", N, [PLACE, FACILITY, "residence", K.ROOM], "", "", "studytext41", 2, "", "", {"domain":"place","en":{"lit":"boarding-house","nat":"boarding house","count":"c"}}, ""],
 	[1762, "아주머니", "middle-aged woman, landlady, auntie", N, [PERSON, "female", SOCIAL], "", "", "studytext41", 2, "", "", {"domain":"person","en":{"lit":"middle-aged-woman","nat":"middle-aged woman","count":"c"}}, ""],
 	[1763, "생각", "thought, idea, opinion", N, [CONCEPT, ABSTRACT], "", "", "studytext41", 2, "", "", {"domain":"concept","en":{"lit":"thought","nat":"thought","count":"c"}}, ""],
@@ -2629,7 +2637,14 @@ const KR_EN_languageUnits = [
 	[2105, "비빔냉면", "spicy mixed cold noodles (bibim-naengmyeon)", "Noun", ["food", "koreanFood", "noodle"], "", "", "class2032", 3, "", "", {"domain":"food","en":{"lit":"bibim-naengmyeon","nat":"bibim-naengmyeon","count":"u"}}, ""],
 	[2106, "결혼하다", "to get married", "Action Verb", ["intransitive_general"], "", "hada", "class2032", 2, "", "", {"domain":"life","req":"person","polarity":1,"en":{"lit":"marry","base":"get married","past":"got married"}}, ""],
 	[2107, "지은", "Jieun (personal given name)", "Noun", ["person", "name", "proper_noun"], "Korean personal given name", "", "class2032", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Jieun","nat":"Jieun","count":"p"}}, ""],
-	[2108, "엠마", "Emma (personal given name)", "Noun", ["person", "name", "proper_noun"], "personal given name", "", "class2032", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Emma","nat":"Emma","count":"p"}}, ""]
+	[2108, "엠마", "Emma (personal given name)", "Noun", ["person", "name", "proper_noun"], "personal given name", "", "class2032", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Emma","nat":"Emma","count":"p"}}, ""],
+	[2109, "트럭", "truck", "Noun", ["object", "transportation", "vehicle"], "", "", "class2041", 2, "", "", {"domain":"transportation","en":{"lit":"truck","nat":"truck","count":"c"}}, ""],
+	[2110, "문제", "problem, question", "Noun", ["concept", "abstract"], "", "", "class2041", 2, "", "", {"domain":"concept","en":{"lit":"problem","nat":"problem","count":"c"}}, ""],
+	[2111, "계약", "contract, lease", "Noun", ["concept", "abstract"], "", "", "class2041", 2, "", "", {"domain":"concept","en":{"lit":"contract","nat":"contract","count":"c"}}, ""],
+	[2112, "아파트", "apartment", "Noun", ["place", "residence", "building"], "", "", "class2041", 2, "", "", {"domain":"place","en":{"lit":"apartment","nat":"apartment","count":"c"}}, ""],
+	[2113, "노트북", "laptop", "Noun", ["object", "machine", "electronics"], "", "", "class2041", 2, "", "", {"domain":"object","en":{"lit":"laptop","nat":"laptop","count":"c"}}, ""],
+	[2114, "준비", "preparation", "Noun", ["activity", "abstract"], "", "", "class2041", 2, "", "", {"domain":"activity","en":{"lit":"preparation","nat":"preparation","count":"u"}}, ""],
+	[2115, "고프다", "to be hungry (배가 고프다)", "Descriptive Verb", ["descriptive_person", "gradable"], "", "eu_irregular", "class2041", 2, "", "", {"domain":"state","req":"person","polarity":-1,"collocation_filter":{"anyTag":["bodyPart"],"allow":["배"]},"en":{"lit":"hungry","adj":"hungry","copula":true}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array
