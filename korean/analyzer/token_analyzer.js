@@ -48,6 +48,8 @@ function spacedSuffixUnit(text, index) {
 
 /** nextWord starts with a bound noun (것/거, 때, 적, 데: SemanticTags bound_noun), whole or as its first syllable. */
 function boundNounAhead(nextWord, index) {
+	const hc = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+	if (hc && hc.ANALYZER_UNITLESS_BOUND_NOUNS.includes(nextWord)) return true;
 	const tags = index.semanticTagsByUnitId;
 	for (const w of [nextWord, nextWord.slice(0, 1)]) {
 		const units = index.vocabByKo.get(w) || [];

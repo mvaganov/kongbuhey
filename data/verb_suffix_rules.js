@@ -180,7 +180,12 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	// Interrogative endings (-(으)ㄴ가요 ID 932, -나요 ID 930)
 	{ suffix: "은가요", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ가요", pos: "Verb Ending", id: 932, gloss: "polite interrogative (ID 932)" }] },
 	{ suffix: "한가요", stemType: K.HADA, grammar: [{ text: "-(으)ㄴ가요", pos: "Verb Ending", id: 932, gloss: "polite interrogative (ID 932)" }] },
+	{ suffix: "인가요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)ㄴ가요", pos: "Verb Ending", id: 932, gloss: "polite interrogative (ID 932)" }] },   // 사람인가요, 언제인가요
 	{ suffix: "인가요", stemType: K.FIXED_BASE, baseVerb: "이다", grammar: [{ text: "-(으)ㄴ가요", pos: "Verb Ending", id: 932, gloss: "polite interrogative (ID 932)" }] },
+	{ suffix: "운가요", stemType: "stem_b_irregular", grammar: [{ text: "-(으)ㄴ가요", pos: "Verb Ending", id: 932, gloss: "polite interrogative (ID 932)" }] },   // 매운가요
+	{ suffix: "가요", stemType: "stem_n_da", grammar: [{ text: "-(으)ㄴ가요", pos: "Verb Ending", id: 932, gloss: "polite interrogative (ID 932)" }] },   // 큰가요, 어떤가요 (ㄴ merged into the stem; ㅎ-irregular too)
+	{ suffix: "하셨나요", stemType: K.HADA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-나요", pos: "Verb Ending", id: 930, gloss: "polite interrogative (ID 930)" }] },
+	{ suffix: "셨나요", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-나요", pos: "Verb Ending", id: 930, gloss: "polite interrogative (ID 930)" }] },   // 오셨나요
 	{ suffix: "나요", stemType: K.STEM_DA, grammar: [{ text: "-나요", pos: "Verb Ending", id: 930, gloss: "polite interrogative (ID 930)" }] },
 	// Polite honorific endings (-(으)세요 ID 416)
 	{ suffix: "으세요", stemType: K.STEM_DA, grammar: [{ text: "-(으)세요", pos: "Verb Ending", id: 416, gloss: "polite honorific ending (ID 416)" }] },

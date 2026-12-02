@@ -461,6 +461,9 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('아버지는 김치를 좋아하시지 않아요.').includes('좋아하시지 않아요.=좋아하다'), 'honorific stem + -지 않다');
 	const gids = s => toks(s).flatMap(t => (t.grammar || []).map(g => g.unit && g.unit[0]));
 	assert.ok(['그럼 빨리 짐을 싸야겠네요.', '제가 도와줘야겠어요.', '저는 공부를 해야겠어요.', '택시를 타야겠습니다.'].every(x => gids(x).includes(911)), '-어야겠다 (#911) in polite, -네요, contracted and formal forms');
+	assert.ok(['새로 이사한 집은 어떤가요?', '김치찌개가 매운가요?', '친구는 어느 나라 사람인가요?'].every(x => gids(x).includes(932)) && gids('어느 나라에서 오셨나요?').includes(930),
+		'-은가요/ㄴ가요 (#932: 어떤가요 ㅎ-irregular, 매운가요, 사람인가요) and honorific past -나요 (#930)');
+	assert.ok(s3('이 동네에서 산 지 1년쯤 됐어요.').includes('산 지=사다') || s3('이 동네에서 산 지 1년쯤 됐어요.').includes('산 지=살다'), '산 before 지 is a verb (사다/살다 for the ingester to choose), not the noun 산');
 	assert.ok(gids('방이 컸으면 좋겠어요.').includes(912) && !gids('비가 오면 좋겠어요.').includes(912), 'past + 으면 좋겠다 is -었으면 좋겠다 (#912); the present form is not');
 	assert.ok(s3('이사 준비가 힘들지요?').includes('이사=이사') || !gids('이사 준비가 힘들지요?').includes(322), 'a noun before 준비 is not an -아/어 주다 infinitive');
 	assert.ok(!toks('빨리 가서 보고 싶어요.').some(t => (t.grammar || []).some(g => /보다/.test(g.text))), '가서 보고 싶어요 is -아서 + 보다, not -아/어 보다');

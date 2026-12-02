@@ -131,6 +131,9 @@ Last reviewed 2026-11-22.
     -아/어 주다); -어야겠다 (#911) rows for -어요/-네요 and contracted stems; past + 으면 좋겠- is #912 (matcher on the unit).
     Ingest retries a validator rejection with a same-spelled verb of the other kind (싸다 cheap/pack) and reports it as a
     suspect read to accept.
+    4-2: -(으)ㄴ가요 (ㄴ merged; ㅎ-irregular 어떤가요; 운가요; noun + 인가요) and 셨나요 rows; 지 (of -(으)ㄴ 지) counts as a
+    bound noun (HC.ANALYZER_UNITLESS_BOUND_NOUNS). lock-source locks every slot that is not fixed (a pool of one grows when a
+    unit is added). --use falls back to the slot's tags lifted, and a --use that cannot apply stops the run.
   - Data, not code: copula rows in `data/verb_suffix_rules.js` (이네요, 이십니다, 지요: 제주도지요), -기 + 가/는/를, spelling variants as
     SemanticData.aliases (이야기: 얘기). Enforced: `test/analyzer_modular_test.js`.
 

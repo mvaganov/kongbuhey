@@ -258,7 +258,7 @@ test('highlight: generated sentences bracket the card unit (verified and generat
 	const marks = id => Array.from(generateSentencesForUnit(id, 6, {})).map(x => sentenceMarked(x, id));
 	const each = (id, re, why) => { const m = marks(id); assert.ok(m.length, `no sentences for ${id}`); for (const x of m) assert.match(x, re, `${id} ${why}: ${x}`); };
 	each(460, /\[[^\]]* 거예요\]/, '-(으)ㄹ 거예요 brackets the fused ㄹ syllable and 거예요');
-	each(646, /\[[^\] ]+\] 거예요|\[[^\]]+\] 것/, '-(으)ㄹ alone brackets only the fused syllable');
+	each(646, /\[[^\] ]+\] (거예요|때)|\[[^\]]+\] 것/, '-(으)ㄹ alone brackets only the fused syllable (before 거예요, 것 or 때)');
 	each(335, /\[/, '-았/었어요 is highlighted when the template tags it with the -아요 ending');
 	each(653, /\[쯤\]/, '쯤 splits off a numeric phrase');
 	each(786, /\[무역 회사\]/, 'a two-word noun is one bracket');

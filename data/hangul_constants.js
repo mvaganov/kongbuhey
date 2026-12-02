@@ -31,6 +31,8 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// A connective the suffix rules read after any stem (좋아하시 + 고): finds the verb and its infixes when a multi-word frame
 	// leaves a stem the frame cannot resolve (좋아하시지 않아요). Mechanics.
 	ANALYZER_CONNECTIVE_PROBE_ENDING: '고',
+	// Bound nouns with no unit of their own (the 지 of -(으)ㄴ 지): a noun homograph before one is the adnominal verb (산 지 = 살다).
+	ANALYZER_UNITLESS_BOUND_NOUNS: Object.freeze(['지']),
 
 	// ---- SLOT: isUnitEligibleForSlot (korean/generation/verified_sentence_generator.js) ----
 

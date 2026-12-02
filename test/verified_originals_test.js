@@ -146,8 +146,8 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	const used = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 147 } } });
 	const acc = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set([sk]), use: {} } });
 	const bad = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 316 } } });
-	assert(used.suspects.length === 0 && used.rows[0][5][slot][0] === 147 && acc.suspects.length === 0 && bad.rejected === 1 && other > 0,
-		'--use <key>:<unitId> sets the slot (and is refused when the unit does not realize the sentence); --accept clears the stop');
+	assert(used.suspects.length === 0 && used.rows[0][5][slot][0] === 147 && acc.suspects.length === 0 && bad.fatal.length === 1 && bad.rows.length === 0 && other > 0,
+		'--use <key>:<unitId> sets the slot (a unit that does not realize the sentence stops the run); --accept clears the stop');
 }
 
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);

@@ -389,8 +389,10 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 				if (d && d.final === 4) { // ㄴ batchim (온다 -> 오다, 된다 -> 되다, 간다 -> 가다, 산다 -> 살다)
 					const openVerb = stemWithN.slice(0, -1) + setFinal(lastChar, 0) + "다";
 					const lVerb = stemWithN.slice(0, -1) + composeHangul(d.initial, d.medial, 8) + "다";
+					const hVerb = stemWithN.slice(0, -1) + composeHangul(d.initial, d.medial, 27) + openVerb.slice(-1);   // ㅎ-irregular (어떤 -> 어떻다); same dictionary ending as openVerb
 					if (vocabByKo.has(openVerb)) baseVerb = openVerb;
 					else if (vocabByKo.has(lVerb)) baseVerb = lVerb;
+					else if (vocabByKo.has(hVerb)) baseVerb = hVerb;
 					else continue;
 				} else {
 					continue;

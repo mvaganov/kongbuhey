@@ -100,7 +100,7 @@ FIXTURES (test/golden_sentences.json; checked by test/golden_sentences_test.js w
                                   (TODO_check_sentences_for_expansion_options.json): validates each, drops the ones
                                   the validator rejects, shows the rest in their sentence
   only-add <id> <i> <unitId>...   add words to a slot's only list (and clear them from the queue)
-  lock-source <source> [--dry-run]  study-text lock: every varying slot of the source's templates gets a staticStudy
+  lock-source <source> [--dry-run]  study-text lock: every slot of the source's templates that is not fixed gets a staticStudy
                                   rule (its own word); old one-word only locks become staticStudy. Run after ingest.
   expansion-rm <id> <i> <unitId>  drop a queued candidate (judged unnatural)
   fixture-rm <gid>                delete a slot fixture (a mistaken one; to change it, delete and add again)
@@ -910,8 +910,9 @@ function cmdLockSource(source, flags) {
 			return r;
 		});
 		const locked = new Set(rules.filter(r => r.kind === 'only' || r.kind === 'staticStudy').map(r => r.slot));
-		// every slot that could vary, and any slot whose pool lost its own word (별로: an npi adverb the pool filter drops)
-		const toLock = t.slots.map((sl, i) => i).filter(i => !isLocked(t.slots[i]) && vg.getSlotCandidates(t.slots[i]).count !== 1);
+		// every slot that is not fixed: a slot whose pool is only its own word today varies once a new unit joins the pool
+		// (다시 began varying when 잠깐만 and 조용히 were added), and a pool can lose its own word (별로, an npi adverb)
+		const toLock = t.slots.map((sl, i) => i).filter(i => !isLocked(t.slots[i]));
 		for (const i of toLock) {
 			if (locked.has(i)) continue;
 			rules.push({ kind: 'staticStudy', slot: i, ids: [t.slots[i].originalUnitId] }); changed = true; nNew++;
@@ -1169,7 +1170,12 @@ function resolveSuspects(tpl, key, text, resolve) {
 		const i = Number(k.slice(key.length + 1)), uid = resolve.use[k];
 		if (!tpl.slots[i]) return { error: `--use ${k}: no slot ${i}` };
 		if (!UNITS[uid]) return { error: `--use ${k}: no unit ${uid}` };
-		const r = realizeWith({ ...tpl, originalKo: text }, i, uid);
+		let r = realizeWith({ ...tpl, originalKo: text }, i, uid);
+		if (!r.ok) {   // the unit is outside the slot's (original word's) tag pool: realize it with the slot's tags lifted
+			const open = withSlotTags({ ...tpl, originalKo: text }, i, []);
+			open.slots[i].rules = [];
+			r = realizeWith(open, i, uid);
+		}
 		if (!r.ok || norm(r.ko) !== norm(text)) return { error: `--use ${k}: unit ${uid} does not realize this sentence (${r.ok ? `gives "${r.ko}"` : r.note || 'rejected'})` };
 	}
 	for (const k of used) tpl.slots[Number(k.slice(key.length + 1))].originalUnitId = resolve.use[k];
@@ -1188,7 +1194,7 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
 	const usedIds = new Set(existing.map(t => t.id));
 	let seq = existing.filter(t => t.source === source).length;
-	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [] };
+	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [], fatal: [] };
 	for (const r of rows) {
 		const ko = splitSentences(substituteNames(r.ko, names)), book = splitSentences(r.ko), en = splitSentences(r.en);
 		const perSentence = ko.length === en.length;
@@ -1203,7 +1209,8 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 			if (!tpl) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${rejectReason(analyzed)}   [${ref}]`); return; }
 			const key = `${id.replace(/^vs_/, '')}`;
 			const sus = resolveSuspects(tpl, key, text, resolve);
-			if (sus.error) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${sus.error}   [${ref}]`); return; }
+			// a bad --accept/--use stops the run (numbering must not shift under the other keys)
+			if (sus.error) { out.fatal.push(`${key}: ${sus.error}   in: ${text}`); usedIds.add(id); return; }
 			// a homograph the validator chose (싸다: cheap -> pack) is a suspect read too, until accepted
 			const swapped = ex.swap ? [{ key: `${key}.${ex.swap.slot}`, surface: tpl.slots[ex.swap.slot].originalSurface,
 				unit: `${ex.swap.to} ${UNITS[ex.swap.to][D.Korean]}`, why: `the analyzer's ${ex.swap.from} (${UNITS[ex.swap.from][D.English]}) fails the validator; read as ${ex.swap.to} (${UNITS[ex.swap.to][D.English]})` }]
@@ -1251,6 +1258,11 @@ function cmdIngestPairs(file, flags) {
 		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names, resolve: parseResolve(flags) });
 	res.log.forEach(l => console.log(l));
 	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates`);
+	if (res.fatal.length) {
+		console.log(`\nSTOPPED: --use could not be applied, nothing written:\n${res.fatal.map(x => '  ' + x).join('\n')}`
+			+ '\nA --use unit must realize the sentence in that slot (same kind of word); fix the analyzer instead, or --accept.');
+		process.exitCode = 3; return;
+	}
 	if (res.suspects.length) {
 		printSuspects(res.suspects, flags['dry-run']);
 		if (!flags['dry-run']) { process.exitCode = 3; return; }

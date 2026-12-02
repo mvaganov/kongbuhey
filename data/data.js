@@ -2644,7 +2644,15 @@ const KR_EN_languageUnits = [
 	[2112, "아파트", "apartment", "Noun", ["place", "residence", "building"], "", "", "class2041", 2, "", "", {"domain":"place","en":{"lit":"apartment","nat":"apartment","count":"c"}}, ""],
 	[2113, "노트북", "laptop", "Noun", ["object", "machine", "electronics"], "", "", "class2041", 2, "", "", {"domain":"object","en":{"lit":"laptop","nat":"laptop","count":"c"}}, ""],
 	[2114, "준비", "preparation", "Noun", ["activity", "abstract"], "", "", "class2041", 2, "", "", {"domain":"activity","en":{"lit":"preparation","nat":"preparation","count":"u"}}, ""],
-	[2115, "고프다", "to be hungry (배가 고프다)", "Descriptive Verb", ["descriptive_person", "gradable"], "", "eu_irregular", "class2041", 2, "", "", {"domain":"state","req":"person","polarity":-1,"collocation_filter":{"anyTag":["bodyPart"],"allow":["배"]},"en":{"lit":"hungry","adj":"hungry","copula":true}}, ""]
+	[2115, "고프다", "to be hungry (배가 고프다)", "Descriptive Verb", ["descriptive_person", "gradable"], "", "eu_irregular", "class2041", 2, "", "", {"domain":"state","req":"person","polarity":-1,"collocation_filter":{"anyTag":["bodyPart"],"allow":["배"]},"en":{"lit":"hungry","adj":"hungry","copula":true}}, ""],
+	[2116, "잠깐만", "just a moment", "Adverb", ["adverb", "adverb_time", "time"], "", "", "class2042", 2, "", "", {"domain":"time","en":{"lit":"for-a-moment","nat":"for a moment"}}, ""],
+	[2117, "조용히", "quietly", "Adverb", ["adverb", "adverb_manner", "manner"], "", "", "class2042", 2, "", "", {"domain":"manner","en":{"lit":"quietly","nat":"quietly"}}, ""],
+	[2118, "회의", "meeting", "Noun", ["event", "activity", "work"], "", "", "class2042", 2, "", "", {"domain":"event","en":{"lit":"meeting","nat":"meeting","count":"c"}}, ""],
+	[2119, "김치찌개", "kimchi stew", "Noun", ["food", "soup", "koreanFood"], "", "", "class2042", 2, "", "", {"domain":"food","en":{"lit":"kimchi-stew","nat":"kimchi stew","count":"c"}}, ""],
+	[2120, "냉장고", "refrigerator", "Noun", ["object", "machine", "appliance"], "", "", "class2042", 2, "", "", {"domain":"object","en":{"lit":"refrigerator","nat":"refrigerator","count":"c"}}, ""],
+	[2121, "건물", "building", "Noun", ["place", "building"], "", "", "class2042", 2, "", "", {"domain":"place","en":{"lit":"building","nat":"building","count":"c"}}, ""],
+	[2122, "세탁하다", "to wash (clothes), launder", "Action Verb", ["transitive_general"], "", "hada", "class2042", 2, "", "", {"domain":"action","req":"object","prod":"washed","collocation_filter":{"anyTag":["clothing"]},"en":{"lit":"wash","base":"wash","past":"washed"}}, ""],
+	[2123, "겨울옷", "winter clothes", "Noun", ["clothing", "object"], "", "", "class2042", 2, "", "", {"domain":"clothing","en":{"lit":"winter-clothes","nat":"winter clothes","count":"u"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array
