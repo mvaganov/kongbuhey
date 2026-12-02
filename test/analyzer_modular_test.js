@@ -441,6 +441,11 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(show('미진 씨예요.').includes('씨예요=씨'), '씨 + copula');
 	assert.ok(show('소개해줬어요.').includes('소개해 줬어요.=소개하다'), 'an attached auxiliary (소개해줬어요) is read like the spaced spelling');
 	assert.ok(show('항상 엄마 일을 많이 도와 드려요.').includes('도와 드려요.=돕다'), '-아/어 드리다 with 드려요');
+	assert.ok(show('머리가 긴 아이는 누구예요?').includes('긴=길다'), 'ㄹ-drop modifier (긴 -> 길다)');
+	one('선생님이십니다', '선생님', ['-(으)시-', '-습니다']);   // noun + honorific copula
+	const yon = toks('연세 대학교 학생인데 친절해요.')[0], age = toks('할머니 연세가 어떻게 되세요?')[1];
+	assert.ok(yon.lexical.text === '연세대학교' && age.lexical.unit && /age/.test(age.lexical.unit[2]),
+		'연세 대학교 joins to the school; 연세 alone stays the honorific "age"');
 });
 
 console.log("\n======================================================");

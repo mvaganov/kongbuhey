@@ -635,6 +635,32 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
  * @returns {Object|null} Analysis object or null
  */
 function matchAdnominalEnding(word, index) {
+	const r = matchAdnominalEndingRules(word, index);
+	if (r && r.lexical && r.lexical.unit) return r;
+	return matchLDropAdnominal(word, index) || r;
+}
+
+/**
+ * ㄹ-final verbs drop their ㄹ before the -(으)ㄴ modifier (길다 -> 긴, 살다 -> 산): when the rules find no known verb, put the ㄹ back
+ * (긴 -> 길다) and take the -(으)ㄴ grammar the rules give the stand-in verb's modifier (한). Only verbs that exist count.
+ */
+const FINAL_N = 4, FINAL_L = 8;   // jamo indexes of the finals ㄴ and ㄹ
+function matchLDropAdnominal(word, index) {
+	const last = word.slice(-1), d = decomposeHangul(last);
+	if (!d || d.final !== FINAL_N) return null;
+	const hada = HC.ANALYZER_STAND_IN_VERB;
+	const verb = word.slice(0, -1) + setFinal(last, FINAL_L) + hada.slice(-1);
+	const vUnit = (index.vocabByKo.get(verb) || []).find(u => u[DATA_SCHEMA.PartofSpeech] === K.ACTION_VERB || u[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB);
+	if (!vUnit) return null;
+	const standIn = hada.slice(0, -2) + setFinal(hada.slice(-2, -1), FINAL_N);   // 하 -> 한
+	const g = matchAdnominalEndingRules(standIn, index);
+	if (!g || !g.grammar || !g.grammar.length) return null;
+	return { surface: word, category: K.ADNOMINAL_MODIFIER, grammar: g.grammar,
+		lexical: { text: verb, pos: vUnit[DATA_SCHEMA.PartofSpeech], unit: vUnit, missing: false, gloss: vUnit[DATA_SCHEMA.English] } };
+}
+
+/** The adnominal rules; matchAdnominalEnding adds the ㄹ-drop fallback. */
+function matchAdnominalEndingRules(word, index) {
 	const vocabByKo = index.vocabByKo;
 	const unitById = index.unitById;
 

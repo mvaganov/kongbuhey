@@ -2592,7 +2592,21 @@ const KR_EN_languageUnits = [
 	[2069, "귀엽다", "to be cute", "Descriptive Verb", ["descriptive_person", "gradable"], "", "b_irregular", "class2021", 2, "", "", {"domain":"state","req":"any","polarity":1,"collocation_filter":{"anyTag":["person","animal","bodyPart"],"notTags":["measureWord"]},"en":{"lit":"cute","adj":"cute","copula":true}}, ""],
 	[2070, "넓다", "to be wide, spacious", "Descriptive Verb", ["descriptive_place", "descriptive_dimension_spatial", "gradable"], "", "regular", "class2021", 2, "", "", {"domain":"state","req":"place","polarity":1,"collocation_filter":{"anyTag":["room","place","road","bodyPart"],"notTags":["food","measureWord"]},"en":{"lit":"wide","adj":"wide","copula":true}}, ""],
 	[2071, "경주", "Gyeongju (city)", "Noun", ["place", "city"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"Gyeongju","nat":"Gyeongju","count":"p"},"venue_allowed_verbs":["살다","여행하다","구경하다","가다","오다","떠나다","찍다","다녀오다","소개하다"]}, ""],
-	[2072, "어학당", "language institute", "Noun", ["place", "education", "facility", "institution"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"language-institute","nat":"language institute","count":"c"}}, ""]
+	[2072, "어학당", "language institute", "Noun", ["place", "education", "facility", "institution"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"language-institute","nat":"language institute","count":"c"}}, ""],
+	[2073, "연세", "Yonsei (school name)", "Noun", ["place", "education", "institution", "proper_noun"], "Yonsei, the university (not 연세 = age, honorific)", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"Yonsei","nat":"Yonsei","count":"p"}}, ""],
+	[2074, "연세대학교", "Yonsei University", "Noun", ["place", "education", "institution", "proper_noun"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"Yonsei-University","nat":"Yonsei University","count":"p"}}, ""],
+	[2075, "삼촌", "uncle (father's younger brother)", "Noun", ["person", "family", "male", "elder_noun"], "", "", "class2022", 2, "", "", {"domain":"family","polarity":1,"en":{"lit":"uncle","nat":"uncle","count":"k"}}, ""],
+	[2076, "딸", "daughter", "Noun", ["person", "family", "female"], "", "", "class2022", 1, "", "", {"domain":"family","polarity":1,"en":{"lit":"daughter","nat":"daughter","count":"k"}}, ""],
+	[2077, "아들", "son", "Noun", ["person", "family", "male"], "", "", "class2022", 1, "", "", {"domain":"family","polarity":1,"en":{"lit":"son","nat":"son","count":"k"}}, ""],
+	[2078, "안경", "glasses", "Noun", ["object", "accessory"], "", "", "class2022", 2, "", "", {"domain":"object","en":{"lit":"glasses","nat":"glasses","count":"c"}}, ""],
+	[2079, "나중", "later", "Noun", ["time"], "", "", "class2022", 2, "", "", {"domain":"time","en":{"lit":"later","nat":"later","count":"u"}}, ""],
+	[2080, "돌잔치", "first-birthday party", "Noun", ["event", "celebration"], "", "", "class2022", 3, "", "", {"domain":"event","en":{"lit":"first-birthday-party","nat":"first-birthday party","count":"c"}}, ""],
+	[2081, "번째", "-th (ordinal counter)", "Noun", ["measureWord", "ordinal", "bound_noun"], "", "", "class2022", 3, "", "", {"domain":"number","en":{"lit":"-th","nat":"-th","count":"u"}}, ""],
+	[2082, "운동선수", "athlete", "Noun", ["person", "profession", "sports"], "", "", "class2022", 2, "", "", {"domain":"person","en":{"lit":"athlete","nat":"athlete","count":"c"}}, ""],
+	[2083, "장난감", "toy", "Noun", ["object", "toy"], "", "", "class2022", 2, "", "", {"domain":"object","en":{"lit":"toy","nat":"toy","count":"c"}}, ""],
+	[2084, "야구공", "baseball (ball)", "Noun", ["object", "sports", "toy"], "", "", "class2022", 3, "", "", {"domain":"object","en":{"lit":"baseball","nat":"baseball","count":"c"}}, ""],
+	[2085, "제주도", "Jeju Island", "Noun", ["place", "proper_noun"], "", "", "class2022", 2, "", "", {"domain":"place","en":{"lit":"Jeju-Island","nat":"Jeju Island","count":"p"},"venue_allowed_verbs":["살다","여행하다","구경하다","가다","오다","떠나다","찍다","다녀오다"]}, ""],
+	[2086, "다은", "Daeun (personal given name)", "Noun", ["person", "name", "proper_noun"], "Korean personal given name", "", "class2022", 2, "Universal", "", {"domain":"person","type":"name","en":{"lit":"Daeun","nat":"Daeun","count":"p"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

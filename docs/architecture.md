@@ -89,16 +89,36 @@ Last reviewed 2026-11-22.
   gitignored `local/verified_originals.js` and is overlaid when present; public builds show labels only. Enforced:
   `test/verified_originals_test.js`.
 
-- **Book ingestion** (2026-12-01): `vs_tune ingest <pairs.tsv> --pairs --source <id>` makes one template per Korean sentence of
-  a proofread Korean/English pairs file (OCR: `local/ocr/bilingual.py`). Book names are swapped for project names first
-  (`local/name_substitutions.json`); the Korean, the book's English (`en`, `enScope`, `ref`) and the book spelling (`koBook`) go
-  only to `local/verified_originals.js`. New book templates are locked (an `only` rule per slot = their own word): the book
-  sentence is the product until a tuning batch loosens slots. Enforced: `test/verified_originals_test.js`.
-- **Analyzer fallbacks** (`korean/analyzer`): when the suffix rules reduce a word to a verb that does not exist (배워요 -> "뱁다",
-  어땠어요, 더워졌어요), `matchByConnectiveStem` finds a known verb's 아/어 or past form (built from the forward conjugator
-  `conjugateAoStem`, so every conjugation class is covered) and analyzes the rest as an ending of the stand-in verb 하다; a 지다
-  form after the 아/어 form adds -어지다. `tryMatchSpacedNoun` joins a noun written across 2-3 words (무역 회사에서, 신문 방송학 ->
-  신문방송학). Enforced: `test/analyzer_modular_test.js`.
+- **Book ingestion** (2026-12-01; grammar book and chapters 2026-12-02): `vs_tune ingest <pairs.tsv> --pairs --source <id>` makes
+  one template per Korean sentence of a proofread pairs file (page lesson part item speaker ko en). The pairs come from the
+  e-book's printed PDFs through the private tools in `local/ocr/`: `book_pages.py extract` saves each page image (pNNN.png, a
+  flat unloaded page keeps its number) with an OCR draft; `heads` maps pages to chapters; an agent proofreads only pages with
+  dialogue or example sentences into pNNN.proof.txt (lines coded D/S/EN/X; workflow in `book_pages.py --help`); `pairs` builds
+  the TSV. Sources are per book unit: listening `ylr2uN`, grammar `ygr2uN`; one chapter = both, re-ingested as pages arrive
+  (sentences already present are skipped).
+  Book names are swapped for project names first (`local/name_substitutions.json`): the particle or copula attached to a name
+  is fitted to the stand-in (왕샤오링이에요 -> 클로이예요, 노라는 -> 수진은; ㄹ takes 로), and a stand-in that is also another
+  word is refused (마리: a name and the animal counter). The Korean, the book's English (`en`, `enScope`, `ref`) and the book
+  spelling (`koBook`) go only to `local/verified_originals.js`. New book templates are locked (an `only` rule per slot = their own
+  word): the book sentence is the product until a tuning batch loosens slots. Each chapter's study group
+  (`data/study_groups.js`) lists both books' sources. Enforced: `test/verified_originals_test.js`.
+- **Analyzer fallbacks** (`korean/analyzer`, 2026-12-01/02). Each runs only when the rules find no known unit, so it never
+  overrides them:
+  - `matchByConnectiveStem` (verb_morphology): a word the suffix rules reduce to a verb that does not exist (배워요 -> "뱁다",
+    어땠어요, 더워졌어요) is matched against known verbs' 아/어 forms, past forms and plain stems (built from the forward conjugator
+    `conjugateAoStem`, so every conjugation class is covered); the rest is analyzed as an ending of the stand-in verb 하다 and the
+    real verb is put back. A 지다 form after the 아/어 form adds -어지다; an honorific stand-in (하시다) adds ~(으)시~ (unit found
+    by SemanticData.infix/honorific: 바쁘시겠어요); a past form + infix (반가웠 + 겠네요) is read after the plain stand-in stem
+    with the past item the rules give 했어요; a word that is exactly a 아/어 form (도와) is that verb with -아/어.
+  - `splitConnective` + sentence_analyzer: an auxiliary written attached (소개해줬어요) is read like the spaced spelling, so the
+    multi-word frames (-아/어 주다/드리다/보다) apply.
+  - `matchLDropAdnominal`: ㄹ-final verbs before -(으)ㄴ (긴 -> 길다).
+  - token_analyzer: a verb reading whose verb is not a known unit (씨하고 -> "씨하다") yields to a later reading that finds one
+    (씨 + 하고); 씨 written as its own word, and 씨 + copula, are the name-suffix unit (SemanticData.en.kind "suffix").
+  - `tryMatchSpacedNoun`: a noun written across 2-3 words, spaced or not in data.js (무역 회사에서; 신문 방송학 -> 신문방송학;
+    연세 대학교 -> 연세대학교, so 연세 is not read as the honorific "age").
+  - Data, not code: copula rows in `data/verb_suffix_rules.js` (이네요, 이십니다), -기 + 가/는/를, spelling variants as
+    SemanticData.aliases (이야기: 얘기). Enforced: `test/analyzer_modular_test.js`.
 
 ## 3. Sentence generation
 Entry point: `shared/sentence_adapter.js generateSentencesForUnit(unitId, count, options)`, which prefers
