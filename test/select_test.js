@@ -60,7 +60,7 @@ try {
 		const TODO = path.join(os.tmpdir(), `select_test_todo_${process.pid}.json`);
 		const oe = require('../tools/only_expansion.js');
 		const rows = require('../data/verified_sentences.js').VERIFIED_SENTENCES;
-		const target = oe.onlySlots(load().KR_EN_languageUnits, D, rows).find(x => x.shared.length && x.pos === 'Action Verb');
+		const target = oe.onlySlots(load().KR_EN_languageUnits, D, rows).find(x => x.shared.some(t => !oe.BROAD_TAGS.has(t)) && x.pos === 'Action Verb');
 		assert(Boolean(target), 'there is an only-list verb slot with shared tags to test against');
 		const locked = rows.filter(r => (r[6] || []).some(x => x && x.kind === 'staticStudy'));
 		assert(locked.length > 0 && oe.onlySlots(load().KR_EN_languageUnits, D, locked).every(x => (locked.find(r => r[0] === x.templateId)[6] || []).some(y => y.kind === 'only' && y.slot === x.slot)),
@@ -74,6 +74,9 @@ try {
 		assert(items.some(it => it.unitId === newId && it.templateId === target.templateId && it.slot === target.slot),
 			`INSERT of a word with the shared tags queues it for ${target.templateId}[${target.slot}]`);
 		fs.rmSync(TODO, { force: true });
+		const broadOnly = oe.onlySlots(load().KR_EN_languageUnits, D, rows).find(x => x.shared.length && x.shared.every(t => oe.BROAD_TAGS.has(t)));
+		assert(!broadOnly || !oe.fits([newId + 1, '시험동사', 'x', broadOnly.pos, broadOnly.shared], broadOnly, { Id: 0, Korean: 1, English: 2, PartofSpeech: 3, SemanticTags: 4, SemanticData: 5 }),
+			'a slot whose words share only broad tags (transitive_general) is never offered a new word');
 	}
 
 	// --dry-run writes nothing

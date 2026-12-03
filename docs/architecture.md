@@ -104,11 +104,15 @@ Last reviewed 2026-11-22.
   (`data/study_groups.js`) lists both books' sources. A real ingest STOPS (exit 3, nothing written) on a suspect read: a verb
   form read as a non-verb, or a verb form another verb also spells (data/homonyms.js: 들어 = 들다/듣다); rerun with
   `--accept <key>` or `--use <key>:<unitId>` (must still realize the sentence). `ingest-undo <source> [--from N]` removes
-  templates and overlay entries for a re-ingest; `read-check` audits existing templates. Standing decisions live in
+  templates and overlay entries for a re-ingest (their English and reads are saved to `local/ingest_undo/<source>.json`; the next ingest of the same Korean restores the English and notes reads that changed); `read-check` audits existing templates. Standing decisions live in
   `local/ingest_reads.json` (slot surface -> unit). The grammar teacher's slides (local/teacher_ppt, private) are a third source
   per chapter (`ytp2uN`, extracted to TSV by local/ocr/teacher_ppt.py) in the same study group; the slides' "you" is mapped to
   a stand-in name like the books' names. The suspect check only knows homographs data/homonyms.js lists: 쓰다 (write/use/wear),
   사다/살다 and 찾다 (find/withdraw) reads in non-flagged forms still need a look at each chapter's verb list. Enforced: `test/verified_originals_test.js`.
+- **Only-list expansions** (`tools/only_expansion.js`, 2026-12-04). select.js INSERT queues a new word for an `only` slot only when
+  it shares every tag of the slot's words, at least one shared tag is not broad (BROAD_TAGS: valency and very wide classes such
+  as transitive_general, object, place), and its SemanticData.domain matches the slot word's. Review in batches:
+  `vs_tune.js expansions --sheet <file>` (validator-rejected and rule-stale entries are dropped), fill ok/no, `expansions-apply`.
 - **Analyzer fallbacks** (`korean/analyzer`, 2026-12-01/02). Each runs only when the rules find no known unit, so it never
   overrides them:
   - `matchByConnectiveStem` (verb_morphology): a word the suffix rules reduce to a verb that does not exist (배워요 -> "뱁다",

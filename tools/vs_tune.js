@@ -65,7 +65,9 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   Standing decisions: local/ingest_reads.json {"reads": {"<slot surface>": <unitId>}} settles a
                                   suspect whose slot is exactly that text (accept when the read matches, else use that unit).
   ingest-undo <source> [--from N] [--dry-run]   remove the source's templates (from #N on) and their local/ overlay
-                                  entries, so a chapter can be re-ingested after an analyzer fix (frames and rules go too)
+                                  entries, so a chapter can be re-ingested after an analyzer fix. Their English and reads are
+                                  saved to local/ingest_undo/<source>.json; the next ingest of the same Korean restores the
+                                  English and prints a NOTE where its read differs (a hand fix to redo). Locks: lock-source.
   read-check [<source>]           list suspect reads (as above) in existing templates (all sources by default; report only)
   ingest <file> [--source S]      add one template per line (default source "minimal"); "# ..." lines are comments;
                                   an optional "| 52,459" suffix lists grammar unit ids the line must cover
@@ -101,6 +103,8 @@ FIXTURES (test/golden_sentences.json; checked by test/golden_sentences_test.js w
   expansions                      words select.js INSERT queued as candidates for only-list slots
                                   (TODO_check_sentences_for_expansion_options.json): validates each, drops the ones
                                   the validator rejects, shows the rest in their sentence
+  expansions --sheet <file>       the same, written as a TSV review sheet (one realized sentence per row, a verdict column)
+  expansions-apply <file> [--dry-run]  apply a filled sheet: ok -> only-add, no -> drop; blank rows stay queued
   only-add <id> <i> <unitId>...   add words to a slot's only list (and clear them from the queue)
   lock-source <source> [--dry-run]  study-text lock: every slot of the source's templates that is not fixed gets a staticStudy
                                   rule (its own word); old one-word only locks become staticStudy. Run after ingest.
@@ -863,18 +867,59 @@ const oe = require('./only_expansion.js');
 function cmdExpansions(flags) {
 	const j = oe.readTodo();
 	const keep = [];
-	let dropped = 0;
+	const rows = [];
+	let dropped = 0, ruled = 0;
+	const slots = new Map(oe.onlySlots(UNITS, D, require('../data/verified_sentences.js').VERIFIED_SENTENCES).map(s => [`${s.templateId}|${s.slot}`, s]));
 	for (const it of j.items) {
 		const t = vg.getVerifiedSentenceById(it.templateId);
 		if (!t || !U(it.unitId)) { dropped++; continue; }
+		const s = slots.get(`${it.templateId}|${it.slot}`);
+		if (!s || !oe.fits(U(it.unitId), s, D)) { ruled++; continue; }   // queued under the older, looser rule
 		const r = realizeWith(withOnlyAdded(t, it.slot, [it.unitId]), it.slot, it.unitId);
 		if (!r.ok) { dropped++; continue; }
 		keep.push(it);
-		console.log(`${it.templateId}[${it.slot}] +${it.unitId}  ${r.ko}   | ${r.en}`);
+		rows.push([it.templateId, it.slot, it.unitId, U(it.unitId)[D.Korean], r.ko, r.en, '']);
+		if (!flags.sheet) console.log(`${it.templateId}[${it.slot}] +${it.unitId}  ${r.ko}   | ${r.en}`);
 	}
-	if (dropped && !flags['dry-run']) { j.items = keep; oe.writeTodo(j); }
-	console.log(`(${keep.length} candidates; ${dropped} dropped: the validator rejects them or the template/unit is gone)`);
-	if (keep.length) console.log('accept: only-add <id> <i> <unitId>   reject: expansion-rm <id> <i> <unitId>');
+	if ((dropped || ruled) && !flags['dry-run']) { j.items = keep; oe.writeTodo(j); }
+	console.log(`(${keep.length} candidates; ${dropped} dropped: the validator rejects them or the template/unit is gone; ${ruled} dropped: shared only broad tags or another domain)`);
+	if (flags.sheet && flags.sheet !== true) {
+		const head = ['# expansion review sheet: write ok or no in the verdict column, then: node tools/vs_tune.js expansions-apply <this file>',
+			'# ok = the sentence is natural Korean with the new word (it joins the slot\'s only list); no = drop the candidate',
+			['templateId', 'slot', 'unitId', 'word', 'sentence', 'english', 'verdict'].join('\t')];
+		fs.writeFileSync(path.resolve(flags.sheet), [...head, ...rows.map(r => r.join('\t'))].join('\n') + '\n');
+		console.log(`sheet: ${rows.length} row(s) -> ${flags.sheet}`);
+	} else if (keep.length) console.log('accept: only-add <id> <i> <unitId>   reject: expansion-rm <id> <i> <unitId>   batch: --sheet <file>, then expansions-apply <file>');
+}
+/** Apply a filled review sheet: ok -> only-add (all of a slot's words in one edit), no -> drop from the queue; blank verdicts
+ *  are left queued. */
+function cmdExpansionsApply(file, flags) {
+	if (!file) throw new Error('expansions-apply needs the sheet file');
+	const add = new Map(), drop = [];
+	let left = 0;
+	for (const line of fs.readFileSync(path.resolve(file), 'utf8').split(/\r?\n/)) {
+		if (!line.trim() || line.startsWith('#') || line.startsWith('templateId\t')) continue;
+		const c = line.split('\t');
+		const [id, slot, unitId, verdict] = [c[0], Number(c[1]), Number(c[2]), String(c[6] || '').trim().toLowerCase()];
+		if (verdict === 'ok') { const k = `${id}|${slot}`; if (!add.has(k)) add.set(k, []); add.get(k).push(unitId); }
+		else if (verdict === 'no') drop.push([id, slot, unitId]);
+		else left++;
+	}
+	let ok = 0;
+	if (!flags['dry-run']) {
+		let src = readSrc();
+		for (const [k, ids] of add) {
+			const [id, slotS] = k.split('|'), slot = Number(slotS);
+			const t = getTpl(id);
+			if (!t.rules.some(r => r.kind === 'only' && r.slot === slot)) { console.log(`  skip ${id}[${slot}]: no only rule any more`); continue; }
+			src = editRules(src, id, withOnlyAdded(t, slot, ids).rules);
+			ok += ids.length;
+		}
+		writeSrc(src);
+		for (const [k, ids] of add) { const [id, slotS] = k.split('|'); dropQueued(id, Number(slotS), ids); }
+		for (const [id, slot, unitId] of drop) dropQueued(id, slot, [unitId]);
+	} else ok = [...add.values()].reduce((n, x) => n + x.length, 0);
+	console.log(`${ok} added to only lists, ${drop.length} dropped, ${left} left queued (no verdict)${flags['dry-run'] ? ' (dry run: nothing written)' : ''}`);
 }
 function withOnlyAdded(t, i, ids) {
 	const rules = t.rules.map(r => (r.kind === 'only' && r.slot === i) ? { ...r, ids: [...new Set([...r.ids, ...ids])] } : r);
@@ -1039,7 +1084,7 @@ function kNameMap(src) {
 function rowText(row, kmap) {
 	const slotText = (s) => '[' + s.map((v, j) => ((j === 2 || j === 3) && kmap[v]) ? 'K.' + kmap[v] : JSON.stringify(v)).join(',') + ']';
 	const head = row.slice(0, 5).map(v => JSON.stringify(v)).join(',');
-	const rest = row.length > 6 ? ',' + JSON.stringify(row[6]) : '';
+	const rest = row.slice(6).map(v => ',' + JSON.stringify(v)).join('');   // rules, then the English frame
 	return `[${head},[${row[5].map(slotText).join(',')}]${rest}]`;
 }
 
@@ -1241,11 +1286,11 @@ function printSuspects(list, dryRun) {
 		+ ' (read the slot as that unit), or fix the analyzer and rerun. Keys stay the same while the input and earlier lines do.');
 }
 
-function pairsToTemplates(rows, { source, existing, analyzer, index, names, resolve = {} }) {
+function pairsToTemplates(rows, { source, existing, analyzer, index, names, resolve = {}, restore = null }) {
 	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
 	const usedIds = new Set(existing.map(t => t.id));
 	let seq = existing.filter(t => t.source === source).length;
-	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [], fatal: [] };
+	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [], fatal: [], restored: 0 };
 	for (const r of rows) {
 		const ko = splitSentences(substituteNames(r.ko, names)), book = splitSentences(r.ko), en = splitSentences(r.en);
 		const perSentence = ko.length === en.length;
@@ -1272,6 +1317,12 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 			out.overlay[id] = { ko: text, title: `${label} ${text}`, en: perSentence ? en[k] : r.en, enScope: perSentence ? 'sentence' : 'turn', ref };
 			if (book.length === ko.length && book[k] !== text) out.overlay[id].koBook = book[k];   // the book's names, kept privately
 			knownKo.set(text, id); usedIds.add(id);
+			const saved = restore && restore.get(text);
+			if (saved) {
+				if (saved.english) { tpl.english = saved.english; out.restored++; }
+				const now = tpl.slots.map(x => x.originalUnitId).join(','), was = (saved.slots || []).join(',');
+				if (was && was !== now) out.log.push(`NOTE ${id}: the undone template read [${was}], this ingest reads [${now}] (check hand fixes)`);
+			}
 			out.rows.push(vg.serializeCompactTemplate(tpl));
 			out.accepted++;
 			out.log.push(`OK ${id.padEnd(18)} ${tpl.slots.length} slots  ${text}`);
@@ -1306,9 +1357,9 @@ function cmdIngestPairs(file, flags) {
 		.filter(v => live(v).some(nameTag) && live(v).some(u => !nameTag(u)));
 	if (clash.length) throw new Error(`stand-in names that are also other words (pick another name in local/name_substitutions.json): ${clash.join(', ')}`);
 	const res = pairsToTemplates(parsePairsTsv(fs.readFileSync(path.resolve(file), 'utf8')),
-		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names, resolve: { ...parseResolve(flags), reads: readStandingReads() } });
+		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names, resolve: { ...parseResolve(flags), reads: readStandingReads() }, restore: readUndoSave(flags.source) });
 	res.log.forEach(l => console.log(l));
-	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates`);
+	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates${res.restored ? `; English restored from local/ingest_undo/${flags.source}.json for ${res.restored}` : ''}`);
 	if (res.fatal.length) {
 		console.log(`\nSTOPPED: --use could not be applied, nothing written:\n${res.fatal.map(x => '  ' + x).join('\n')}`
 			+ '\nA --use unit must realize the sentence in that slot (same kind of word); fix the analyzer instead, or --accept.');
@@ -1323,6 +1374,8 @@ function cmdIngestPairs(file, flags) {
 	ta.writeLocalOriginals(res.overlay, ta.LOCAL_ORIGINALS_PATH);   // private text first: a template row never lands without it
 	appendTemplateRows(res.rows);
 	console.log(`appended ${res.rows.length} templates to data/verified_sentences.js; Korean and book English -> local/verified_originals.js`);
+	const queued = oe.readTodo().items.length;
+	if (queued) console.log(`expansion queue: ${queued} candidate(s) waiting (node tools/vs_tune.js expansions --sheet <file>)`);
 }
 
 /** Remove a source's templates (#from and later) and their private overlay entries. */
@@ -1353,10 +1406,31 @@ function cmdIngestUndo(source, flags) {
 	const gone = ids.filter(id => id in overlay);
 	console.log(`${source}: ${ids.length} template(s) ${ids[0]} .. ${ids[ids.length - 1]}; ${gone.length} overlay entr${gone.length === 1 ? 'y' : 'ies'}`);
 	if (flags['dry-run']) { console.log('(dry run: nothing written)'); return; }
+	// keep what took work (English frames, the reads) so a re-ingest of the same text restores it: local/ingest_undo/<source>.json
+	const byId = new Map(vg.getAllVerifiedSentences().map(t => [t.id, t]));
+	const save = { source, undoneAt: new Date().toISOString(), from, entries: ids.map(id => {
+		const t = byId.get(id), o = overlay[id] || {};
+		return { id, ko: o.ko || (t && t.originalKo) || '', english: (t && t.english) || '', slots: t ? t.slots.map(x => x.originalUnitId) : [] };
+	}).filter(e => e.ko) };
+	const undoDir = path.resolve(__dirname, '..', 'local', 'ingest_undo');
+	fs.mkdirSync(undoDir, { recursive: true });
+	const undoFile = path.join(undoDir, `${source}.json`);
+	let prev = [];
+	try { prev = JSON.parse(fs.readFileSync(undoFile, 'utf8')).entries || []; } catch (_) {}
+	const keepPrev = prev.filter(e => !save.entries.some(x => x.ko === e.ko));   // newer undo wins per sentence
+	fs.writeFileSync(undoFile, JSON.stringify({ ...save, entries: [...keepPrev, ...save.entries] }, null, 1) + '\n');
+	console.log(`saved English and reads of ${save.entries.length} template(s) to local/ingest_undo/${source}.json (the next ingest of the same text restores the English)`);
 	gone.forEach(id => delete overlay[id]);
 	ta.writeLocalOriginals(overlay, ta.LOCAL_ORIGINALS_PATH, { replace: true });
 	writeSrc(src);
 	console.log('removed; re-ingest, then lock-source and en-set again');
+}
+/** Map Korean -> saved entry from local/ingest_undo/<source>.json, or null. */
+function readUndoSave(source) {
+	if (!source || source === true) return null;
+	const f = path.resolve(__dirname, '..', 'local', 'ingest_undo', `${source}.json`);
+	if (!fs.existsSync(f)) return null;
+	return new Map((JSON.parse(fs.readFileSync(f, 'utf8')).entries || []).map(e => [e.ko, e]));
 }
 function cmdReadCheck(source) {
 	let n = 0;
@@ -1556,6 +1630,7 @@ function main() {
 	case 'fixture-rm': return cmdFixtureRm(a, flags);
 	case 'expansions': return cmdExpansions(flags);
 	case 'lock-source': return cmdLockSource(a, flags);
+	case 'expansions-apply': return cmdExpansionsApply(a, flags);
 	case 'only-add': return cmdOnlyAdd(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')), flags);
 	case 'expansion-rm': return cmdExpansionRm(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')));
 	case 'evidence': return cmdEvidence([a, b, ...rest].filter(x => x !== undefined));

@@ -21,7 +21,16 @@ const tagsOf = (u, D) => {
 	return list.filter(x => x && !VALIDATOR_ONLY_TAGS.has(x));
 };
 
-/** Every slot with an only rule: { templateId, slot, pos, ids (incl. the slot's own word), deny, shared tags }. */
+// Tags that say how a word behaves (valency, gradability) or name a very broad class: sharing only these does not make two
+// words interchangeable (every transitive verb shares transitive_general). A slot must share at least one other tag.
+const BROAD_TAGS = new Set(['transitive_general', 'transitive_person', 'intransitive', 'intransitive_general', 'descriptive_general',
+	'descriptive_person', 'descriptive_person_trait', 'gradable', 'general', 'object', 'person', 'place', 'time', 'abstract',
+	'concept', 'activity', 'event', 'no_time_particle', 'dative_person', 'locative_goal', 'attributive', 'adverb', 'discourse',
+	'interjection', 'measureWord', 'sinoMeasureWord', 'koreanNumber', 'sinoNumber', 'sinoRoot', 'present', 'temporal_present',
+	'temporal_relation', 'proper_noun']);
+const domainOf = (u, D) => { const sd = u && u[D.SemanticData]; return sd && typeof sd === 'object' ? sd.domain : undefined; };
+
+/** Every slot with an only rule: { templateId, slot, pos, domain, ids (incl. the slot's own word), deny, shared tags }. */
 function onlySlots(units, D, rows) {
 	const out = [];
 	for (const row of rows) {
@@ -38,20 +47,31 @@ function onlySlots(units, D, rows) {
 				shared = shared === null ? t : new Set([...shared].filter(x => t.has(x)));
 			}
 			const deny = rules.filter(x => x && x.kind === 'deny' && x.slot === r.slot).flatMap(x => x.ids || []);
-			out.push({ templateId: row[0], slot: r.slot, pos: orig[D.PartofSpeech], ids, deny, shared: [...(shared || [])].sort() });
+			out.push({ templateId: row[0], slot: r.slot, pos: orig[D.PartofSpeech], domain: domainOf(orig, D), ids, deny, shared: [...(shared || [])].sort() });
 		}
 	}
 	return out;
 }
 
-/** Candidate (unit, only slot) pairs for new units. A slot whose words share no tag matches nothing. */
+/** Whether unit u may join only-slot s: same POS, every shared tag, at least one shared tag that is not broad, and the same
+ *  SemanticData.domain as the slot's own word when both have one. */
+function fits(u, s, D) {
+	const id = u[D.Id];
+	if (u[D.PartofSpeech] !== s.pos || s.ids.includes(id) || s.deny.includes(id)) return false;
+	if (!s.shared.some(x => !BROAD_TAGS.has(x))) return false;
+	const dom = domainOf(u, D);
+	if (s.domain && dom && dom !== s.domain) return false;
+	const t = new Set(tagsOf(u, D));
+	return s.shared.every(x => t.has(x));
+}
+
+/** Candidate (unit, only slot) pairs for new units. */
 function findExpansions(newUnits, units, D, rows) {
 	const hits = [];
 	for (const s of onlySlots(units, D, rows)) {
-		if (!s.shared.length) continue;
 		for (const u of newUnits) {
 			const id = u[D.Id];
-			if (u[D.PartofSpeech] !== s.pos || s.ids.includes(id) || s.deny.includes(id)) continue;
+			if (!fits(u, s, D)) continue;
 			const t = new Set(tagsOf(u, D));
 			if (s.shared.every(x => t.has(x))) hits.push({ unitId: id, korean: u[D.Korean], templateId: s.templateId, slot: s.slot, sharedTags: s.shared });
 		}
@@ -93,4 +113,4 @@ function afterInsert(newUnits, units, D, options = {}) {
 	console.log(`  [only-list] ${n} new candidate(s) for only-list slots queued in ${path.basename(options.expansionTodoPath || TODO_PATH)}; review: node tools/vs_tune.js expansions`);
 }
 
-module.exports = { TODO_PATH, VALIDATOR_ONLY_TAGS, onlySlots, findExpansions, readTodo, writeTodo, queueExpansions, afterInsert };
+module.exports = { TODO_PATH, VALIDATOR_ONLY_TAGS, BROAD_TAGS, onlySlots, fits, findExpansions, readTodo, writeTodo, queueExpansions, afterInsert };
