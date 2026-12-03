@@ -146,6 +146,12 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	const used = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 147 } } });
 	const acc = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set([sk]), use: {} } });
 	const bad = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 316 } } });
+	// a verb another verb spells in this sentence is found through data/homonyms.js prefixes (사 -> 사다/살다) and confirmed by
+	// realizing the sentence with it; a same-meaning duplicate unit is not reported
+	const live = vsTune.pairsToTemplates(vsTune.parsePairsTsv('1\t1-1\tlisten\t1\t\t혼자 사니까 심심해요.\tx\n'), { source: 'testbook', existing, analyzer, index: analyzer.getIndex() });
+	assert(live.suspects.length === 1 && /also spells/.test(live.suspects[0].why), `사니까 (사다/살다) is a suspect read (${live.suspects.map(x => x.why).join('; ')})`);
+	const standing = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: {}, reads: { '들어 봤어요': 147 } } });
+	assert(standing.suspects.length === 0 && standing.rows[0][5][slot][0] === 147, 'a standing read (local/ingest_reads.json, keyed by the slot surface) settles the suspect');
 	assert(used.suspects.length === 0 && used.rows[0][5][slot][0] === 147 && acc.suspects.length === 0 && bad.fatal.length === 1 && bad.rows.length === 0 && other > 0,
 		'--use <key>:<unitId> sets the slot (a unit that does not realize the sentence stops the run); --accept clears the stop');
 }

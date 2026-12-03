@@ -285,6 +285,7 @@ const HANGUL_CONSTANTS = Object.freeze({
 		{ text: "에게서", ids: [1706], desc: "에게서 (Ablative / From person formal)" },
 		{ text: "한테서", ids: [1707], desc: "한테서 (Ablative / From person informal)" },
 		{ text: "쯤", ids: [653], desc: "쯤 (Approximation particle)" },
+		{ text: "씩", ids: [2152], desc: "씩 (Each / apiece, after a counter)" },
 		{ text: "만", ids: [1402], desc: "만 (Only)" },
 		{ text: "아", ids: [1834], desc: "아 / 야 (Vocative)", batchimReq: true },
 		{ text: "야", ids: [1834], desc: "아 / 야 (Vocative)", batchimReq: false },

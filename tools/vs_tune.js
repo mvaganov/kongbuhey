@@ -62,6 +62,8 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   read as a non-verb (바다가 as 바 + -다가), or a verb form another verb also spells (들어:
                                   들다/듣다). Rerun with --accept <key>[,<key>] (the read is right) or --use <key>:<unitId>[,...]
                                   (read that slot as the unit; it must still realize the sentence), or fix the analyzer.
+                                  Standing decisions: local/ingest_reads.json {"reads": {"<slot surface>": <unitId>}} settles a
+                                  suspect whose slot is exactly that text (accept when the read matches, else use that unit).
   ingest-undo <source> [--from N] [--dry-run]   remove the source's templates (from #N on) and their local/ overlay
                                   entries, so a chapter can be re-ingested after an analyzer fix (frames and rules go too)
   read-check [<source>]           list suspect reads (as above) in existing templates (all sources by default; report only)
@@ -1111,8 +1113,10 @@ function homonymRoots(token) {
 /** Reads of a template's slots that are likely wrong: [{ slot, why }]. Two kinds, both seen in the book chapters:
  *  a verb form whose unit is not a verb (바다가 read as -다가 on 바다; 간 지 as the noun 간), unless the copula carries it
  *  (생일이기 때문에); and a verb form another verb also spells (들어: 들다/듣다, 살: 사다/살다), which only context decides. */
-function suspectReads(tpl) {
+function suspectReads(tpl, text) {
 	const out = [];
+	const norm = x => String(x || '').replace(/[.,?!…]/g, '').replace(/\s+/g, ' ').trim();
+	const sentence = text || tpl.originalKo;
 	tpl.slots.forEach((sl, i) => {
 		const u = UNITS[sl.originalUnitId];
 		if (!u) return;
@@ -1123,14 +1127,46 @@ function suspectReads(tpl) {
 			return;
 		}
 		if (!VERB_POS.has(pos)) return;
-		const token = String(sl.originalSurface || '').split(' ')[0].replace(/[^가-힣]/g, '');
-		const alt = [...homonymRoots(token)].filter(r => r !== sl.originalUnitId && UNITS[r] && VERB_POS.has(UNITS[r][D.PartofSpeech]));
-		if (alt.length) out.push({ slot: i, why: `${token} also spells ${alt.map(r => `${r} ${UNITS[r][D.Korean]}`).join(', ')}` });
+		// other verbs this form could belong to: same dictionary form (쓰다: write/use/wear), and the units data/homonyms.js
+		// lists for the word's leading syllables (사 -> 사다/살다, 들 -> 들다/듣다, 걸 -> 걸다/걷다)
+		const word = String(sl.originalSurface || '').split(' ')[0].replace(/[^\uAC00-\uD7A3]/g, '');
+		const cand = new Set(UNITS.filter(x => x && x !== u && x[D.Korean] === u[D.Korean] && VERB_POS.has(x[D.PartofSpeech])).map(x => x[D.Id]));
+		const declared = new Set();   // alternates an entry lists together with the chosen unit: the data declares the ambiguity
+		for (let n = 1; n <= word.length; n++) {
+			const roots = homonymRoots(word.slice(0, n));
+			for (const r of roots) { cand.add(r); if (roots.has(sl.originalUnitId)) declared.add(r); }
+		}
+		cand.delete(sl.originalUnitId);
+		// a duplicate unit with the same meaning (보다 "to see" twice) is not a different reading: compare English content words
+		const sense = x => new Set(String(x[D.English] || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && !['the', 'and', 'for', 'one', 'with'].includes(w)));
+		const mine = sense(u);
+		let alt = [...cand].filter(r => UNITS[r] && VERB_POS.has(UNITS[r][D.PartofSpeech]) && ![...sense(UNITS[r])].some(w => mine.has(w)));
+		// keep only the ones that really spell this sentence (the generator realizes the same Korean with them)
+		// a different sentence means the form is not ambiguous; a refusal (the validator may reject the right reading, as with
+		// 살다 before 지) still counts, marked unconfirmed
+		const unconfirmed = new Set();
+		// realize with this slot's study lock lifted (a locked slot would just echo its own word)
+		const lock = r => r && r.slot === i && (r.kind === 'staticStudy' || r.kind === 'only');
+		const free = { ...tpl, originalKo: sentence, rules: (tpl.rules || []).filter(r => !lock(r)),
+			slots: tpl.slots.map((x, k) => k === i ? { ...x, rules: (x.rules || []).filter(r => !lock({ ...r, slot: i })) } : x) };
+		// strict: the unit must be the one chosen for the slot (a generator that falls back to the original word proves nothing)
+		const strict = (t, r) => {
+			const res = vg.generateSentenceFromTemplate(t, { targetUnitId: r, targetSlotIndex: i, varyMode: 'selected', unlockedSlots: [i] });
+			const c = res && res.ok && res.slotChoices && res.slotChoices[i];
+			const id = c && (c.chosenUnitId !== undefined ? c.chosenUnitId : c.chosenUnit && c.chosenUnit[D.Id]);
+			return id === r ? { ok: true, ko: res.ko } : { ok: false };
+		};
+		if (sentence) alt = alt.filter(r => {
+			let g = strict(free, r);
+			if (!g.ok) { const open = withSlotTags(free, i, []); open.slots[i].rules = []; g = strict(open, r); }
+			if (!g.ok) { if (!declared.has(r)) return false; unconfirmed.add(r); return true; }
+			return norm(g.ko) === norm(sentence);
+		});
+		if (alt.length) out.push({ slot: i, why: `${word} also spells ${alt.map(r => `${r} ${UNITS[r][D.Korean]} (${String(UNITS[r][D.English]).slice(0, 24)})${unconfirmed.has(r) ? ' [unconfirmed]' : ''}`).join(', ')}` });
 	});
 	return out;
 }
-/** extractVerifiedSentenceTemplate, and when the validator rejects the sentence, the same with one verb read as a
- *  same-spelled verb of the other kind (싸다: cheap / pack): { tpl, swap: { slot, from, to } | null }. */
+
 function extractWithHomographs(analyzed, source, seq) {
 	const tpl = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
 	if (tpl) return { tpl, swap: null };
@@ -1151,6 +1187,11 @@ function extractWithHomographs(analyzed, source, seq) {
 	}
 	return { tpl: null, swap: null };
 }
+/** local/ingest_reads.json: { "reads": { "<slot surface>": <unitId> } }, decisions that settle suspect reads in every ingest. */
+function readStandingReads() {
+	const f = path.resolve(__dirname, '..', 'local', 'ingest_reads.json');
+	return fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')).reads || {}) : {};
+}
 function parseResolve(flags) {
 	const list = v => (v && v !== true ? String(v).split(',').map(x => x.trim()).filter(Boolean) : []);
 	const use = {};
@@ -1165,6 +1206,16 @@ function parseResolve(flags) {
  *  sentence: the template generated without varying must give back `text`. */
 function resolveSuspects(tpl, key, text, resolve) {
 	const norm = x => String(x || '').replace(/[.,?!…]/g, '').replace(/\s+/g, ' ').trim();
+	// standing reads (local/ingest_reads.json, slot surface -> unit id): settle a suspect the owner already decided once
+	const reads = resolve.reads || {};
+	const auto = { accept: new Set(), use: {} };
+	for (const x of suspectReads(tpl, text)) {
+		// keyed by the slot's whole surface (써 주세요), not one token: 써 alone is also 쓰다 "wear" (안경을 써요)
+		const want = reads[String(tpl.slots[x.slot].originalSurface || '').trim()];
+		if (!want) continue;
+		if (want === tpl.slots[x.slot].originalUnitId) auto.accept.add(`${key}.${x.slot}`); else auto.use[`${key}.${x.slot}`] = want;
+	}
+	resolve = { ...resolve, accept: new Set([...(resolve.accept || []), ...auto.accept]), use: { ...auto.use, ...(resolve.use || {}) } };
 	const used = Object.keys(resolve.use || {}).filter(k => k.startsWith(key + '.'));
 	for (const k of used) {
 		const i = Number(k.slice(key.length + 1)), uid = resolve.use[k];
@@ -1180,7 +1231,7 @@ function resolveSuspects(tpl, key, text, resolve) {
 	}
 	for (const k of used) tpl.slots[Number(k.slice(key.length + 1))].originalUnitId = resolve.use[k];
 	const settled = k => (resolve.accept && resolve.accept.has(k)) || (resolve.use && k in resolve.use);
-	return { open: suspectReads(tpl).map(x => ({ key: `${key}.${x.slot}`, surface: tpl.slots[x.slot].originalSurface,
+	return { open: suspectReads(tpl, text).map(x => ({ key: `${key}.${x.slot}`, surface: tpl.slots[x.slot].originalSurface,
 		unit: `${tpl.slots[x.slot].originalUnitId} ${UNITS[tpl.slots[x.slot].originalUnitId][D.Korean]}`, why: x.why })).filter(x => !settled(x.key)) };
 }
 function printSuspects(list, dryRun) {
@@ -1255,7 +1306,7 @@ function cmdIngestPairs(file, flags) {
 		.filter(v => live(v).some(nameTag) && live(v).some(u => !nameTag(u)));
 	if (clash.length) throw new Error(`stand-in names that are also other words (pick another name in local/name_substitutions.json): ${clash.join(', ')}`);
 	const res = pairsToTemplates(parsePairsTsv(fs.readFileSync(path.resolve(file), 'utf8')),
-		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names, resolve: parseResolve(flags) });
+		{ source: flags.source, existing: vg.getAllVerifiedSentences(), analyzer, index: analyzer.getIndex(), names, resolve: { ...parseResolve(flags), reads: readStandingReads() } });
 	res.log.forEach(l => console.log(l));
 	console.log(`${res.accepted} accepted, ${res.rejected} rejected, ${res.dup} already templates`);
 	if (res.fatal.length) {

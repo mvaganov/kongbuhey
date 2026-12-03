@@ -9,7 +9,7 @@
  * Fields:
  *   id         unique id (a book group uses its verified-template source id, e.g. "ylr2u1")
  *   title      shown in the Study tab
- *   templates  verified-template source(s) whose sentences belong to the group (a string, a list, or null): every unit those
+ *   templates  verified-template source(s) whose sentences belong to the group (ytp2uN: the grammar teacher's slides) (a string, a list, or null): every unit those
  *              sentences use is in the group, so newly ingested templates widen it without editing this file. A chapter taught
  *              by two books lists both sources (e.g. ['ylr2u1', 'ygr2u1']: listening and grammar book)
  *   core       units NEW in this group: first in Play until ★★ or score 5. Hand-maintained (ids, with the Korean in a comment).
@@ -27,7 +27,7 @@ const STUDY_GROUPS = [
 	{
 		id: 'ylr2u1',
 		title: 'Chapter 1 (listening and grammar 2-1, units 1-1, 1-2)',
-		templates: ['ylr2u1', 'ygr2u1'],
+		templates: ['ylr2u1', 'ygr2u1', 'ytp2u1'],
 		core: [
 			120 /* 어떻다 */, 460 /* ~(으)ㄹ 거예요 */, 620 /* ~는데 */, 782 /* 건강하다 */, 785 /* 다니다 */, 786 /* 무역 회사 */,
 			787 /* 방송국 */, 791 /* 익숙하다 */, 792 /* 잡지사 */, 794 /* 즐겁다 */, 795 /* 지내다 */, 800 /* -게 */,
@@ -36,13 +36,16 @@ const STUDY_GROUPS = [
 			861 /* 다녀오다 */, 1107 /* 시작하다 */, 1110 /* 필요하다 */, 1207 /* 저 */, 1242 /* -(으)로 (status) */, 1292 /* -는데요 (background) */,
 			1312 /* 부터 */, 1377 /* 연휴 */, 1402 /* 만 */, 1510 /* 고등학교 */, 1598 /* 하지만 */, 2048 /* 운동 */,
 			2049 /* 중국어 */, 2050 /* 부산 */, 2052 /* 소개 */, 2058 /* 경영하다 */, 2060 /* 건강 */, 2061 /* 아르바이트 */, 2062 /* 동생 */,
+			// teacher slides (ytp2u1)
+			788 /* 사귀다 */, 793 /* 점점 */, 1103 /* 모으다 */, 1151 /* 여러분 */, 1489 /* 피아노 */, 1515 /* 유학 */, 2124 /* 발음 */, 2125 /* 계획 */,
+			2126 /* 대학 */,
 		],
 		review: []
 	},
 	{
 		id: 'y2u2',
 		title: 'Chapter 2 (listening and grammar 2-1, units 2-1, 2-2)',
-		templates: ['ylr2u2', 'ygr2u2'],
+		templates: ['ylr2u2', 'ygr2u2', 'ytp2u2'],
 		// seeded 2026-12-02 like ylr2u1 (this-semester class-pack units the chapter's sentences use, minus chapter 1's core); left
 		// out: 연세 640 (the honorific "age"; 연세 대학교 is now 연세대학교 2074) and 의 (possessive, first semester); 2-2 (2026-12-02): left out 다은 (a name), 밖에 1522 ("only"; the
 		// sentence has 밖 + 에), 서다, 그거
@@ -58,13 +61,15 @@ const STUDY_GROUPS = [
 			1069 /* 그렇다 */, 1088 /* 첫 */, 1104 /* 모이다 */, 1333 /* 이나 (choice) */, 2075 /* 삼촌 */, 2076 /* 딸 */,
 			2078 /* 안경 */, 2080 /* 돌잔치 */, 2081 /* 번째 */, 2082 /* 운동선수 */, 2083 /* 장난감 */, 2084 /* 야구공 */,
 			2085 /* 제주도 */,
+			// teacher slides (ytp2u2)
+			915 /* 걸다 */, 918 /* 벽 */, 1036 /* 쓰다 */, 1159 /* 갑자기 */, 1497 /* 밤 */, 1505 /* 학원 */, 2127 /* 남학생 */, 2143 /* 닮다 */,
 		],
 		review: []
 	},
 	{
 		id: 'y2u3',
 		title: 'Chapter 3 (listening and grammar 2-1, units 3-1, 3-2)',
-		templates: ['ylr2u3', 'ygr2u3'],
+		templates: ['ylr2u3', 'ygr2u3', 'ytp2u3'],
 		core: [
 			859 /* 구경거리 */, 860 /* 남해 */, 862 /* 도시 */, 864 /* 롤러코스터 */, 867 /* 섬 */, 869 /* 시골 */, 873 /* 푸르다 */,
 			874 /* 한라산 */, 879 /* -어 보다 (experience) */, 880 /* 관광지 */, 889 /* 유명하다 */, 2087 /* 북쪽 */, 2088 /* 남쪽 */, 2090 /* 우리나라 */,
@@ -73,13 +78,18 @@ const STUDY_GROUPS = [
 			54 /* -기 때문에 */, 870 /* 신선하다 */, 876 /* 해산물 */, 881 /* 그립다 */, 883 /* 별로 */, 885 /* 부럽다 */, 887 /* 오래되다 */,
 			1085 /* 이렇다 */, 1240 /* -(으)로 (direction) */, 1541 /* 풍경 */, 1724 /* 라면 */, 2100 /* 바닷가 */, 2101 /* 공기 */, 2102 /* 해운대 */,
 			2103 /* 바닷물 */, 2104 /* 물냉면 */, 2105 /* 비빔냉면 */, 2106 /* 결혼하다 */,
+			// teacher slides (ytp2u3)
+			952 /* 인사동 */, 972 /* 두다 */, 1055 /* 색깔 */, 1064 /* 하늘색 */, 1140 /* -아/어 가지고 (sequence) */, 1145 /* 말 */, 1382 /* 평일 */,
+			1394 /* 아까 */, 1573 /* 영상 */, 1736 /* -(으)ㅂ시다 */, 2129 /* 전시회 */, 2130 /* 녹색 */, 2131 /* 색 */, 2133 /* 명동 */,
+			2134 /* 관광객 */,
+			2148 /* 먹거리 */, 2149 /* 할거리 */, 2150 /* 스킨스쿠버 */,
 		],
 		review: []
 	},
 	{
 		id: 'y2u4',
 		title: 'Chapter 4 (listening and grammar 2-1, units 4-1, 4-2)',
-		templates: ['ylr2u4', 'ygr2u4'],
+		templates: ['ylr2u4', 'ygr2u4', 'ytp2u4'],
 		core: [
 			808 /* 새 */, 896 /* 동네 */, 897 /* 룸메이트 */, 899 /* 분식집 */, 900 /* 불편하다 */, 901 /* 싸다 (pack) */, 902 /* 알아보다 */,
 			904 /* 이사하다 */, 905 /* 이삿짐 */, 906 /* 이삿짐센터 */, 909 /* 짐 */, 911 /* -어야겠다 */, 912 /* -었으면 좋겠다 */,
@@ -89,6 +99,11 @@ const STUDY_GROUPS = [
 			916 /* 놓다 */, 917 /* 베란다 */, 920 /* 새로 */, 922 /* 세탁기 */, 927 /* 욕실 */, 928 /* 주변 */, 930 /* -나요? */, 932 /* -은가요? */,
 			1001 /* 마트 */, 1268 /* 사용하다 */, 1276 /* -어야 */, 1361 /* 확인하다 */, 2079 /* 나중 */, 2116 /* 잠깐만 */, 2117 /* 조용히 */,
 			2118 /* 회의 */, 2119 /* 김치찌개 */, 2120 /* 냉장고 */, 2121 /* 건물 */,
+			// teacher slides (ytp2u4)
+			573 /* ~(으)면 안 되다 */, 827 /* 손 */, 923 /* 소파 */, 1127 /* 쓰다 */, 1180 /* 후 */, 1306 /* 찾다 */, 1315 /* 낮다 */,
+			1366 /* 날짜 */, 1399 /* 지난번 */, 1556 /* 해외여행 */, 2135 /* 소풍 */, 2136 /* 소식 */, 2137 /* 기구 */, 2138 /* 비자 */,
+			2140 /* 담배 */, 2141 /* 탁자 */, 2144 /* 정하다 */, 2145 /* 피우다 */, 2146 /* 조심하다 */,
+			2147 /* 첫째 */, 2152 /* 씩 */,
 		],
 		review: []
 	}

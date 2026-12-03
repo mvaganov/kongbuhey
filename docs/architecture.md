@@ -104,7 +104,11 @@ Last reviewed 2026-11-22.
   (`data/study_groups.js`) lists both books' sources. A real ingest STOPS (exit 3, nothing written) on a suspect read: a verb
   form read as a non-verb, or a verb form another verb also spells (data/homonyms.js: 들어 = 들다/듣다); rerun with
   `--accept <key>` or `--use <key>:<unitId>` (must still realize the sentence). `ingest-undo <source> [--from N]` removes
-  templates and overlay entries for a re-ingest; `read-check` audits existing templates. Enforced: `test/verified_originals_test.js`.
+  templates and overlay entries for a re-ingest; `read-check` audits existing templates. Standing decisions live in
+  `local/ingest_reads.json` (slot surface -> unit). The grammar teacher's slides (local/teacher_ppt, private) are a third source
+  per chapter (`ytp2uN`, extracted to TSV by local/ocr/teacher_ppt.py) in the same study group; the slides' "you" is mapped to
+  a stand-in name like the books' names. The suspect check only knows homographs data/homonyms.js lists: 쓰다 (write/use/wear),
+  사다/살다 and 찾다 (find/withdraw) reads in non-flagged forms still need a look at each chapter's verb list. Enforced: `test/verified_originals_test.js`.
 - **Analyzer fallbacks** (`korean/analyzer`, 2026-12-01/02). Each runs only when the rules find no known unit, so it never
   overrides them:
   - `matchByConnectiveStem` (verb_morphology): a word the suffix rules reduce to a verb that does not exist (배워요 -> "뱁다",
