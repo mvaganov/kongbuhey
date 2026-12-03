@@ -891,13 +891,11 @@ function cmdExpansions(flags) {
 		console.log(`sheet: ${rows.length} row(s) -> ${flags.sheet}`);
 	} else if (keep.length) console.log('accept: only-add <id> <i> <unitId>   reject: expansion-rm <id> <i> <unitId>   batch: --sheet <file>, then expansions-apply <file>');
 }
-/** Apply a filled review sheet: ok -> only-add (all of a slot's words in one edit), no -> drop from the queue; blank verdicts
- *  are left queued. */
-function cmdExpansionsApply(file, flags) {
-	if (!file) throw new Error('expansions-apply needs the sheet file');
+/** Parse a filled review sheet: { add: Map("id|slot" -> [unitId]), drop: [[id, slot, unitId]], left } */
+function parseSheet(text) {
 	const add = new Map(), drop = [];
 	let left = 0;
-	for (const line of fs.readFileSync(path.resolve(file), 'utf8').split(/\r?\n/)) {
+	for (const line of text.split(/\r?\n/)) {
 		if (!line.trim() || line.startsWith('#') || line.startsWith('templateId\t')) continue;
 		const c = line.split('\t');
 		const [id, slot, unitId, verdict] = [c[0], Number(c[1]), Number(c[2]), String(c[6] || '').trim().toLowerCase()];
@@ -905,20 +903,32 @@ function cmdExpansionsApply(file, flags) {
 		else if (verdict === 'no') drop.push([id, slot, unitId]);
 		else left++;
 	}
+	return { add, drop, left };
+}
+/** The source with every accepted word added: one edit per slot, so several words for one slot all land. */
+function applySheetAdds(src, add, log = () => {}) {
 	let ok = 0;
+	for (const [k, ids] of add) {
+		const [id, slotS] = k.split('|'), slot = Number(slotS);
+		const t = getTpl(id);
+		if (!t.rules.some(r => r.kind === 'only' && r.slot === slot)) { log(`  skip ${id}[${slot}]: no only rule any more`); continue; }
+		src = editRules(src, id, withOnlyAdded(t, slot, ids).rules);
+		ok += ids.length;
+	}
+	return { src, ok };
+}
+/** Apply a filled review sheet: ok -> only-add, no -> drop from the queue; blank verdicts are left queued. */
+function cmdExpansionsApply(file, flags) {
+	if (!file) throw new Error('expansions-apply needs the sheet file');
+	const { add, drop, left } = parseSheet(fs.readFileSync(path.resolve(file), 'utf8'));
+	let ok = [...add.values()].reduce((n, x) => n + x.length, 0);
 	if (!flags['dry-run']) {
-		let src = readSrc();
-		for (const [k, ids] of add) {
-			const [id, slotS] = k.split('|'), slot = Number(slotS);
-			const t = getTpl(id);
-			if (!t.rules.some(r => r.kind === 'only' && r.slot === slot)) { console.log(`  skip ${id}[${slot}]: no only rule any more`); continue; }
-			src = editRules(src, id, withOnlyAdded(t, slot, ids).rules);
-			ok += ids.length;
-		}
-		writeSrc(src);
+		const r = applySheetAdds(readSrc(), add, console.log);
+		ok = r.ok;
+		writeSrc(r.src);
 		for (const [k, ids] of add) { const [id, slotS] = k.split('|'); dropQueued(id, Number(slotS), ids); }
 		for (const [id, slot, unitId] of drop) dropQueued(id, slot, [unitId]);
-	} else ok = [...add.values()].reduce((n, x) => n + x.length, 0);
+	}
 	console.log(`${ok} added to only lists, ${drop.length} dropped, ${left} left queued (no verdict)${flags['dry-run'] ? ' (dry run: nothing written)' : ''}`);
 }
 function withOnlyAdded(t, i, ids) {
@@ -1658,5 +1668,5 @@ module.exports = {
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,
 	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags,
-	splitSentences, parsePairsTsv, pairsToTemplates, substituteNames, suspectReads
+	splitSentences, parsePairsTsv, pairsToTemplates, substituteNames, suspectReads, parseSheet, applySheetAdds
 };

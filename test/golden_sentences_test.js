@@ -114,6 +114,25 @@ assert(vg.VALIDATOR_ONLY_TAGS.size > 0 && leaked.length === 0, `no slot filters 
 	const c = vg.getSlotCandidates(t.slots[r.slot]);
 	assert(c.count === 1, `${t.id}[${r.slot}] staticStudy slot admits only its own word (got ${c.count})`);
 }
+{	// a review sheet with two accepted words for one only-slot adds both (an earlier version kept only the last)
+	const fsx = require('fs');
+	const src = fsx.readFileSync(require('path').join(__dirname, '..', 'data', 'verified_sentences.js'), 'utf8');
+	const t = vg.getAllVerifiedSentences().find(x => (x.rules || []).some(r => r.kind === 'only'));
+	const rule = t.rules.find(r => r.kind === 'only');
+	const pos = t.slots[rule.slot].pos;
+	const { KR_EN_languageUnits: UU, DATA_SCHEMA: DD } = require('../data/data.js');
+	const two = UU.filter(u => u && u[DD.PartofSpeech] === pos && !rule.ids.includes(u[DD.Id]) && u[DD.Id] !== t.slots[rule.slot].originalUnitId).slice(0, 2).map(u => u[DD.Id]);
+	const sheet = ['templateId\tslot\tunitId\tword\tsentence\tenglish\tverdict',
+		...two.map(id => [t.id, rule.slot, id, '', '', '', 'ok'].join('\t'))].join('\n');
+	const parsed = vsTune.parseSheet(sheet);
+	const out = vsTune.applySheetAdds(src, parsed.add);
+	const row = vsTune.locateRow(out.src, t.id);
+	const els = vsTune.splitTop(out.src, row.start, row.end);
+	const rules = JSON.parse(out.src.slice(els[6].s, els[6].e));
+	const ids = rules.find(r => r.kind === 'only' && r.slot === rule.slot).ids;
+	assert(two.length === 2 && out.ok === 2 && two.every(id => ids.includes(id)) && rule.ids.every(id => ids.includes(id)),
+		`expansions-apply: two ok rows for ${t.id}[${rule.slot}] both join its only list, and the old words stay`);
+}
 const oeTags = require('../tools/only_expansion.js').VALIDATOR_ONLY_TAGS;
 assert([...vg.VALIDATOR_ONLY_TAGS].sort().join() === [...oeTags].sort().join(), 'tools/only_expansion.js mirrors the generator\'s VALIDATOR_ONLY_TAGS');
 const ledger = vsTune.readLedger();
