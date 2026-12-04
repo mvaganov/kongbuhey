@@ -121,5 +121,56 @@ try {
 	assert(Array.isArray(NUS.newUnitIds(path.resolve(__dirname, '..'), path.resolve(__dirname, '..'))), 'newUnitIds returns a list (empty outside git)');
 }
 
+// --help examples run as printed: every `node select.js ...` line in --help (not the <COMMAND> usage line) is run against a
+// temp copy of data.js in a temp folder, in order, so "Export subset ... > output.txt" feeds "Update back". Tokenized like a
+// POSIX shell ("..." with \" escapes, '...', one "> file" redirect) and spawned directly, so it also runs on Windows.
+{
+	const { spawnSync } = require('child_process');
+	const SELECT = path.join(ROOT, 'select.js');
+	const EX_TMP = path.join(ROOT, 'data', '_select_examples_tmp_data.js');
+	// Input files that examples read but no earlier example writes. A new example that needs a file gets a fixture here.
+	const FIXTURES = {
+		'new_units.json': JSON.stringify([{ Korean: '예시도형', English: 'example shape', PartofSpeech: 'Noun', SemanticTags: ['shape'], PriorityScore: 3, SemanticData: { domain: 'shape' } }])
+	};
+	const shellWords = line => {
+		const words = []; let cur = null, i = 0;
+		while (i < line.length) {
+			const c = line[i];
+			if (c === ' ' || c === '\t') { if (cur !== null) { words.push(cur); cur = null; } i++; continue; }
+			cur = cur || '';
+			if (c === '"') { i++; while (i < line.length && line[i] !== '"') { if (line[i] === '\\' && (line[i + 1] === '"' || line[i + 1] === '\\')) i++; cur += line[i++]; } i++; }
+			else if (c === "'") { i++; while (i < line.length && line[i] !== "'") cur += line[i++]; i++; }
+			else cur += line[i++];
+		}
+		if (cur !== null) words.push(cur);
+		return words;
+	};
+	const help = spawnSync(process.execPath, [SELECT, '--help'], { encoding: 'utf8' }).stdout || '';
+	const examples = help.split('\n').map(l => { const m = l.match(/node select\.js ([^`]*)/); return m && !/<\w+>/.test(m[1]) ? m[1].trim() : null; }).filter(Boolean);
+	assert(examples.length >= 10, `--help has runnable examples (${examples.length})`);
+	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'select_examples_'));
+	const realBefore = fs.readFileSync(REAL, 'utf8');
+	try {
+		fs.copyFileSync(REAL, EX_TMP);
+		for (const [name, text] of Object.entries(FIXTURES)) fs.writeFileSync(path.join(cwd, name), text);
+		for (const ex of examples) {
+			const words = shellWords(ex);
+			const gt = words.indexOf('>');
+			const outFile = gt >= 0 ? words[gt + 1] : null;
+			const args = gt >= 0 ? words.slice(0, gt) : words;
+			const missing = args.filter((w, k) => k > 0 && /^FROM(FILE)?$/i.test(args[k - 1]) && !fs.existsSync(path.join(cwd, w)));
+			if (missing.length) { assert(false, `--help example reads ${missing.join(', ')}: add a fixture to FIXTURES in test/select_test.js (${ex})`); continue; }
+			const r = spawnSync(process.execPath, [SELECT, '--data', EX_TMP, ...args], { cwd, encoding: 'utf8' });
+			if (outFile) fs.writeFileSync(path.join(cwd, outFile), r.stdout || '');
+			const errLine = String(r.stderr || '').split('\n').find(l => /^Error:/.test(l));
+			assert(r.status === 0 && !errLine, `--help example runs: node select.js ${ex.length > 70 ? ex.slice(0, 70) + '...' : ex}${r.status !== 0 || errLine ? ` -> exit ${r.status}: ${errLine || String(r.stderr).trim().split('\n').pop()}` : ''}`);
+		}
+		assert(fs.readFileSync(REAL, 'utf8') === realBefore, '--help examples never touch the real data/data.js');
+	} finally {
+		fs.rmSync(EX_TMP, { force: true }); fs.rmSync(EX_TMP + '.tmp', { force: true });
+		fs.rmSync(cwd, { recursive: true, force: true });
+	}
+}
+
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);
 if (failed > 0) process.exit(1);
