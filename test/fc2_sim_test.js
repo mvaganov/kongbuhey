@@ -160,6 +160,23 @@ test('study-only (Study tab option, default off): Play shows only the study grou
 	assert.ok(core.playSet().has(outside), 'off: everything is back');
 });
 
+test('sense labels ("에 (location)") never reach a trial: no homonym sibling as a distractor, recall choices without the label', () => {
+	const G = require('../fc2/game.js'), D = require('../data/data.js').DATA_SCHEMA;
+	const s = sim.createSim({ seed: 7 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	const labelled = [...core.units.values()].filter(u => /\([^)]*[A-Za-z]/.test(u[D.Korean]) && core.playableUnits().includes(u));
+	const sib = new Map();
+	for (const u of labelled) { const k = G.shownKo(u[D.Korean]); sib.set(k, [...(sib.get(k) || []), u[D.Id]]); }
+	const [ko, ids] = [...sib.entries()].find(([, v]) => v.length >= 2);
+	for (const id of ids) if (!core.g.owned.includes(id)) core.g.owned.push(id);
+	for (let tier = 0; tier < 3; tier++) for (let r = 0; r < 15; r++) {
+		const t = core.buildTrial(ids[0], tier);
+		const others = t.choices.filter(c => c.id !== ids[0]);
+		assert.ok(!others.some(c => ids.includes(c.id)), `tier ${tier}: a homonym of ${ko} is a distractor`);
+		if (t.type === 'recall') assert.ok(t.choices.every(c => !/\([^)]*[A-Za-z]/.test(c.label)), `recall labels show no sense label: ${t.choices.map(c => c.label).join(', ')}`);
+	}
+});
+
 test('inventory slots in the controller: name address, audio card, victory card, retired shelf, sim commands', () => {
 	const G = require('../fc2/game.js'), s = sim.createSim({ seed: 4 }), core = s.core;
 	core.newGame(false);

@@ -225,6 +225,10 @@ Rules that keep them exact:
   Sim: `study-only on|off`.
 - **People's names** (2026-12-01): `G.isNameRow` units (course and custom names) are never pulled or practised (`playableUnits`,
   `classify` via `nameIds`); old saves that own some keep them owned but unshown. They still appear in example sentences (Menu > Names).
+- **Sense labels** (2026-12-05): homonym units carry an English label in the Korean column (`에 (location)`, `-겠다 (intention)`;
+  23 units plus 12 aliases). Code and tests find units by that text, so the data keeps it; fc2 shows and speaks `G.shownKo(ko)`
+  (English parentheticals removed, Korean ones like `(으)` kept). Trials never use a unit whose shown Korean equals the target's as a
+  distractor, since the label no longer tells them apart. Enforced: `fc2_game_test`, `fc2_sim_test`, `fc2_ui_test`.
 - **Reversed cards:** `card.rev` is set at pick time (`reversedFor`): English on the front with `opts.reverse`, or with `opts.reverseKnown`
   (default on) once the unit's score is `T.ESTABLISHED`+. The view reads `cardRev()`, never `opts.reverse` directly.
 - **Examples Critical Path** (`examplesCriticalPath` in `verified_sentence_generator.js`, Shop "From" option `G.EXAMPLES_PACK`, simulator

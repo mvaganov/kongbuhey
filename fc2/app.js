@@ -357,7 +357,7 @@ class FC2App {
 			const left = u.tier < 3 ? T.HARVESTS_TO_PROMOTE[u.tier] - (g.h[id] || 0) : 99;
 			if (left < 99 && (!best || left < best.left)) best = { id, left, tier: u.tier };
 		}
-		if (best) chips.push(`${escapeHtml(this.units.get(best.id)[C.Korean])} → ${STARS[best.tier + 1]} in ${best.left} harvest${best.left > 1 ? 's' : ''}`);
+		if (best) chips.push(`${escapeHtml(G.shownKo(this.units.get(best.id)[C.Korean]))} → ${STARS[best.tier + 1]} in ${best.left} harvest${best.left > 1 ? 's' : ''}`);
 		if (c.growing) chips.push(`Next ripe in ${dur(soon)}`);
 		return `<div class="goals">${chips.map(t => `<span>${t}</span>`).join('')}</div>`;
 	}
@@ -410,7 +410,7 @@ class FC2App {
 		this.saveUnits([id]); this.save();
 		FX.sfx('tap');
 		this.renderScreen(false);
-		this.toast(`${this.units.get(id)[C.Korean]}: score ${p.score}`);
+		this.toast(`${G.shownKo(this.units.get(id)[C.Korean])}: score ${p.score}`);
 	}
 
 	matureAll(minutes) {
@@ -441,7 +441,7 @@ class FC2App {
 		const p = this.unitOf(id), now = this.clock.sec(), s = this.classify().get(id), I = T.INTERVAL[p.tier], rar = G.rarity(u[C.PriorityScore]);
 		const when = s === 'growing' ? `Ripe in ${dur(p.lastCorrect + I - now)}` : s === 'ripe' ? `Wilts in ${dur(p.lastCorrect + I * T.WILT_AFTER - now)}` : (s === 'wilted' ? 'A miss now costs a star' : '');
 		const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
-		this.openModal(`${u[C.Korean]}`, `<div class="unit-en">${escapeHtml(u[C.English])}</div>
+		this.openModal(`${G.shownKo(u[C.Korean])}`, `<div class="unit-en">${escapeHtml(u[C.English])}</div>
 			<p class="pill-row"><span class="pill">${STATUS_LABEL[s]}</span><span class="pill">${STARS[p.tier]} ${TIER_LABEL[p.tier]}</span><span class="pill r${rar}">${RARITY[rar]}</span><span class="pill">${escapeHtml(u[C.Source])}</span></p>
 			${when ? `<p class="muted">${when}</p>` : ''}
 			${edit ? this.unitEditHtml(id, p, s, row) : `<table class="kv">${row('RecognitionScore', `${p.score}${G.decay(p, now) ? ` (effective ${G.effectiveScore(p, now)})` : ''}`)}${row('LongTermRecognition', T.TIERS[p.tier])}
@@ -491,7 +491,7 @@ class FC2App {
 		FX.sfx('level'); FX.buzz([30, 40, 30]);
 		this.openModal('🏆 All caught up', `<div class="victory">${html}</div><div class="btn-row"><button type="button" class="btn primary wide" data-act="close-modal">Keep practising</button></div>`);
 	}
-	slotLabel(id) { const u = this.units.get(id); return u ? `${escapeHtml(u[C.Korean])} <small class="muted">${escapeHtml(u[C.English])}</small>` : '<span class="muted">empty</span>'; }
+	slotLabel(id) { const u = this.units.get(id); return u ? `${escapeHtml(G.shownKo(u[C.Korean]))} <small class="muted">${escapeHtml(u[C.English])}</small>` : '<span class="muted">empty</span>'; }
 	slotsHtml() {
 		const slots = this.core.slots(), K = T.SLOT_KINDS;
 		if (!slots.length) return '<section class="panel"><h2>Slots</h2><p class="muted">Every level you gain unlocks an inventory slot. Reach level 2 for the first one.</p></section>';
@@ -511,7 +511,7 @@ class FC2App {
 	/** 🎒 on a card: put this unit in a unit slot, or retire it. */
 	slotPickHtml() {
 		const id = this.card && this.card.id, slots = this.core.slots(), K = T.SLOT_KINDS, u = this.unitOf(id);
-		const opts = slots.map((x, i) => x.kind && 'id' in x ? `<button type="button" class="btn wide" data-act="slot-put" data-i="${i}" ${x.id === id ? 'disabled' : ''}>${K[x.kind].icon} ${K[x.kind].name}${x.id !== null ? ` (replaces ${escapeHtml((this.units.get(x.id) || [])[C.Korean] || '')})` : ''}</button>` : '').join('');
+		const opts = slots.map((x, i) => x.kind && 'id' in x ? `<button type="button" class="btn wide" data-act="slot-put" data-i="${i}" ${x.id === id ? 'disabled' : ''}>${K[x.kind].icon} ${K[x.kind].name}${x.id !== null ? ` (replaces ${escapeHtml(G.shownKo((this.units.get(x.id) || [])[C.Korean]))})` : ''}</button>` : '').join('');
 		const shelf = slots.some(x => x.kind === 'retired'), can = G.canRetire(this.g, u);
 		const ret = shelf ? `<button type="button" class="btn wide" data-act="retire" ${can ? '' : 'disabled'}>🗄 Retire${can ? '' : ` (needs ${STARS[T.RETIRE_TIER]})`}</button>` : '';
 		return (opts || ret) ? `<div class="btn-col">${opts}${ret}</div>` : '<p class="muted">No unit slots yet. Choose what a slot does in the 🎒 Slots tab.</p>';
@@ -535,7 +535,7 @@ class FC2App {
 
 	namesHtml(msg = '') {
 		const nm = G.normalizeNames(this.opts.names), off = new Set(nm.off);
-		const course = this.nameRows.filter(u => u[C.Source] !== G.CUSTOM_NAME_SOURCE).map(u => `<label class="row"><input type="checkbox" data-name-id="${u[C.Id]}" ${off.has(u[C.Id]) ? '' : 'checked'}> ${escapeHtml(u[C.Korean])} <small class="muted">${escapeHtml(u[C.English])}</small></label>`).join('');
+		const course = this.nameRows.filter(u => u[C.Source] !== G.CUSTOM_NAME_SOURCE).map(u => `<label class="row"><input type="checkbox" data-name-id="${u[C.Id]}" ${off.has(u[C.Id]) ? '' : 'checked'}> ${escapeHtml(G.shownKo(u[C.Korean]))} <small class="muted">${escapeHtml(u[C.English])}</small></label>`).join('');
 		const mine = nm.custom.map((c, i) => `<div class="row">${escapeHtml(c.ko)} <small class="muted">${escapeHtml(c.en)}</small> <button type="button" class="btn small" data-act="name-rm" data-i="${i}">✕ Remove</button></div>`).join('') || '<p class="muted">None yet.</p>';
 		return `<p class="muted">The names example sentences use with 씨 and wherever a person's name fits. Names on this list are usable before you unlock them; unticked ones are never used.</p>
 			<h3>From the course</h3><div class="names-list">${course}</div>
@@ -604,7 +604,7 @@ class FC2App {
 
 	vqChip(id, cls = '') {
 		const u = this.units.get(id);
-		return u ? `<span class="vq-chip ${cls}">${escapeHtml(u[C.Korean])}<small>${escapeHtml(u[C.English])}</small></span>` : '';
+		return u ? `<span class="vq-chip ${cls}">${escapeHtml(G.shownKo(u[C.Korean]))}<small>${escapeHtml(u[C.English])}</small></span>` : '';
 	}
 
 	/** Two or more missing units. Grammar has no chip in the sentence row, so it is listed here (a phone cannot show a hover title);
@@ -635,7 +635,7 @@ class FC2App {
 	vqOpen() {
 		if (!this.card || !window.listVerifiedFitsForUnit || !window.FC2Queue) return;
 		this.vqUnit = this.card.id;
-		this.openModal(`Sentence queue: ${this.units.get(this.vqUnit)[C.Korean]}`, this.vqHtml(), 'vq');
+		this.openModal(`Sentence queue: ${G.shownKo(this.units.get(this.vqUnit)[C.Korean])}`, this.vqHtml(), 'vq');
 	}
 
 	vqRefresh() {
@@ -708,7 +708,7 @@ class FC2App {
 		if (!k || k.side !== side) return;
 		const t = k.mode === 'trial' && !k.done ? k.trial.type : k.listen && side === 'front' ? 'listen' : '';   // a listening trial always speaks; a recall trial never gives the Korean away
 		if (t === 'recall' || (t !== 'listen' && (m === 'none' || (m !== 'both' && m !== side) || (side === 'front' && this.cardRev() && !t)))) return;
-		window.speakKorean(this.units.get(this.card.id)[C.Korean]);
+		window.speakKorean(G.shownKo(this.units.get(this.card.id)[C.Korean]));
 	}
 
 	speakBtn(act, extra = '') { return `<button type="button" class="icon-btn speak" data-act="${act}" ${extra} aria-label="Speak">🔊</button>`; }
@@ -744,10 +744,10 @@ class FC2App {
 		if (k.side === 'front' && k.listen) return `${head}<button type="button" class="listen" data-act="speak-unit" aria-label="Play again">🔊</button><p class="ask">Listen: what does it mean? Tap the card to check.</p>${regen}`;
 		if (k.side === 'front') {
 			const main = rev ? `<h1 class="unit-main english">${escapeHtml(u[C.English])}</h1>${u[C.Disambiguation] ? `<div class="gloss">${escapeHtml(u[C.Disambiguation])}</div>` : ''}`
-				: `<div class="unit-row"><h1 class="unit-main">${escapeHtml(u[C.Korean])}</h1>${this.speakBtn('speak-unit')}</div>`;
+				: `<div class="unit-row"><h1 class="unit-main">${escapeHtml(G.shownKo(u[C.Korean]))}</h1>${this.speakBtn('speak-unit')}</div>`;
 			return `${head}${main}${this.sentencesHtml({ hideKo: rev, test: true })}${regen}<p class="hint">Tap the card to reveal · tap a sentence to test it</p>`;
 		}
-		return `${verdict}${head}<div class="unit-row"><h1 class="unit-main">${escapeHtml(u[C.Korean])}</h1>${this.speakBtn('speak-unit')}</div>
+		return `${verdict}${head}<div class="unit-row"><h1 class="unit-main">${escapeHtml(G.shownKo(u[C.Korean]))}</h1>${this.speakBtn('speak-unit')}</div>
 			<div class="unit-en">${escapeHtml(u[C.English])}</div>
 			<div class="gloss">${escapeHtml(u[C.PartofSpeech] || '')}${u[C.Disambiguation] ? ' · ' + escapeHtml(u[C.Disambiguation]) : ''}</div>
 			${this.sentencesHtml({ english: true })}${regen}${this.notesHtml(k.id)}`;
@@ -812,7 +812,7 @@ class FC2App {
 	/** Effects for a booked answer (r from core.settle): coins flying, sounds, banners, toasts. Returns the ms to wait before moving on. */
 	settleEffects(r, v, el) {
 		const g = this.g, ev = r.ev, passed = r.passed, coins = r.coins, crit = r.crit, swift = r.swift, ups = r.ups;
-		const ko = this.units.get(r.id)[C.Korean], glyphs = this.glyphsFor(r.id);
+		const ko = G.shownKo(this.units.get(r.id)[C.Korean]), glyphs = this.glyphsFor(r.id);
 		FX.floatText(el, `+${fmt(coins)}${crit ? ' CRIT!' : swift ? ' swift' : ''}`, crit || passed ? 'gold big' : 'gold');
 		FX.fly(el, this.$('#coins'), crit || passed ? 12 : Math.min(8, 2 + Math.floor(coins / 6)));
 		if (crit) { FX.sfx('crit'); FX.buzz([30, 40, 60]); FX.burstAt(el, { count: 70, power: 12, glyphs }); FX.flash('gold'); }
@@ -845,7 +845,7 @@ class FC2App {
 		const k = this.card, u = this.units.get(k.id), t = k.trial, sp = this.core.sparkleIds();
 		const prompt = t.type === 'listen' ? '<button type="button" class="listen" data-act="speak-unit" aria-label="Play again">🔊</button><p class="ask">Listen, then pick the meaning</p>'
 			: t.type === 'recall' ? `<h1 class="unit-main english">${escapeHtml(u[C.English])}</h1>${u[C.Disambiguation] ? `<div class="gloss">${escapeHtml(u[C.Disambiguation])}</div>` : ''}<p class="ask">Which Korean is this?</p>`
-			: `<div class="unit-row"><h1 class="unit-main">${escapeHtml(u[C.Korean])}</h1>${this.speakBtn('speak-unit')}</div><p class="ask">What does it mean?</p>`;
+			: `<div class="unit-row"><h1 class="unit-main">${escapeHtml(G.shownKo(u[C.Korean]))}</h1>${this.speakBtn('speak-unit')}</div><p class="ask">What does it mean?</p>`;
 		return `<div class="card-tags"><span class="pill trial">⚔ Trial</span><span class="pill">${STARS[t.tier]} → ${STARS[t.tier + 1]}</span><span class="pill">+${fmt(T.PROMOTE_PAY[t.tier])} 냥</span></div>${prompt}
 			<div class="choices${t.type === 'recall' ? ' ko' : ''}">${t.choices.map((c, i) => `<button type="button" class="choice${c.id === k.id && sp.has(c.id) ? ' sparkle' : ''}" data-act="choose" data-i="${i}">${escapeHtml(c.label)}</button>`).join('')}</div>`;
 	}
@@ -941,7 +941,7 @@ class FC2App {
 			return `<div class="lvl wide"><b>${label} ${done} / ${list.length}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`; };
 		const item = r => {
 			const u = this.units.get(r.id);
-			return `<li class="su${r.done ? ' done' : ''}" data-act="study-review" data-id="${r.id}" title="Review this unit next"><b>${escapeHtml(u[C.Korean])}</b><small>${escapeHtml(u[C.English])}</small>
+			return `<li class="su${r.done ? ' done' : ''}" data-act="study-review" data-id="${r.id}" title="Review this unit next"><b>${escapeHtml(G.shownKo(u[C.Korean]))}</b><small>${escapeHtml(u[C.English])}</small>
 				<span class="pill">${r.done ? '✓ done' : STATUS_LABEL[r.st] || r.st}</span><span class="pill">${STARS[r.tier]} · ${r.score}</span></li>`;
 		};
 		const core = rows.filter(r => r.core), review = rows.filter(r => !r.core);
@@ -989,7 +989,7 @@ class FC2App {
 		this.updateHud();
 		const cards = ids.map((id, i) => {
 			const u = this.units.get(id), r = G.rarity(u[C.PriorityScore]);
-			return `<div class="reveal r${r}" style="--d:${i * 320}ms" data-r="${r}"><span class="rar">${RARITY[r]}</span><b>${escapeHtml(u[C.Korean])}</b><small>${escapeHtml(u[C.Source])}</small></div>`;
+			return `<div class="reveal r${r}" style="--d:${i * 320}ms" data-r="${r}"><span class="rar">${RARITY[r]}</span><b>${escapeHtml(G.shownKo(u[C.Korean]))}</b><small>${escapeHtml(u[C.Source])}</small></div>`;
 		}).join('');
 		this.card = null;
 		const ex = res.examples && res.examples.after > res.examples.before ? `<p class="muted center">+${res.examples.after - res.examples.before} verified example sentence${res.examples.after - res.examples.before === 1 ? '' : 's'} usable (${res.examples.after} in all)</p>` : '';
@@ -1057,7 +1057,7 @@ class FC2App {
 	}
 
 	stestRender() {
-		const t = this.stest, ko = this.units.get(t.k.id)[C.Korean];
+		const t = this.stest, ko = G.shownKo(this.units.get(t.k.id)[C.Korean]);
 		const spark = !t.done && this.core.sparkleChoice(t.choices);
 		const btns = t.choices.map((c, j) => `<button type="button" class="choice${!t.done ? (spark && c.ok ? ' sparkle' : '') : c.ok ? ' right' : j === t.picked ? ' wrong' : ''}" data-act="stest-pick" data-i="${j}" ${t.done ? 'disabled' : ''}>${escapeHtml(c.text)}</button>`).join('');
 		this.openModal('Sentence test', `<div class="sent-test"><div class="s-big${t.rev ? ' en' : ''}">${escapeHtml(t.rev ? this.enOf(t.s) : t.s.ko)}</div>${t.rev ? '' : this.speakBtn('stest-say')}
@@ -1112,7 +1112,7 @@ class FC2App {
 
 	/** The sentence-clear show: coin and XP particles into the HUD, the card's learning pill counting up, a sliding chip per unit. Returns ms until the next card. */
 	bonusShow(el, rows, coins, xp) {
-		const STEP = 260, coinEl = this.$('#coins'), xpEl = this.$('#xpbar'), ko = id => this.units.get(id)[C.Korean];
+		const STEP = 260, coinEl = this.$('#coins'), xpEl = this.$('#xpbar'), ko = id => G.shownKo(this.units.get(id)[C.Korean]);
 		FX.sfx('crit'); FX.buzz([30, 40, 60]); FX.flash('gold');
 		FX.burstAt(el, { count: 90, power: 12 });
 		FX.floatText(el, `🎯 CLEAR +${fmt(coins)}`, 'gold big');
@@ -1451,7 +1451,7 @@ class FC2App {
 			case 'claim': this.claim(Number(el.dataset.i), el); break;
 			case 'ascend': this.ascend(); break;
 			case 'next-round': this.closeModal(); if (this.tab !== 'play') this.go('play'); else this.maybeSpeak('front'); break;
-			case 'speak-unit': if (this.card) window.speakKorean(this.units.get(this.card.id)[C.Korean], el); break;
+			case 'speak-unit': if (this.card) window.speakKorean(G.shownKo(this.units.get(this.card.id)[C.Korean]), el); break;
 			case 'speak-sent': { const s = this.card && this.card.sentences[Number(el.dataset.i)]; if (s) { window.speakKorean(s.ko, el); this.markSeen(R.unitIdsOf(s)); } break; }
 			case 'flag': el.classList.toggle('flagged', this.toggleFlag(Number(el.dataset.i))); break;
 			case 'vq-open': this.vqOpen(); break;
@@ -1469,7 +1469,7 @@ class FC2App {
 				break;
 			}
 			case 'slot-preview': { const x = this.core.slots()[Number(el.dataset.i)]; if (x && x.text) this.victoryShow(x.text); break; }
-			case 'slot-pick': if (this.card) this.openModal(`🎒 ${escapeHtml(this.units.get(this.card.id)[C.Korean])}`, this.slotPickHtml()); break;
+			case 'slot-pick': if (this.card) this.openModal(`🎒 ${escapeHtml(G.shownKo(this.units.get(this.card.id)[C.Korean]))}`, this.slotPickHtml()); break;
 			case 'slot-put': if (this.card && this.core.setSlotUnit(Number(el.dataset.i), this.card.id)) { this.closeModal(); this.toast('Put in the slot'); } break;
 			case 'retire': if (this.card && this.core.retire(this.card.id)) { this.closeModal(); this.toast('🗄 Retired: it will not come up as a card'); this.card = null; this.showNextCard(); } break;
 			case 'unretire': if (this.core.unretire(Number(el.dataset.id))) this.renderScreen(false); break;

@@ -234,6 +234,21 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		await until(() => app.card && !app.card.done);
 	});
 
+	await step('sense labels stay off the card', async () => {
+		// "에 (location)": the label tells homonyms apart in data.js, but on a card it gives the meaning away (and speech read it aloud)
+		const id = 132, spoken = [], speak = w.speakKorean;
+		if (!app.g.owned.includes(id)) app.g.owned.push(id);
+		w.speakKorean = t => { spoken.push(t); };
+		try {
+			app.opts.reverse = false; app.opts.reverseKnown = false;
+			app.core.queueNext(id, true); app.card = null; app.go('play');
+			const main = d.querySelector('#card .unit-main');
+			assert(app.card && app.card.id === id && main && main.textContent.trim() === '에', `the card front shows 에 without (location): "${main && main.textContent}"`);
+			click('[data-act="speak-unit"]');
+			assert(spoken.length && spoken.every(t => !/[A-Za-z]/.test(t)), `speech gets the Korean only: ${JSON.stringify(spoken)}`);
+		} finally { w.speakKorean = speak; app.opts.reverseKnown = true; app.card = null; }
+	});
+
 	await step('trial', async () => {
 		const id = app.g.owned[0], now = Math.floor(Date.now() / 1000);
 		app.session = app.newSession(); app.card = null;

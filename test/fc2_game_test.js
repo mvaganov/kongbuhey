@@ -125,6 +125,10 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	assert(G.studyDone({ tier: 0, score: T.ESTABLISHED }, false) && G.studyDone({ tier: 1, score: 0 }, false) && !G.studyDone({ tier: 0, score: 2 }, false),
 		'review done: established or ★ (moved along quickly)');
 }
+{ // shownKo: the Korean a player sees and hears has no English sense label (it gives the meaning away)
+	assert(G.shownKo('에 (location)') === '에' && G.shownKo('-겠다 (intention)') === '-겠다' && G.shownKo('-아/어 (informal intimate)') === '-아/어', 'shownKo drops an English parenthetical');
+	assert(G.shownKo('-(으)로 (means)') === '-(으)로' && G.shownKo('-(으)ㄹ까요? (suggestion)') === '-(으)ㄹ까요?' && G.shownKo('먹다') === '먹다' && G.shownKo(null) === '', 'shownKo keeps Korean parentheticals and plain units');
+}
 { // trials: the promoting harvest is objective
 	assert(G.isTrial(est(0, 5 * HOUR), 0, 'ripe') && !G.isTrial(est(1, 30 * HOUR), 0, 'ripe') && G.isTrial(est(1, 30 * HOUR), 1, 'ripe') && !G.isTrial(est(0, HOUR), 0, 'growing') && !G.isTrial(est(3, 999 * HOUR), 9, 'wilted'), 'only the promoting review of a ripe unit is a trial');
 	let r = G.answerTrial(est(1, 30 * HOUR), 1, true, NOW, 'ripe');
