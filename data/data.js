@@ -337,7 +337,7 @@ const KR_EN_languageUnits = [
 	[65, "거울", "mirror", N, [OBJECT], "", "", SUOBI02, 2, "", "", {"domain":"object","en":{"lit":"mirror","nat":"mirror","count":"c"}}, ""],
 	[66, "누가", "who (subject)", K.PRON, [K.QUESTION_WORD, K.PERSON, K.DEVTEST], "subject is unknown person", "", K.SUOBI02, 1, "", "", {"domain":"person","sandhi":[{"pattern":"누가가","replacement":"누가"},{"pattern":"누가를","replacement":"누구를"},{"pattern":"누가에게","replacement":"누구에게"},{"pattern":"누가는","replacement":"누구는"},{"pattern":"누가도","replacement":"누구도"}],"en":{"lit":"who-[subj]","nat":"who","wh":true}}, ""],
 	[67, "달력", "calendar", N, [OBJECT], "", "", SUOBI02, 2, "", "", {"domain":"object","en":{"lit":"calendar","nat":"calendar","count":"c"}}, ""],
-	[68, "지도", "map", N, [OBJECT], "", "", SUOBI02, 2, "", "", {"domain":"object","en":{"lit":"map","nat":"map","count":"c"}}, ""],
+	[68, "지도", "map", "Noun", ["object", "drawable"], "", "", "SUOBI02", 2, "", "", {"domain":"object","en":{"lit":"map","nat":"map","count":"c"}}, ""],
 	[69, "문", "door", N, [OBJECT, SINOROOT], "", "", SUOBI02, 1, "", "", {"domain":"object","en":{"lit":"door","nat":"door","count":"c"}}, ""],
 	[70, "시계", "clock", N, [OBJECT, "watch", WEARABLE, SINOROOT], "", "", SUOBI02, 1, "", "", {"domain":"object","en":{"lit":"clock","nat":"clock","count":"c"}}, ""],
 	[71, "옷걸이", "coat hanger", N, [OBJECT], "", "", SUOBI02, 2, "", "", {"domain":"object","en":{"lit":"coat-hanger","nat":"coat hanger","count":"c"}}, ""],
@@ -2594,10 +2594,10 @@ const KR_EN_languageUnits = [
 	[2062, "동생", "younger sibling", "Noun", ["person", "family"], "", "", "class2012", 1, "", "", {"domain":"person","polarity":1,"en":{"lit":"younger-sibling","nat":"younger brother/sister","count":"k"}}, ""],
 	[2063, "키", "height (of a person)", "Noun", ["bodyPart"], "", "", "class2021", 1, "", "", {"domain":"body","en":{"lit":"height","nat":"height","count":"u"}}, ""],
 	[2064, "눈", "eye", "Noun", ["bodyPart"], "", "", "class2021", 1, "", "", {"domain":"body","en":{"lit":"eye","nat":"eyes","count":"c"}}, ""],
-	[2065, "춤", "dance", "Noun", ["art", "culture", "activity"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"dance","nat":"dance","count":"c"}}, ""],
-	[2066, "추다", "to dance", "Action Verb", ["transitive_general"], "", "regular", "class2021", 2, "", "", {"domain":"action","req":"object","prod":"danced","collocation_filter":{"allow":["춤"],"notTags":["measureWord"]},"en":{"lit":"dance","base":"dance","past":"danced"}}, ""],
-	[2067, "그림", "picture, drawing", "Noun", ["art", "object", "visual_media"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"picture","nat":"picture","count":"c"}}, ""],
-	[2068, "그리다", "to draw, paint", "Action Verb", ["transitive_general"], "", "regular", "class2021", 2, "", "", {"domain":"action","req":"object","prod":"drawn","collocation_filter":{"allow":["그림"],"notTags":["measureWord"]},"en":{"lit":"draw","base":"draw","past":"drew"}}, ""],
+	[2065, "춤", "dance", "Noun", ["art", "culture", "activity", "dance"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"dance","nat":"dance","count":"c"}}, ""],
+	[2066, "추다", "to dance", "Action Verb", ["transitive_general"], "", "regular", "class2021", 2, "", "", {"domain":"action","req":"object","prod":"danced","collocation_filter":{"anyTag":["dance"],"allow":["춤"],"notTags":["measureWord"]},"en":{"lit":"dance","base":"dance","past":"danced"}}, ""],
+	[2067, "그림", "picture, drawing", "Noun", ["art", "object", "visual_media", "drawable"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"picture","nat":"picture","count":"c"}}, ""],
+	[2068, "그리다", "to draw, paint", "Action Verb", ["transitive_general"], "", "regular", "class2021", 2, "", "", {"domain":"action","req":"object","prod":"drawn","collocation_filter":{"anyTag":["drawable"],"allow":["그림"],"notTags":["measureWord"]},"en":{"lit":"draw","base":"draw","past":"drew"}}, ""],
 	[2069, "귀엽다", "to be cute", "Descriptive Verb", ["descriptive_person", "gradable"], "", "b_irregular", "class2021", 2, "", "", {"domain":"state","req":"any","polarity":1,"collocation_filter":{"anyTag":["person","animal","bodyPart"],"notTags":["measureWord"]},"en":{"lit":"cute","adj":"cute","copula":true}}, ""],
 	[2070, "넓다", "to be wide, spacious", "Descriptive Verb", ["descriptive_place", "descriptive_dimension_spatial", "gradable"], "", "regular", "class2021", 2, "", "", {"domain":"state","req":"place","polarity":1,"collocation_filter":{"anyTag":["room","place","road","bodyPart"],"notTags":["food","measureWord"]},"en":{"lit":"wide","adj":"wide","copula":true}}, ""],
 	[2071, "경주", "Gyeongju (city)", "Noun", ["place", "city"], "", "", "class2021", 3, "", "", {"domain":"place","en":{"lit":"Gyeongju","nat":"Gyeongju","count":"p"},"venue_allowed_verbs":["살다","여행하다","구경하다","가다","오다","떠나다","찍다","다녀오다","소개하다"]}, ""],
@@ -2681,7 +2681,12 @@ const KR_EN_languageUnits = [
 	[2149, "할거리", "things to do", "Noun", ["activity", "abstract"], "", "", "class2031", 2, "", "", {"domain":"activity","en":{"lit":"things-to-do","nat":"things to do","count":"u"}}, ""],
 	[2150, "스킨스쿠버", "scuba diving", "Noun", ["activity", "sport", "leisure", "water"], "", "", "class2031", 3, "", "", {"domain":"activity","en":{"lit":"scuba-diving","nat":"scuba diving","count":"u"}}, ""],
 	[2151, "어떡하다", "to do what (what should I do; 어떻게 하다)", "Action Verb", ["intransitive_general", "questionWord"], "contraction of 어떻게 하다: 어떡해요? 어떡하죠?", "hada", "class2021", 2, "", "", {"domain":"action","req":"person","en":{"lit":"do-what","base":"do what","past":"did what"}}, ""],
-	[2152, "씩", "each, apiece (after a number/counter)", "Grammar", ["particle", "distributive"], "", ["{Noun}씩"], "class2042", 2, "", "", {"domain":"grammar","en":{"kind":"particle","lit":"-each","prep":"each"}}, "({Number}|{Noun:time})\\s*(\\+)?_"]
+	[2152, "씩", "each, apiece (after a number/counter)", "Grammar", ["particle", "distributive"], "", ["{Noun}씩"], "class2042", 2, "", "", {"domain":"grammar","en":{"kind":"particle","lit":"-each","prep":"each"}}, "({Number}|{Noun:time})\\s*(\\+)?_"],
+	[2153, "선", "line", "Noun", ["shape", "drawable"], "a drawn line (not 선 = 선생님, 선물)", "", "class2021", 2, "", "", {"domain":"shape","en":{"lit":"line","nat":"line","count":"c"}}, ""],
+	[2154, "원", "circle", "Noun", ["shape", "drawable"], "a circle (not 원 = won, the currency counter)", "", "class2021", 2, "", "", {"domain":"shape","en":{"lit":"circle","nat":"circle","count":"c"}}, ""],
+	[2155, "꿈", "dream", "Noun", ["abstract", "emotion", "drawable"], "a dream (꿈을 꾸다: to dream; 꿈을 그리다: to picture one's dream)", "", "class2021", 2, "", "", {"domain":"abstract","en":{"lit":"dream","nat":"dream","count":"c"}}, ""],
+	[2156, "발레", "ballet", "Noun", ["art", "culture", "activity", "dance"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"ballet","nat":"ballet","count":"u"}}, ""],
+	[2157, "탱고", "tango", "Noun", ["art", "culture", "activity", "dance"], "", "", "class2021", 2, "", "", {"domain":"art","en":{"lit":"tango","nat":"tango","count":"c"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

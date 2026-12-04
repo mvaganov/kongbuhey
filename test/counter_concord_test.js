@@ -425,6 +425,25 @@ for (const { n, cls } of testNouns) {
 assert(sinoClashCount === 40, "Tested 40 invalid Sino numeral clashes");
 
 // -----------------------------------------------------------------------------
+// A noun spelled like a counter (원 circle vs 원 won) is not counted: the counter branch checks the unit, not the spelling.
+// -----------------------------------------------------------------------------
+{
+	const VSG = require('../korean/generation/verified_sentence_generator.js');
+	const st = require('../korean/state.js');
+	const lookalikes = KR_EN_languageUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === 'Noun' && CLASSIFIER_UNITS.has(u[DATA_SCHEMA.Korean])
+		&& CLASSIFIER_UNITS.get(u[DATA_SCHEMA.Korean])[DATA_SCHEMA.Id] !== u[DATA_SCHEMA.Id]
+		&& !(u[DATA_SCHEMA.SemanticData] && u[DATA_SCHEMA.SemanticData].counter === true));
+	assert(lookalikes.length > 0, 'data has at least one non-counter noun spelled like a counter');
+	for (const u of lookalikes) {
+		st.setRandomSeed(5);
+		const ko = u[DATA_SCHEMA.Korean];
+		const out = (VSG.generateVerifiedSentencesForUnit(u[DATA_SCHEMA.Id], 4, {}).sentences || []).map(x => x.ko);
+		const counted = out.filter(sen => new RegExp(`(?:^|\\s)(?:일|이|삼|사|오|육|칠|팔|구|십|\\d+)\\s*${ko}`).test(sen));
+		assert(counted.length === 0, `non-counter ${ko} (#${u[DATA_SCHEMA.Id]}) is not generated after a number: ${counted.join(' / ')}`);
+	}
+}
+
+// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log("\n======================================================");

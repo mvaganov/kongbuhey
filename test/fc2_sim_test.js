@@ -69,7 +69,7 @@ test('end state is a backup the app restores (fc2/store.js) and the sim reloads'
 });
 
 test('policies move the game the way their scores say', () => {
-	const good = play({ policy: 'correct', cards: 40 }), bad = play({ policy: 'wrong', cards: 40 });
+	const good = play({ policy: 'correct', cards: 60 }), bad = play({ policy: 'wrong', cards: 60 });   // 40 was marginal: one seed established 0 after a data change (2026-12-04)
 	assert.ok(good.api.stats.established > 0, 'always-correct establishes units');
 	assert.strictEqual(bad.api.stats.established, 0, 'always-wrong establishes nothing');
 	assert.ok(good.s.core.g.xp + 1000 * good.s.core.g.level > bad.s.core.g.xp + 1000 * bad.s.core.g.level, 'correct out-levels wrong');

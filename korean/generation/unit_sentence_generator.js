@@ -742,7 +742,9 @@ function buildASTForNominal(nominalUnit, variationIndex = 0, options = {}) {
 	}
 
 	// 1. Classifier / Measure Word Noun (e.g. 개, 명, 마리, 잔, 권, 번, 살, 시, 월, 일)
-	if (hasTag(nominalUnit, K.MEASUREWORD, K.COUNTER) || state.CLASSIFIER_UNITS.has(ko)) {
+	// Same-spelled ordinary nouns (원 circle vs 원 won) must not take the counter branch: check the unit, not the spelling.
+	const nominalSd = nominalUnit[DATA_SCHEMA.SemanticData];
+	if (hasTag(nominalUnit, K.MEASUREWORD, K.COUNTER) || (nominalSd && typeof nominalSd === 'object' && nominalSd.counter === true)) {
 		if (HC.UNITGEN_AST_NOMINAL_KO_ONE_OF_8.includes(ko)) {
 			const calVals = ko === "월" ? [1, 2, 3, 4, 5, 7, 8, 9, 11, 12] : [1, 2, 3, 5, 7, 10, 15, 20, 25, 30];
 			const calVal = calVals[variationIndex % calVals.length];

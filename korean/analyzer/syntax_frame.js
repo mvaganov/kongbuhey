@@ -335,6 +335,17 @@ function disambiguateCandidates(candidates, context, index = null) {
 		};
 	}
 
+	// A counter needs a number before it (오만 원, 3년): without one, a same-spelled ordinary noun wins (원을 그려요: circle).
+	if (context && index && index.vocabByKo) {
+		const isCounter = u => { const sd = u[DATA_SCHEMA.SemanticData]; return sd && typeof sd === 'object' && sd.counter === true; };
+		const prev = String(context.prevWord || '');
+		const prevIsNumber = /\d$/.test(prev) || (index.vocabByKo.get(prev) || []).some(u => u[DATA_SCHEMA.PartofSpeech] === 'Number');
+		const plain = candidates.filter(u => !isCounter(u));
+		if (!prevIsNumber && plain.length && plain.length < candidates.length) {
+			if (plain.length === 1) return { chosenUnit: plain[0], confidence: 1.0, rule: 'A counter needs a number before it' };
+			candidates = plain;
+		}
+	}
 	// A number word right before a counter is the number (일 년, 삼 개월), whatever frame the previous word suggests.
 	if (context && context.nextUnit && index && index.unitById) {
 		const nd = context.nextUnit[DATA_SCHEMA.SemanticData];
