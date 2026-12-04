@@ -73,6 +73,9 @@ Examples:
   Export subset: node select.js "SELECT Id, Korean, SemanticData WHERE Id < 50" > output.txt
   Update back:   node select.js UPDATE Korean, SemanticData FROMFILE output.txt
   Insert batch:  node select.js INSERT FROMFILE new_units.json --source class2012 --dry-run
+  Insert one (full column names, then the same with abbreviations; arrays and objects unquoted, PriorityScore required):
+                 node select.js "INSERT INTO KR_EN_languageUnits (Korean, English, PartofSpeech, SemanticTags, PriorityScore, SemanticData) VALUES ('삼각형', 'triangle', 'Noun', [\\"shape\\", \\"drawable\\"], 3, {\\"domain\\": \\"shape\\"})" --source class2021 --dry-run
+                 node select.js "INSERT INTO KR_EN_languageUnits (ko, en, pos, tags, ps, sd) VALUES ('삼각형', 'triangle', 'Noun', [\\"shape\\", \\"drawable\\"], 3, {\\"domain\\": \\"shape\\"})" --source class2021 --dry-run
   Inspect tag:   node select.js "SELECT Id, Korean WHERE SemanticTags CONTAINS 'food' LIMIT 10"
   Query JSON:    node select.js "SELECT Id, Korean, sd.domain, sd.polarity WHERE sd.domain = 'age'"
 `);
@@ -1608,10 +1611,22 @@ function executeInsert(insertStr, options = {}) {
 	// Parse values respecting quotes and brackets
 	const valsStr = valMatch[2].trim();
 	const vals = [];
-	const valRegex = /([`'"].*?[`'"]|\[.*?\]|\{.*?\}|[^,]+)/g;
-	let m;
-	while ((m = valRegex.exec(valsStr)) !== null) {
-		let v = m[0].trim();
+	// Split on top-level commas only: quoted strings and nested [..] / {..} (e.g. sd {"en":{"lit":"x"}}) stay whole.
+	const parts = [];
+	{
+		let depth = 0, quote = null, cur = '';
+		for (const ch of valsStr) {
+			if (quote) { if (ch === quote) quote = null; cur += ch; continue; }
+			if (ch === "'" || ch === '"' || ch === '`') quote = ch;
+			else if (ch === '[' || ch === '{') depth++;
+			else if (ch === ']' || ch === '}') depth--;
+			else if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
+			cur += ch;
+		}
+		if (cur.trim()) parts.push(cur);
+	}
+	for (const part of parts) {
+		let v = part.trim();
 		if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
 			v = v.substring(1, v.length - 1);
 		} else if ((v.startsWith('[') && v.endsWith(']')) || (v.startsWith('{') && v.endsWith('}'))) {

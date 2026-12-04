@@ -79,6 +79,17 @@ try {
 			'a slot whose words share only broad tags (transitive_general) is never offered a new word');
 	}
 
+	// Single-row INSERT, abbreviated columns: bare [..] / {..} values after ", " and nested sd parse whole; a quoted comma stays in its string
+	{
+		const INS_TODO = path.join(os.tmpdir(), `select_test_ins_todo_${process.pid}.json`);
+		const r = select.execute(`INSERT INTO KR_EN_languageUnits (ko, en, pos, tags, ps, sd) VALUES ('시험도형', 'test shape, box', 'Noun', ["shape", "drawable"], 3, {"domain": "shape", "en": {"lit": "test shape"}})`,
+			{ dataFile: TMP, source: 'selecttest', expansionTodoPath: INS_TODO });
+		const u = load().KR_EN_languageUnits.find(x => x[D.Id] === r.insertedIds[0]);
+		assert(u && u[D.English] === 'test shape, box' && JSON.stringify([...u[D.SemanticTags]]) === '["shape","drawable"]' && u[D.PriorityScore] === 3
+			&& u[D.SemanticData] && u[D.SemanticData].en && u[D.SemanticData].en.lit === 'test shape', `single-row INSERT parses arrays, nested objects and quoted commas (${ser(u)})`);
+		fs.rmSync(INS_TODO, { force: true });
+	}
+
 	// --dry-run writes nothing
 	const snapshot = fs.readFileSync(TMP, 'utf8');
 	fs.writeFileSync(REC, JSON.stringify([{ Id: lineId, English: 'dry run' }]));
