@@ -40,6 +40,7 @@ OPTIONS:
   --summary [n]        Truncate large results after n rows (default: 5) with a '... [{n} more rows truncated]' suffix
   --strict             Fail fast with error on semantic diversity warnings or unregistered tags
   --dry-run            Preview changes without modifying data.js
+  --no-samples         After INSERT, skip the 3 generated sample sentences per new unit (tools/new_unit_samples.js)
   -v, --verbose        Include detailed operation messages (quiet by default on mutations)
   --data <path>        Custom data file (default: ./data.js)
   --locate [ids|ko..]  Line-range column (default ON) / lookup shortcut; disable with --locate=false or --locoff
@@ -1510,6 +1511,7 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 		updated: updatedCount,
 		inserted: insertedCount,
 		updatedIds,
+		insertedIds: insertedUnits.map(u => u[DATA_SCHEMA.Id]),
 		dryRun: !!options.dryRun
 	};
 }
@@ -1657,7 +1659,7 @@ function executeInsert(insertStr, options = {}) {
 		require('./tools/only_expansion.js').afterInsert([newUnit], main.KR_EN_languageUnits, main.DATA_SCHEMA, options);
 	}
 
-	return { inserted: 1, unit: newUnit, dryRun: !!options.dryRun };
+	return { inserted: 1, unit: newUnit, insertedIds: [newUnit[(SCHEMA_COLUMNS.find(c => c.name === 'Id') || { index: 0 }).index]], dryRun: !!options.dryRun };
 }
 
 // --- DELETE Execution ---
@@ -1976,6 +1978,7 @@ function runCli() {
 	let source = null;
 	let summary = null;
 	let verbose = false;
+	let samples = true;
 	let locate = true;
 	const locateTargets = [];
 	const SQL_START = /^(SELECT|COUNT|UPDATE|INSERT|DELETE|ADD|AUDIT)\b/i;
@@ -2006,6 +2009,8 @@ function runCli() {
 			format = rawArgs[++i];
 		} else if (arg === '--dry-run') {
 			dryRun = true;
+		} else if (arg === '--no-samples') {
+			samples = false;
 		} else if (arg === '--data' && i + 1 < rawArgs.length) {
 			dataFile = rawArgs[++i];
 		} else if ((arg === '--source' || arg === '-s') && i + 1 < rawArgs.length) {
@@ -2062,7 +2067,13 @@ function runCli() {
 			if (verbose || dryRun) {
 				console.log(`Success: Inserted ${result.inserted} unit(s) into ${path.basename(dataFile)}${result.dryRun ? ' [DRY RUN]' : ''}.`);
 			}
-		} else if (result.deleted !== undefined) {
+		}
+		// New units: show how the generator uses them (a fresh process, so it loads the data.js just written).
+		const newIds = result.insertedIds || [];
+		if (samples && !result.dryRun && newIds.length && path.resolve(dataFile) === path.resolve(__dirname, 'data', 'data.js')) {
+			require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'tools', 'new_unit_samples.js'), ...newIds.map(String)], { stdio: 'inherit' });
+		}
+		if (result.deleted !== undefined) {
 			// DELETE output
 			if (verbose || dryRun) {
 				console.log(`Success: Deleted ${result.deleted} unit(s) from ${path.basename(dataFile)}${result.dryRun ? ' [DRY RUN]' : ''}.`);

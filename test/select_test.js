@@ -101,5 +101,14 @@ try {
 	delete require.cache[require.resolve(TMP)];
 }
 
+// New-unit samples (printed after INSERT and by test.js): one header line, then up to 3 sentences, each tagged V or G.
+{
+	const NUS = require('../tools/new_unit_samples.js');
+	const lines = NUS.sampleLines([1], 3);
+	assert(/^ {2}#1 /.test(lines[0]) && lines.length >= 2 && lines.length <= 4, `sampleLines: header + 1..3 sentences (${lines.length - 1})`);
+	assert(lines.slice(1).every(l => /^ {6}(?:[VG] |\()/.test(l)), 'sampleLines: each sentence line is tagged V/G (or explains why none)');
+	assert(Array.isArray(NUS.newUnitIds(path.resolve(__dirname, '..'), path.resolve(__dirname, '..'))), 'newUnitIds returns a list (empty outside git)');
+}
+
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);
 if (failed > 0) process.exit(1);

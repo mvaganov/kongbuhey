@@ -32,6 +32,7 @@ const { K } = (typeof require !== 'undefined') ? require('./data/constants.js') 
  *   node test.js -v, --verbose   # Display detailed breakdown per stage
  *   node test.js --only a,b      # Only these slower checks (sweep, browser, bench, cli, sim; tools/checks.js), nothing else
  *   node test.js --repo <dir>    # Testing a copy (agents: /tmp/kb): the flag and check state go to the real repo <dir>
+ *   node test.js --no-samples    # Skip the sample sentences for units added since the last commit
  *
  * Slower checks and the ]test_full.txt flag (tools/checks.js): every run notes which slower checks are due because files they
  * watch changed since they last passed, and keeps the flag file ]test_full.txt in the repo root while any is due (the pre-commit
@@ -59,6 +60,7 @@ OPTIONS:
   --full               Everything, including every slower check (tools/checks.js); clears ]test_full.txt when it passes
   --only a,b           Run only these slower checks (sweep, browser, bench, cli, sim); what node tools/flags.js resolve uses
   --repo <dir>         When testing a copy: read and write the flag and check state in the real repo <dir>
+  --no-samples         Skip the 3 sample sentences printed for each unit added since the last commit (tools/new_unit_samples.js)
   -h, --help           Display this help text and exit
 
 KEY LLM WORKFLOW PATTERNS:
@@ -607,6 +609,10 @@ function runTests(options = {}) {
 	console.log(`OVERALL STATUS: ALL 7 STAGES PASSED${stampNote} (Duration: ${elapsedSec}s)${sweepNote}`);
 	for (const l of flagsWrittenLines()) console.log(`>>> ${l}`);
 	console.log(`======================================================\n`);
+	// Units added since the last commit: show how the generator uses them (report only, never fails the run).
+	if (options.samples !== false) {
+		try { require('./tools/new_unit_samples.js').run(require('./tools/new_unit_samples.js').newUnitIds(repoDir, __dirname)); } catch (err) { console.log(`(new-unit samples failed: ${err.message})`); }
+	}
 	return { success: true, duration: elapsedSec };
 }
 
@@ -635,6 +641,7 @@ if (require.main === module) {
 	let full = false;
 	let repoDir = null;
 	let only = null;
+	let samples = true;
 
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
@@ -645,6 +652,8 @@ if (require.main === module) {
 			verbose = true;
 		} else if (arg === '--full') {
 			full = true;
+		} else if (arg === '--no-samples') {
+			samples = false;
 		} else if (arg === '--only') {
 			only = String(args[++i] || '').split(',').map(x => x.trim()).filter(Boolean);
 		} else if (arg === '--repo') {
@@ -655,7 +664,7 @@ if (require.main === module) {
 		}
 	}
 
-	runTests({ targetSource, verbose, full, repoDir, only });
+	runTests({ targetSource, verbose, full, repoDir, only, samples });
 }
 
 module.exports = {
