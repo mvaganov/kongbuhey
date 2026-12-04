@@ -177,6 +177,22 @@ test('sense labels ("에 (location)") never reach a trial: no homonym sibling as
 	}
 });
 
+test('trial choices never repeat a Korean or English text (parentheticals dropped, case ignored)', () => {
+	const G = require('../fc2/game.js'), D = require('../data/data.js').DATA_SCHEMA;
+	const s = sim.createSim({ seed: 8 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	let n = 0;
+	for (const id of core.g.owned) for (let tier = 0; tier < 3; tier++) {
+		const t = core.buildTrial(id, tier), rows = t.choices.map(c => core.units.get(c.id));
+		for (const col of [D.Korean, D.English]) {
+			const keys = rows.map(u => G.textKey(u[col]));
+			assert.strictEqual(new Set(keys).size, keys.length, `unit ${id} tier ${tier}: repeated ${col === D.Korean ? 'Korean' : 'English'}: ${keys.join(' | ')}`);
+		}
+		n++;
+	}
+	assert.ok(n > 300, `${n} trials checked`);
+});
+
 test('inventory slots in the controller: name address, audio card, victory card, retired shelf, sim commands', () => {
 	const G = require('../fc2/game.js'), s = sim.createSim({ seed: 4 }), core = s.core;
 	core.newGame(false);

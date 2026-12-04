@@ -270,17 +270,17 @@ class FC2Core {
 		let type = T.TRIAL_TYPES[tier];
 		if (type === 'listen' && !(this.opts.audioTrials && this.env.canSpeak && this.env.canSpeak())) type = 'meaning';
 		const u = this.units.get(id), n = T.TRIAL_CHOICES[tier], label = x => String(type === 'recall' ? G.shownKo(x[C.Korean]) : x[C.English]);
-		// Two answers that differ only by case, whitespace or a parenthetical ("who" vs "who (subject)") are the same answer to the player.
-		const key = x => { const t = label(x).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase(); return t || label(x).trim().toLowerCase(); };
-		const owned = new Set(this.g.owned), seen = new Set([key(u)]), picks = [], all = this.playableUnits();
+		// No two choices may read the same in Korean or in English once every parenthetical is dropped and case ignored (G.textKey):
+		// "에 (location)" / "에 (direction)" (homonyms), "who" / "who (subject)", "-(으)로" / "-로" are each one answer to the player.
+		const koK = x => G.textKey(x[C.Korean]), enK = x => G.textKey(x[C.English]);
+		const owned = new Set(this.g.owned), seenKo = new Set([koK(u)]), seenEn = new Set([enK(u)]), picks = [], all = this.playableUnits();
 		const pos = x => x[C.PartofSpeech] === u[C.PartofSpeech];
-		// A homonym ("에 (direction)" for "에 (location)") looks the same on the card once G.shownKo drops the label: never a distractor.
-		const ok = x => x[C.Id] !== id && G.shownKo(x[C.Korean]) !== G.shownKo(u[C.Korean]) && x[C.English] !== u[C.English] && !seen.has(key(x));
+		const ok = x => x[C.Id] !== id && !seenKo.has(koK(x)) && !seenEn.has(enK(x));
 		// Distractors: unlocked units of the same part of speech first, then the same pack, then anything.
 		for (const pool of [all.filter(x => owned.has(x[C.Id]) && pos(x)), all.filter(x => pos(x) && x[C.Source] === u[C.Source]), all.filter(pos), all]) {
 			for (const x of G.shuffle(pool, this.rand)) {
 				if (picks.length >= n - 1) break;
-				if (ok(x)) { seen.add(key(x)); picks.push(x); }
+				if (ok(x)) { seenKo.add(koK(x)); seenEn.add(enK(x)); picks.push(x); }
 			}
 		}
 		return { type, tier, choices: G.shuffle([u, ...picks].map(x => ({ id: x[C.Id], label: label(x) })), this.rand) };

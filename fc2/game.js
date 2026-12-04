@@ -417,6 +417,15 @@ function bookSources(templates, isOpen = () => false) {
  * data.js ("에 (location)" -> "에", "-겠다 (intention)" -> "-겠다"). Korean parentheticals stay ("-(으)로"). The label stays in the
  * data because code and tests find units by it; on a card it would give the meaning away, and speech would read it aloud.
  */
+/**
+ * Comparison key for "is this the same answer?": every parenthetical removed (English sense labels and Korean optional parts alike:
+ * "에 (location)" and "-(으)로 (means)" -> "에", "-로"), spaces collapsed, lower case. Falls back to the plain lower-cased text
+ * when nothing is left.
+ */
+function textKey(t) {
+	const raw = String(t == null ? '' : t), k = raw.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+	return k || raw.trim().toLowerCase();
+}
 function shownKo(ko) { return String(ko == null ? '' : ko).replace(/\s*\([^)]*[A-Za-z][^)]*\)/g, '').trim(); }
 
 /**
@@ -607,7 +616,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, studyGroups, studySource, migrateOpts, studyDone, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySource, migrateOpts, studyDone, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

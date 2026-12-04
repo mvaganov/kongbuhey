@@ -127,6 +127,7 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 }
 { // shownKo: the Korean a player sees and hears has no English sense label (it gives the meaning away)
 	assert(G.shownKo('에 (location)') === '에' && G.shownKo('-겠다 (intention)') === '-겠다' && G.shownKo('-아/어 (informal intimate)') === '-아/어', 'shownKo drops an English parenthetical');
+	assert(G.textKey('에 (location)') === '에' && G.textKey('-(으)로 (means)') === '-로' && G.textKey('Who (subject)') === 'who' && G.textKey('  To  Go ') === 'to go' && G.textKey('(이)') === '(이)', 'textKey: no parentheticals, spaces collapsed, lower case; the plain text when nothing is left');
 	assert(G.shownKo('-(으)로 (means)') === '-(으)로' && G.shownKo('-(으)ㄹ까요? (suggestion)') === '-(으)ㄹ까요?' && G.shownKo('먹다') === '먹다' && G.shownKo(null) === '', 'shownKo keeps Korean parentheticals and plain units');
 }
 { // trials: the promoting harvest is objective
