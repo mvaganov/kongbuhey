@@ -6385,6 +6385,58 @@
       "templateId": null,
       "status": "fixed",
       "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g520",
+      "targetUnitId": 1295,
+      "forbiddenKo": [
+        "아이는 공과금을 팔아요."
+      ],
+      "forbiddenSubstrings": [
+        "공과금을 사",
+        "공과금을 샀",
+        "공과금을 팔"
+      ],
+      "reason": "a utility bill is paid, not bought or sold (공과금 had no semantic tags; reproduced with the data before 2026-12-05)",
+      "templateId": null,
+      "status": "fixed",
+      "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g521",
+      "templateId": "vs_34",
+      "slot": 3,
+      "unitId": 2087,
+      "expect": "bad",
+      "ko": "서울에서 버스를 타고 북쪽으로 두 시간쯤 가면 속초가 나옵니다.",
+      "reason": "속초 is east of Seoul: only 동쪽 fits this slot",
+      "confidence": "clear",
+      "status": "fixed",
+      "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g522",
+      "templateId": "vs_34",
+      "slot": 3,
+      "unitId": 2088,
+      "expect": "bad",
+      "ko": "서울에서 버스를 타고 남쪽으로 두 시간쯤 가면 속초가 나옵니다.",
+      "reason": "속초 is east of Seoul: only 동쪽 fits this slot",
+      "confidence": "clear",
+      "status": "fixed",
+      "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g523",
+      "templateId": "vs_34",
+      "slot": 3,
+      "unitId": 2089,
+      "expect": "bad",
+      "ko": "서울에서 버스를 타고 서쪽으로 두 시간쯤 가면 속초가 나옵니다.",
+      "reason": "속초 is east of Seoul: only 동쪽 fits this slot",
+      "confidence": "clear",
+      "status": "fixed",
+      "addedAt": "2026-12-05"
     }
   ]
 }

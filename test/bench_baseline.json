@@ -1,30 +1,30 @@
 {
- "savedAt": "2026-12-05T03:15:56.072Z",
- "dataHash": "926fcc5528c6",
+ "savedAt": "2026-12-05T03:47:29.768Z",
+ "dataHash": "93dcbdeeb671",
  "timings": {
-  "loadMs": 127,
-  "initMs": 12.3,
+  "loadMs": 119,
+  "initMs": 12.7,
   "coldCard": {
    "n": 76,
-   "mean": 8.7,
-   "p90": 22.1,
-   "max": 168.3
+   "mean": 9.5,
+   "p90": 23.5,
+   "max": 187.8
   },
   "warmCard": {
    "n": 76,
-   "mean": 2.2,
-   "p90": 3.3,
-   "max": 30.8
+   "mean": 2.4,
+   "p90": 3.2,
+   "max": 27.3
   },
   "availSweep": {
    "slices": 7,
-   "worstSliceMs": 6.7
+   "worstSliceMs": 6.6
   },
   "quizBuild": {
    "n": 60,
-   "mean": 75.1,
-   "p90": 131.7,
-   "max": 818
+   "mean": 87.1,
+   "p90": 178.9,
+   "max": 933.9
   }
  },
  "work": {
@@ -556,8 +556,8 @@
   "1285:owned": "700738a26f85",
   "1290:all": "6fb92c221a17",
   "1290:owned": "cbe71e9ab8fc",
-  "1295:all": "e0f9e5462c5e",
-  "1295:owned": "33ecfa4351f8",
+  "1295:all": "7a3031bb6856",
+  "1295:owned": "faf7480108e8",
   "1300:all": "d93ece8685eb",
   "1300:owned": "3c5789f22230",
   "1305:all": "1a353c53435c",
@@ -722,7 +722,7 @@
   "1700:owned": "f594268dc68f",
   "1705:all": "6724b8db0ef3",
   "1705:owned": "2c77738ec76f",
-  "1710:all": "309e75e6df89",
+  "1710:all": "8851219727bc",
   "1710:owned": "363935cd8a6d",
   "1715:all": "f8d6ceb1bdda",
   "1715:owned": "2197e347cb28",

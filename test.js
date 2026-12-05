@@ -47,7 +47,7 @@ USAGE:
 
 VALIDATION STAGES (Fails fast on any error):
   [0/7] Code Quality & Static Hygiene ESLint (no-undef, unused code, browser purity, big-file warnings), FK integrity, 0 magic IDs
-  [1/7] Schema & Data Integrity     Validates 12-col schema, sequential IDs (0..N-1), valid POS, priority scores (1-5), JSON vectors
+  [1/7] Schema & Data Integrity     Validates 12-col schema, sequential IDs (0..N-1), valid POS, priority scores (1-5), nouns have tags, JSON vectors
   [2/7] Schema Taxonomy Sync        Verifies schema_summary.json freshness against data.js (auto-syncs if needed)
   [3/7] Homonym Dictionary Sync     Verifies HOMONYMS token count and ensures 0 broken phonetic (_neighbor) links
   [4/7] Exhaustive Generation Check Runs exhaustive.js in isolated subprocess: 100% unit coverage, 0 morphology/LUT errors
@@ -306,6 +306,12 @@ function runTests(options = {}) {
 			}
 			if (typeof score !== 'number' || isNaN(score) || !validPriorityScores.includes(score)) {
 				failFast("Stage 1 (Data Integrity)", `Invalid PriorityScore '${score}' at ID ${id} (${ko}). Must be one of: 0.5, 1, 2, 3, 4, 5.`);
+			}
+
+			// A noun needs semantic tags: with none, the generator treats it as a generic thing to buy, sell or count
+			// ("북쪽을 샀어요", "공과금을 팔았어요", 2026-12-05; fixtures g516-g519). Copy the tags of a similar unit.
+			if (pos === K.NOUN && (!unit[DATA_SCHEMA.SemanticTags] || [...unit[DATA_SCHEMA.SemanticTags]].length === 0)) {
+				failFast("Stage 1 (Data Integrity)", `Noun ID ${id} (${ko}) has no SemanticTags; the generator would use it as a generic object. Give it the tags of a similar unit: node select.js UPDATE SET 'tags=["place","location"]' WHERE "Id = ${id}"`);
 			}
 
 			// SemanticData Object validation

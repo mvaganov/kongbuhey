@@ -284,6 +284,33 @@ Rules that keep them exact:
 - UI tests that generate a lot run inside `quiet()` (stubs `prefetchSoon`, restores options), or background quiz building starves later
   steps' timers. Agents on a mounted folder run tests from a local copy (see `CLAUDE.md`).
 
+### Testing and bug-fixing tools (for agents)
+All sentence generation goes through one function, `generateSentencesForUnit` in `shared/sentence_adapter.js` (`webapp/selector.js`
+re-exports it). The tools differ in the options they pass, and options change the result: with none, every unit can fill a slot; fc2
+passes its own (`FC2Core.genOptions`: unlocked units only, names, slot bias, the "time to use it" queue), so its pools are smaller and
+some bad sentences appear only there. `test/golden_lib.js` has both samplers: `sampleSentences(id, seeds)` (plain) and
+`sampleSentences(id, seeds, 3, { game: true })` (fc2's options in a fresh game: core grammar + newest study group + the unit).
+Pick the tool by the question:
+- *Does this exact sentence come back, and what did the player see?* `node tools/triage_flags.js` reports every pending flag with its
+  reproduction in both samplers. A chat report goes into the inbox first: `node tools/triage_flags.js add "<ko>" --unit <id|korean>`.
+- *Which sentences match a pattern?* `node tools/exhaustive.js --match "<regex>" --id <ids> [--seeds N] [--game]` (or `--pos Noun`,
+  a Source name). Use it to find the pattern behind a report: a random subject or object makes the exact sentence rare. The dashboard
+  modes of `exhaustive.js` (no `--match`) call the engine directly and, with `--id`, also limit fillers to those ids: not the app's view.
+- *What does this player's game generate?* `node tools/save_inspect.js gen --unit <id> --show 20` replays a save (`local/GameSave_*.json`).
+- *What does a template slot produce?* `node tools/vs_tune.js gen <vs_id> 10 --slot <i>` and `slot <vs_id> <i> --check --ok`.
+- *What does play produce at scale?* `node tools/fc2_sim.js run --cards 300 --sentences <file.tsv>` (generator sentences first).
+- *Is it natural Korean?* `node tools/ko_check.js "<ko>"` (an LLM's second opinion; never a substitute for a fixture).
+A reported bad sentence, start to finish:
+1. `triage_flags.js add` (or the app's flag export in `flagged/`), then `triage_flags.js` to reproduce it.
+2. Find the cause and the pattern (`exhaustive.js --match`, `select.js --locate <ko>` for the unit's tags, `vs_tune.js` for a template).
+3. `triage_flags.js verdict <#> confirmed "<reason>"`, `triage_flags.js promote`, then give the fixture `forbiddenSubstrings` for the
+   pattern; a slot problem gets `vs_tune.js fixture <vs_id> <i> <unit> bad "<reason>"` instead.
+4. Fix data (`select.js UPDATE SET ...`; it reports rows matched and changed) or the rule, set the fixture `fixed`, run `node test.js`.
+   `test/golden_sentences_test.js` checks every flag fixture in both samplers. Changed generation output raises `]bench_baseline.txt`:
+   read its changed units, confirm each is explained by the change, then `node tools/flags.js resolve --reviewed "]bench_baseline.txt"`.
+Checks that stop known bug classes at the source: `test.js` Stage 1 refuses a noun with no SemanticTags (the generator would treat it as
+a generic object: "북쪽을 샀어요", 2026-12-05); `select.js` refuses a SemanticTags value that is not an array.
+
 ## 6. Performance record
 2026-11-22, Node on the dev laptop, owned = units 0..699, 3 sentences per card (current numbers: `node tools/bench_generation.js`).
 | | Before | After |

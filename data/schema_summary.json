@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-05T03:13:43.166Z",
+  "generatedAt": "2026-12-05T03:39:09.310Z",
   "totalUnits": 2158,
   "validVectorCount": 2158,
   "partsOfSpeech": [
@@ -1001,7 +1001,7 @@
     "purpose": 2,
     "motion_purpose": 1,
     "school": 4,
-    "concept": 91,
+    "concept": 92,
     "honorificVerb": 7,
     "snack": 2,
     "hobby": 4,
@@ -1010,7 +1010,7 @@
     "action_verb_only": 4,
     "currency": 7,
     "comparative": 1,
-    "economy": 7,
+    "economy": 8,
     "footwear": 8,
     "headwear": 6,
     "tool": 5,

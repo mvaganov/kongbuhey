@@ -55,6 +55,19 @@ try {
 	assert(a2[fnId][D.Source] === 'selecttest_b' && String(a2[fnId][D.SyntaxFrame]) === String(before[fnId][D.SyntaxFrame]) && a2.length === before.length,
 		'inline UPDATE SET edits the same unit again without damaging it');
 
+	// Inline UPDATE of a tag list (2026-12-05: tags=['x'] and tags=["x","y"] used to write [] and still report success)
+	const tagSet = (set, where) => select.execute(`UPDATE SET ${set} WHERE ${where}`, { dataFile: TMP });
+	const tagsOf = id => [...load().KR_EN_languageUnits[id][D.SemanticTags]];
+	let r3 = tagSet(`tags=['selecttest_a']`, `Id IN (${lineId}, ${fnId})`);
+	assert(r3.updated === 2 && r3.changed === 2 && tagsOf(lineId).join() === 'selecttest_a' && tagsOf(fnId).join() === 'selecttest_a', "SET tags=['a'] (single quotes) writes the tag to every matched row");
+	r3 = tagSet(`tags=["selecttest_a","selecttest_b"], Disambiguation='x, y'`, `Id = ${lineId}`);
+	assert(r3.changed === 1 && tagsOf(lineId).join() === 'selecttest_a,selecttest_b' && load().KR_EN_languageUnits[lineId][D.Disambiguation] === 'x, y', 'SET tags=["a","b"], col=\'x, y\': commas inside brackets and quotes do not split the clause');
+	r3 = tagSet(`tags=["selecttest_a","selecttest_b"]`, `Id = ${lineId}`);
+	assert(r3.updated === 1 && r3.changed === 0, 'setting the same value again matches 1 and changes 0 (the CLI says so)');
+	let threw = '';
+	try { tagSet(`tags='selecttest_a'`, `Id = ${lineId}`); } catch (e) { threw = e.message; }
+	assert(/SemanticTags needs an array/.test(threw) && tagsOf(lineId).join() === 'selecttest_a,selecttest_b', 'a tag value that is not an array is refused, not written as []');
+
 	// INSERT queues the new unit for only-list slots it could join (tools/only_expansion.js)
 	{
 		const TODO = path.join(os.tmpdir(), `select_test_todo_${process.pid}.json`);

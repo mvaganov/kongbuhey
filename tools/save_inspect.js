@@ -18,6 +18,12 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
                               What-ifs: --no-bias (no slot bias), --all-units (as if onlyOwned were off), --no-recent (no
                               recently-used penalty), --as-saved (without the always-unlocked units the app adds on load).
  *   fields                     what each backup field means (from fc2/store.js)
+ *
+ * Examples (a bad sentence the player saw: replay the game's generation from their save)
+ *   node tools/save_inspect.js gen --unit 2087 --show 20        # 20 sentences for one unit, exactly as the game builds them
+ *   node tools/save_inspect.js gen --cards 300 --top 10          # what a session of cards looks like: endings, templates, paths
+ *   node tools/save_inspect.js gen --unit 2087 --all-units --show 20   # the same as if "examples from unlocked units only" were off
+ *   node tools/save_inspect.js unit 북쪽                          # is it unlocked, how strong
  */
 require('./cli_help.js').exitWithHeaderHelp(__filename);
 const fs = require('fs');

@@ -78,6 +78,9 @@ Examples:
                  node select.js "INSERT INTO KR_EN_languageUnits (ko, en, pos, tags, ps, sd) VALUES ('삼각형', 'triangle', 'Noun', [\\"shape\\", \\"drawable\\"], 3, {\\"domain\\": \\"shape\\"})" --source class2021 --dry-run
   Inspect tag:   node select.js "SELECT Id, Korean WHERE SemanticTags CONTAINS 'food' LIMIT 10"
   Query JSON:    node select.js "SELECT Id, Korean, sd.domain, sd.polarity WHERE sd.domain = 'age'"
+  Set tags:      node select.js UPDATE SET 'tags=["direction","place","location"]' WHERE "Id IN (2087,2088,2089)" --dry-run
+                 (an array; the output says how many rows matched and how many changed. Copy the tags of a similar unit.)
+  Untagged nouns are generic objects to the generator ("북쪽을 샀어요"); node test.js Stage 1 names each one and refuses it.
 `);
 }
 
@@ -1522,22 +1525,16 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 function executeUpdateInline(setClause, whereClause, options = {}) {
 	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(options.dataFile || DATA_FILE_PATH);
 
-	// Parse SET clauses: Col = Val, Col2 = Val2...
+	// Parse SET clauses: Col = Val, Col2 = Val2... (commas inside quotes, [] or {} do not split: tags=["a","b"])
 	const assignments = [];
-	const setParts = setClause.split(/,(?=(?:[^'"]*['"][^'"]*['"])*[^'"]*$)/);
-	for (const part of setParts) {
-		const m = part.match(/^\s*([`'"]?[\w.-]+[`'"]?)\s*=\s*(.+)$/);
-		if (m) {
-			const col = normalizeColumnName(m[1]);
-			let val = m[2].trim();
-			if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
-				val = val.substring(1, val.length - 1);
-			} else if (!isNaN(val)) {
-				val = Number(val);
-			} else if ((val.startsWith('{') && val.endsWith('}')) || (val.startsWith('[') && val.endsWith(']'))) {
-				try { val = JSON.parse(val); } catch (_) { }
-			}
-			assignments.push({ col, val });
+	for (const part of splitSetClause(setClause)) {
+		const m = part.match(/^\s*([`'"]?[\w.-]+[`'"]?)\s*=\s*(.+)$/s);
+		if (m) assignments.push({ col: normalizeColumnName(m[1]), val: parseSetValue(m[2].trim()) });
+	}
+	for (const { col, val } of assignments) {
+		// A tag list must be an array: before 2026-12-05 a string here was written as [] and the UPDATE still said "Success".
+		if (col === 'SemanticTags' && !Array.isArray(val)) {
+			throw new Error(`SemanticTags needs an array, e.g. SET tags=["direction","place"] (got ${JSON.stringify(val)})`);
 		}
 	}
 
@@ -1551,11 +1548,12 @@ function executeUpdateInline(setClause, whereClause, options = {}) {
 	const unitIndices = getUnitLineIndices(lines);
 	const inlineRanges = getUnitLineRanges(lines);
 
-	let updatedCount = 0;
+	let updatedCount = 0, changedCount = 0;
 	const updatedIds = [];
 
 	KR_EN_languageUnits.forEach((unit, idx) => {
 		if (evaluateWhereClause(whereClause, unit, DATA_SCHEMA)) {
+			const before = formatUnitLine(unit, idx === unitIndices.length - 1);
 			for (const { col, val } of assignments) {
 				if (col === 'Id') continue;
 				const schemaIdx = DATA_SCHEMA[col];
@@ -1567,6 +1565,7 @@ function executeUpdateInline(setClause, whereClause, options = {}) {
 			const lineIdx = unitIndices[idx];
 			const isLast = (idx === unitIndices.length - 1);
 			lines[lineIdx] = formatUnitLine(unit, isLast);
+			if (lines[lineIdx] !== before) changedCount++;
 			collapseRange(lines, inlineRanges[idx]);
 			updatedCount++;
 			updatedIds.push(idx);
@@ -1577,7 +1576,34 @@ function executeUpdateInline(setClause, whereClause, options = {}) {
 		writeDataFile(lines, dataPath);
 	}
 
-	return { updated: updatedCount, updatedIds, dryRun: !!options.dryRun };
+	return { updated: updatedCount, changed: changedCount, updatedIds, dryRun: !!options.dryRun };
+}
+
+/** Split "a=1, b='x,y', tags=["p","q"], sd={"k":1}" at the commas outside quotes and brackets. */
+function splitSetClause(clause) {
+	const parts = [];
+	let cur = '', quote = null, depth = 0;
+	for (const ch of clause) {
+		if (quote) { if (ch === quote) quote = null; cur += ch; continue; }
+		if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+		if (ch === '[' || ch === '{') depth++;
+		if (ch === ']' || ch === '}') depth--;
+		if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
+		cur += ch;
+	}
+	if (cur.trim()) parts.push(cur);
+	return parts;
+}
+
+/** A SET value: 'text' / "text" -> string, number, [..] / {..} -> JSON (single-quoted arrays like ['a','b'] accepted). */
+function parseSetValue(val) {
+	if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) return val.substring(1, val.length - 1);
+	if (val !== '' && !isNaN(val)) return Number(val);
+	if ((val.startsWith('{') && val.endsWith('}')) || (val.startsWith('[') && val.endsWith(']'))) {
+		try { return JSON.parse(val); } catch (_) { /* try single quotes */ }
+		try { return JSON.parse(val.replace(/'([^'\\]*)'/g, '"$1"')); } catch (_) { /* leave as text */ }
+	}
+	return val;
 }
 
 // --- INSERT Execution ---
@@ -2074,9 +2100,12 @@ function runCli() {
 			}
 		} else if (result.updated !== undefined) {
 			// UPDATE output
+			const changed = result.changed !== undefined ? `, ${result.changed} changed` : '';
 			if (verbose || dryRun) {
-				console.log(`Success: Updated ${result.updated} unit(s) in ${path.basename(dataFile)}${result.inserted ? ` (inserted ${result.inserted})` : ''}${result.dryRun ? ' [DRY RUN]' : ''}.`);
+				console.log(`Success: Updated ${result.updated} unit(s) in ${path.basename(dataFile)}${changed}${result.inserted ? ` (inserted ${result.inserted})` : ''}${result.dryRun ? ' [DRY RUN]' : ''}.`);
 			}
+			// Always say when nothing changed: a matched row that keeps its text means the SET value had no effect (or was already set).
+			if (result.changed === 0 && result.updated > 0) console.error(`Note: ${result.updated} unit(s) matched, 0 changed: the values were already set (nothing written).`);
 		} else if (result.inserted !== undefined) {
 			// INSERT output
 			if (verbose || dryRun) {

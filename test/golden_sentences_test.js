@@ -45,11 +45,13 @@ const vsTune = require('../tools/vs_tune.js');
 const allFixtures = loadFixtures();
 const fixtures = allFixtures.filter(fx => !vsTune.isSlotFixture(fx));
 const slotFixtures = allFixtures.filter(fx => vsTune.isSlotFixture(fx));
-console.log(`\n--- ${fixtures.length} flag fixture(s), ${SEEDS} seeds each ---`);
+console.log(`\n--- ${fixtures.length} flag fixture(s), ${SEEDS} seeds each, sampled plain and with fc2's own options ---`);
+// Plain (no options: every unit can fill a slot) and game (golden_lib gameOptions: unlocked units only, names, slot bias), because a
+// bad sentence the player saw may need the game's smaller pools to appear. A fixture fails if either sample reproduces it.
 const cache = new Map();
 let openCount = 0;
 for (const fx of fixtures) {
-	if (!cache.has(fx.targetUnitId)) cache.set(fx.targetUnitId, sampleSentences(fx.targetUnitId, SEEDS));
+	if (!cache.has(fx.targetUnitId)) cache.set(fx.targetUnitId, [...sampleSentences(fx.targetUnitId, SEEDS), ...sampleSentences(fx.targetUnitId, SEEDS, 3, { game: true })]);
 	const hits = findViolations(fx, cache.get(fx.targetUnitId));
 	const label = `${fx.id} [unit ${fx.targetUnitId}] ${fx.reason || ''}`.trim();
 	if (fx.status === 'open') {
@@ -58,6 +60,24 @@ for (const fx of fixtures) {
 	} else {
 		assert(hits.length === 0, `${label}${hits.length ? ` -> e.g. seed ${hits[0].seed}: ${hits[0].ko}` : ''}`);
 	}
+}
+
+// --- Bug-hunting CLIs (architecture.md section 5, "Testing and bug-fixing tools") -------------------------------------------
+{
+	const { spawnSync } = require('child_process'), os = require('os'), fs = require('fs'), path = require('path');
+	const run = (args, env = {}) => spawnSync(process.execPath, args, { cwd: path.resolve(__dirname, '..'), encoding: 'utf8', env: { ...process.env, ...env } });
+	const m = run(['tools/exhaustive.js', '--match', '.', '--id', String(probeUnit), '--seeds', '2', '--game']);
+	assert(m.status === 0 && /\[match\] \/\.\/ over 1 unit\(s\), 2 seeds each, game options/.test(m.stdout) && /^#\d+ .+\tseed \d [VG]\t/m.test(m.stdout),
+		'exhaustive.js --match prints matching sentences with unit, seed and V/G (game options)');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'triage_')), env = { TRIAGE_DIR: dir, TRIAGE_SEEDS: '2' };
+	const a = run(['tools/triage_flags.js', 'add', '테스트 문장입니다.', '--unit', String(probeUnit), '--note', 'golden test'], env);
+	const inbox = JSON.parse(fs.readFileSync(path.join(dir, 'flags-chat.json'), 'utf8'));
+	assert(a.status === 0 && inbox.items.length === 1 && inbox.items[0].targetUnitId === probeUnit, 'triage_flags.js add writes a chat report into the inbox (TRIAGE_DIR)');
+	const amb = run(['tools/triage_flags.js', 'add', 'x', '--unit', '에'], env);
+	assert(amb.status === 1 && /ambiguous/.test(amb.stderr), 'triage_flags.js add --unit 에: ambiguous between the sense-labelled units, asks for the id');
+	const rep = run(['tools/triage_flags.js'], env);
+	assert(rep.status === 0 && /reproducible: plain (YES|no).* · game (YES|no)/.test(rep.stdout), 'triage report shows reproduction in both samplers');
+	fs.rmSync(dir, { recursive: true, force: true });
 }
 
 // --- Slot fixtures (tools/vs_tune.js fixture): exact, no sampling ----------------------------------

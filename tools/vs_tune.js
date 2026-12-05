@@ -121,6 +121,12 @@ LOOSENING LOOP: see "Verified-sentence tuning workflow" in handoff.md. In short,
   show -> tags <id> <i> -X --dry-run -> read every OK sentence -> keep (rerun without --dry-run) or try another tag.
   The game varies ONE slot at a time with the rest fixed, so judge each slot against the fixed original context.
   No tag split works -> a rule; no rule kind can express it -> a gap rule with a class.
+
+EXAMPLES (a bad sentence from a verified template: find the slot, then tighten it)
+  node tools/vs_tune.js gen vs_34 10 --slot 3                # what slot 3 produces when it varies alone (as the game does)
+  node tools/vs_tune.js slot vs_34 3 --check --ok           # every word that fits slot 3, realized in the sentence
+  node tools/vs_tune.js rule-add vs_34 '{"slot":3,"kind":"only","ids":[1751]}'   # lock the slot (prints pool before -> after)
+  node tools/vs_tune.js fixture vs_34 3 2087 bad "속초 is east of Seoul"        # a slot fixture so it never comes back
 `;
 
 // ---------------------------------------------------------------- gap classes (closed list)

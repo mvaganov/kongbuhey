@@ -70,12 +70,24 @@ OPTIONS:
   -o, --output <filename>Output file
   -h, --help             Show this help message
 
+PATTERN SEARCH (bug hunting; a different mode: prints matching sentences only, no dashboard):
+  --match <regex>        Sample each in-scope unit (--id/--range/--pos/sources) and print the sentences that match <regex>
+                         (JavaScript syntax, Hangul fine), with seed, V (verified template) / G (generator) and the unit
+  --seeds <n>            Seeds per unit for --match (default 30; 3 sentences per seed, seedOffset = seed, as the app does)
+  --game                 With --match: fc2's own options in a fresh game (unlocked units only, names, slot bias;
+                         test/golden_lib.js gameOptions) instead of none. Bad sentences can need the game's smaller pools.
+  --match uses shared/sentence_adapter.js (the app's path). The dashboard modes call the engine directly, and with --id they
+  also limit the filler words to those ids, so they do not show what the app shows.
+
 EXAMPLES:
   node tools/exhaustive.js                     # Test full curriculum (both engines)
   node tools/exhaustive.js SUOBI01             # Scope to source SUOBI01
   node tools/exhaustive.js --id 361            # Test unit ID 361 (이, teeth)
   node tools/exhaustive.js --pos Adverb        # Test all Adverb units
   node tools/exhaustive.js --range 0-40        # Test units in ID range 0..40
+  node tools/exhaustive.js --match "쪽(을|이) (사|샀|팔|많)" --id 2087,2088,2089 --seeds 40   # is a direction bought or counted?
+  node tools/exhaustive.js --match "을 (샀|팔)" --pos Noun --seeds 5 --game   # every noun, game options: what gets bought or sold
+  node tools/exhaustive.js --match "." --id 1295 --seeds 10              # just list sentences for one unit (app path)
 `);
 }
 
@@ -90,6 +102,7 @@ let cliSeed = null;
 let showEnglishTranslations = "all";
 let sentenceCount = 3;
 let outputFile = undefined;
+let matchRe = null, matchSeeds = 30, matchGame = false;
 
 function showEnglishTranslationsTokenParse(val) {
 	switch (val.toLowerCase()) {
@@ -157,6 +170,9 @@ if (process.argv.length > 2) {
 			modeOnlyLegacy = true;
 			continue;
 		}
+		if (arg === '--match') { matchRe = new RegExp(process.argv[++i]); continue; }
+		if (arg === '--seeds') { matchSeeds = parseInt(process.argv[++i], 10) || 30; continue; }
+		if (arg === '--game') { matchGame = true; continue; }
 		if (arg === '--pos') {
 			targetPosFilter = process.argv[++i];
 			continue;
@@ -229,6 +245,31 @@ if (requestedTags) {
 
 if (targetPosFilter) {
 	inScopeUnits = inScopeUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === targetPosFilter);
+}
+
+// --- Pattern search (--match): the app's generation path, matching sentences only, then exit ---
+if (matchRe) {
+	const adapter = require('../shared/sentence_adapter.js');
+	const golden = matchGame ? require('../test/golden_lib.js') : null;
+	const units = inScopeUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] !== 'Alias');
+	let total = 0, hits = 0;
+	console.log(`[match] /${matchRe.source}/ over ${units.length} unit(s), ${matchSeeds} seeds each, ${matchGame ? 'game options (fresh game)' : 'no options'}`);
+	for (const u of units) {
+		const id = u[DATA_SCHEMA.Id], seen = new Map();
+		for (let s = 1; s <= matchSeeds; s++) {
+			setRandomSeed(s);
+			let list = [];
+			try { list = Array.from(adapter.generateSentencesForUnit(id, 3, { ...(golden ? golden.gameOptions(id) : {}), seedOffset: s % 997 })); } catch (_) { /* no sentences */ }
+			for (const x of list) {
+				total++;
+				const ko = String(x.ko || '').trim();
+				if (matchRe.test(ko) && !seen.has(ko)) seen.set(ko, `seed ${s} ${x.isVerifiedStructure ? 'V' : 'G'}`);
+			}
+		}
+		for (const [ko, where] of seen) { hits++; console.log(`#${id} ${u[DATA_SCHEMA.Korean]}\t${where}\t${ko}`); }
+	}
+	console.log(`[match] ${hits} distinct matching sentence(s) in ${total} generated`);
+	process.exit(0);
 }
 
 // --- Tracking State ---

@@ -29,12 +29,32 @@ const { generateSentencesForUnit } = require('../webapp/selector.js');
 
 const FIXTURE_PATH = path.resolve(__dirname, 'golden_sentences.json');
 
-/** Mirrors how the UI generates: random seedOffset in [0, 997), batch of `count`. Deterministic per seed. */
-function sampleSentences(unitId, seeds, count = 3) {
+let gameCore = null;
+/**
+ * The options fc2 itself passes for unitId (FC2Core.genOptions: examples from unlocked units only, names, slot bias, the "time to
+ * use it" queue), in a fresh simulated game (core grammar + the newest study group, what a new player owns) with unitId unlocked.
+ * The plain sampler passes no options, so every unit can fill a slot; a bug that needs the game's smaller pools shows up only here.
+ */
+function gameOptions(unitId) {
+	if (!gameCore) {
+		const sim = require('../tools/fc2_sim.js'), s = sim.createSim({ seed: 1 });
+		s.addCustomNames(); s.core.newGame(false);
+		gameCore = s.core;
+	}
+	const base = gameCore.g.owned;
+	gameCore.g.owned = base.includes(unitId) ? base : [...base, unitId];
+	try { return gameCore.genOptions(unitId); } finally { gameCore.g.owned = base; }
+}
+
+/**
+ * Mirrors how the UI generates: random seedOffset in [0, 997), batch of `count`. Deterministic per seed.
+ * opts.game: with fc2's own options (gameOptions) instead of none.
+ */
+function sampleSentences(unitId, seeds, count = 3, opts = {}) {
 	const out = [];
 	for (let s = 1; s <= seeds; s++) {
 		korean.setRandomSeed(s);
-		const batch = generateSentencesForUnit(unitId, count, { seedOffset: s % 997 });
+		const batch = generateSentencesForUnit(unitId, count, { ...(opts.game ? gameOptions(unitId) : {}), seedOffset: s % 997 });
 		for (const sent of batch) out.push({ seed: s, ko: String(sent.ko || '').trim() });
 	}
 	return out;
@@ -58,4 +78,4 @@ function loadFixtures(file = FIXTURE_PATH) {
 	return JSON.parse(fs.readFileSync(file, 'utf8')).fixtures || [];
 }
 
-module.exports = { FIXTURE_PATH, sampleSentences, findViolations, loadFixtures };
+module.exports = { FIXTURE_PATH, sampleSentences, gameOptions, findViolations, loadFixtures };

@@ -30,6 +30,11 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *          --strict (exit 1 when any check below failed)
  * Checks on every generated sentence: sentence_validator.validateSentenceString errors (time word vs tense, ...), 씨 on a non-name.
  * Checks on the state after every action: coins >= 0, scores and stars in range, owned ids unique and real, xp below the next level.
+ *
+ * Examples (sentence QA during simulated play)
+ *   node tools/fc2_sim.js run --cards 300 --days 3 --sentences local/sim/sentences.tsv   # every distinct sentence, generator ones first
+ *   node tools/fc2_sim.js run --cards 300 --strict                     # exit 1 if a sentence or state check failed
+ *   node tools/fc2_sim.js step --do "study y2u2,y2u3; card"              # one card of two study groups, highlight in [brackets]
  */
 require('./cli_help.js').exitWithHeaderHelp(__filename);
 const fs = require('fs');
