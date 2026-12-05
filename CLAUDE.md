@@ -50,7 +50,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `ingest.js`: curriculum ingestion pipeline for a passage or `--text`.
 - `verify_sentences_cli.js`: interactive per-unit review of generated verified sentences.
 - `schema_analysis.js`: data.js taxonomy report; generates `data/schema_summary.json`.
-- `data/verified_sentences.js --locate`: find templates.
+- `verify_sentences_cli.js`: verified templates: `--locate` (line ranges), `--find`, `--list`, `--status`, `<unitId> <seed>`, the verification loop.
 - `tools/vs_tune.js`: verified-sentence templates: slot tags and rules, gaps, slot fixtures, `fixtures --unsure` (native-speaker
   review list, written to `local/native_review.txt`), `human <gid> right|wrong` to record the answers.
 - `tools/triage_flags.js`: "⚐ Bad sentence" flags -> golden fixtures.
@@ -80,7 +80,7 @@ A PreToolUse hook (`.claude/hooks/guard-big-reads.js`) rejects whole-file reads;
 - Look up units: `node select.js --help` (first ~100 lines), then `node select.js --locate <id|korean>`.
 - Change language units through `select.js` UPDATE/INSERT (they validate). Hand-edit rows when changes don't require schema validation.
 - Schema or column changes: write a short node codemod script, run it, show the diff stat. Ask before changing `DATA_SCHEMA` columns.
-- Templates: `node data/verified_sentences.js --locate ...`, then Read a small range.
+- Templates: `node verify_sentences_cli.js --locate ...` (line ranges in `data/verified_sentences.js`), then Read a small range.
 
 ## Flag-review loop (how sentence quality improves)
 The app has a "⚐ Bad sentence" button; "⬇ Flags" exports JSON into `flagged/` (gitignored inbox).

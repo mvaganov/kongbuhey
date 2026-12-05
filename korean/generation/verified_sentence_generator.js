@@ -2756,7 +2756,12 @@ function generateSentenceFromTemplate(templateOrId, options = {}) {
 			} else {
 				// Slot is selected for variation (or varyMode is 'all')
 				isVariedSlot = true;
-				if (targetUnitId !== null && sIdx === targetSlotIndex && units[targetUnitId] && units[targetUnitId][DATA_SCHEMA.PartofSpeech] === slot.pos) {
+				// options.forcedUnits { slotIndex: unitId }: realize exactly this combination (tools/exhaustive.js --permute enumerates
+				// every combination of the slot pools). Opt-in: no caller in the app passes it.
+				const forcedId = options.forcedUnits ? options.forcedUnits[sIdx] : undefined;
+				if (typeof forcedId === 'number' && units[forcedId]) {
+					chosenUnit = units[forcedId];
+				} else if (targetUnitId !== null && sIdx === targetSlotIndex && units[targetUnitId] && units[targetUnitId][DATA_SCHEMA.PartofSpeech] === slot.pos) {
 					const tUnit = units[targetUnitId];
 					const reqTags = Array.isArray(slot.tags) ? slot.tags : [];
 					// In the slot's pool = eligible (covers allow rules and the original word); the tag test is kept for

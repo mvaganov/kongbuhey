@@ -137,6 +137,12 @@ const DAILY_HABIT_ADVERBS = HC.ARG_DAILY_HABIT_ADVERBS;
 // Every candidate stays possible; steering only narrows to preferred units and redraws a pick that slotBias.reject flags.
 let pickSteering = null;
 function setPickSteering(steering) { const prev = pickSteering; pickSteering = steering || null; return prev; }
+/**
+ * Choice-point recorder (tools/exhaustive.js --pools): fn(pool, chosen) is called for every pickRandom with the final pool and the
+ * pick, so a tool can list what the generator could have chosen at each step. Opt-in and null in the app; returns the previous one.
+ */
+let pickRecorder = null;
+function setPickRecorder(fn) { const prev = pickRecorder; pickRecorder = fn || null; return prev; }
 
 function pickRandom(arr, seedOffset = null, options = null) {
 	if (!arr || arr.length === 0) return null;
@@ -181,6 +187,7 @@ function pickRandom(arr, seedOffset = null, options = null) {
 		const retries = typeof st.slotBias.retries === 'number' ? st.slotBias.retries : 2;
 		for (let a = 1; a <= retries && pool.length > 1 && st.slotBias.reject(chosen); a++) chosen = draw(a);
 	}
+	if (pickRecorder) pickRecorder(pool, chosen);
 	return chosen;
 }
 
@@ -758,6 +765,7 @@ function selectAdverbUnit(isDescriptive, polarity, options = {}, targetId = null
 
 const argumentConcordExports = {
 	pickRandom,
+	setPickRecorder,
 	setPickSteering,
 	filterBySet,
 	getAllUnitsOfPos,

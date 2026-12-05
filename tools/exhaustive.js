@@ -79,6 +79,27 @@ PATTERN SEARCH (bug hunting; a different mode: prints matching sentences only, n
   --match uses shared/sentence_adapter.js (the app's path). The dashboard modes call the engine directly, and with --id they
   also limit the filler words to those ids, so they do not show what the app shows.
 
+TEMPLATE PERMUTATIONS (deterministic; every combination instead of a random sample):
+  --permute              Every combination of the verified templates' slot pools (the pools the game and vs_tune.js use).
+                         Templates in data order, the last slot changing fastest: combination #k is computed directly, so
+                         a range costs only its own size. Each line: #k, template, unit id per slot, ok | INVALID <reason>, Korean.
+                         INVALID = the validator rejects it (the game never shows it; a pool may be too broad).
+                         ok but wrong Korean = a bug to flag (triage_flags.js add) or a slot to tighten (vs_tune.js).
+  --from <k>             First combination to print (default 0)      --count <n>   How many lines to print (default 50)
+  --total                Only count: the size of the space and its 10 largest templates (pool sizes per slot)
+  --template <id,...>    Only these templates          --id <unit,...>  Only combinations that contain one of these units
+  --save <file>          Only units unlocked in that fc2 backup (local/GameSave_*.json); a template is skipped when a slot has none
+  --fix <i=U,...>        Hold slot i to unit U          --vary <i,...>   Vary only these slots (the rest keep the original word)
+  --invalid              Print only INVALID combinations;  --match <regex> filters the printed Korean too
+  Real time: about 10 ms per combination. The whole space is about 290,000 (about 9,000 with one player's unlocked units).
+
+GENERATOR CHOICE POINTS (the fallback generator, "G" sentences; templates: --permute):
+  --pools                For each --id unit: every choice the generator made over --seeds seeds (pickRandom call sites,
+                         with file:line), the pool size, the units in it and how often each was picked. A wrong word in a
+                         pool ("objects of 사다/팔다: 북쪽") shows here before any sentence does.
+  --show <n>             Pool members to list per choice point (default 30; 0 = none)
+  --game | --save <file> The game's options (a fresh game | that player's game) instead of none
+
 EXAMPLES:
   node tools/exhaustive.js                     # Test full curriculum (both engines)
   node tools/exhaustive.js SUOBI01             # Scope to source SUOBI01
@@ -88,6 +109,13 @@ EXAMPLES:
   node tools/exhaustive.js --match "쪽(을|이) (사|샀|팔|많)" --id 2087,2088,2089 --seeds 40   # is a direction bought or counted?
   node tools/exhaustive.js --match "을 (샀|팔)" --pos Noun --seeds 5 --game   # every noun, game options: what gets bought or sold
   node tools/exhaustive.js --match "." --id 1295 --seeds 10              # just list sentences for one unit (app path)
+  node tools/exhaustive.js --permute --total                              # how big is the template space?
+  node tools/exhaustive.js --permute --save local/GameSave_20261205.json --from 4000 --count 200   # a range of one player's space
+  node tools/exhaustive.js --permute --id 2087 --count 100                # every template sentence that contains 북쪽
+  node tools/exhaustive.js --permute --template vs_80 --invalid --count 20   # which combinations the validator rejects
+  node tools/exhaustive.js --permute --template vs_34 --fix 4=213         # hold a slot, vary the rest
+  node tools/exhaustive.js --pools --id 2087 --seeds 20                   # 북쪽's verb, adjective and subject pools
+  node tools/exhaustive.js --pools --id 2087 --save local/GameSave_20261205.json   # the same with one player's unlocked units
 `);
 }
 
@@ -103,6 +131,10 @@ let showEnglishTranslations = "all";
 let sentenceCount = 3;
 let outputFile = undefined;
 let matchRe = null, matchSeeds = 30, matchGame = false;
+let pools = false, poolShow = 30;
+let permute = false, permTemplates = null, permSave = null, permFrom = 0, permCount = 50, permTotal = false, permInvalid = false;
+const permFix = new Map();
+let permVary = null;
 
 function showEnglishTranslationsTokenParse(val) {
 	switch (val.toLowerCase()) {
@@ -171,6 +203,17 @@ if (process.argv.length > 2) {
 			continue;
 		}
 		if (arg === '--match') { matchRe = new RegExp(process.argv[++i]); continue; }
+		if (arg === '--permute') { permute = true; continue; }
+		if (arg === '--pools') { pools = true; continue; }
+		if (arg === '--show') { poolShow = Math.max(0, parseInt(process.argv[++i], 10) || 0); continue; }
+		if (arg === '--template') { permTemplates = new Set(process.argv[++i].split(',').map(x => x.trim())); continue; }
+		if (arg === '--save') { permSave = process.argv[++i]; continue; }
+		if (arg === '--from') { permFrom = Math.max(0, parseInt(process.argv[++i], 10) || 0); continue; }
+		if (arg === '--count') { permCount = Math.max(0, parseInt(process.argv[++i], 10) || 0); continue; }
+		if (arg === '--total') { permTotal = true; continue; }
+		if (arg === '--invalid') { permInvalid = true; continue; }
+		if (arg === '--fix') { for (const kv of process.argv[++i].split(',')) { const [k, v] = kv.split('='); permFix.set(Number(k), Number(v)); } continue; }
+		if (arg === '--vary') { permVary = new Set(process.argv[++i].split(',').map(Number)); continue; }
 		if (arg === '--seeds') { matchSeeds = parseInt(process.argv[++i], 10) || 30; continue; }
 		if (arg === '--game') { matchGame = true; continue; }
 		if (arg === '--pos') {
@@ -245,6 +288,140 @@ if (requestedTags) {
 
 if (targetPosFilter) {
 	inScopeUnits = inScopeUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === targetPosFilter);
+}
+
+// --- Generator choice points (--pools): what the generator could pick at each step for a unit ---
+if (pools) {
+	runPools();
+	process.exit(0);
+}
+
+/** Options for a unit as the game passes them: --save <file> (that game), --game (a fresh game), else none (every unit). */
+function gameOptionsFor(id) {
+	if (permSave) {
+		if (!gameOptionsFor.core) {
+			const sim = require('./fc2_sim.js'), sm = sim.createSim({ seed: 1 });
+			sim.loadInto(sm, require('fs').readFileSync(permSave, 'utf8'));
+			gameOptionsFor.core = sm.core;
+		}
+		const core = gameOptionsFor.core, base = core.g.owned;
+		core.g.owned = base.includes(id) ? base : [...base, id];
+		try { return core.genOptions(id); } finally { core.g.owned = base; }
+	}
+	return matchGame ? require('../test/golden_lib.js').gameOptions(id) : {};
+}
+
+/**
+ * For each in-scope unit (--id), generates its sentences over --seeds seeds as the app does and records every pickRandom (the
+ * generator's choice points: argument_concord.setPickRecorder): the calling function, the pool's size range, the units (or values) in
+ * it and how often each was picked. A wrong word in a pool ("objects of 사다: ... 북쪽") shows here before any sentence does.
+ * Verified-template slots are not listed (see --permute); this is the fallback generator ("G" sentences).
+ */
+function runPools() {
+	const ac = require('../korean/concord/argument_concord.js'), adapter = require('../shared/sentence_adapter.js');
+	const units = inScopeUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] !== 'Alias');
+	if (units.length > 20) { console.log(`[pools] ${units.length} units in scope: narrow it with --id (pools print per unit)`); return; }
+	const label = x => Array.isArray(x) ? `${x[DATA_SCHEMA.Korean]}#${x[DATA_SCHEMA.Id]}` : (x && typeof x === 'object' ? JSON.stringify(x).slice(0, 40) : String(x));
+	for (const u of units) {
+		const id = u[DATA_SCHEMA.Id], sites = new Map();
+		let g = 0, v = 0;
+		const examples = [];
+		ac.setPickRecorder((pool, chosen) => {
+			const frame = (new Error().stack.split('\n')[3] || '').trim().replace(/^at /, '');
+			const m = /^(\S+) \((?:.*[\\/])?([^\\/]+):(\d+):\d+\)$/.exec(frame);
+			const site = m ? `${m[1]} (${m[2]}:${m[3]})` : frame;
+			const e = sites.get(site) || { n: 0, min: Infinity, max: 0, members: new Map(), picked: new Map() };
+			e.n++; e.min = Math.min(e.min, pool.length); e.max = Math.max(e.max, pool.length);
+			for (const x of pool) e.members.set(label(x), (e.members.get(label(x)) || 0));
+			if (chosen !== null && chosen !== undefined) e.picked.set(label(chosen), (e.picked.get(label(chosen)) || 0) + 1);
+			sites.set(site, e);
+		});
+		try {
+			for (let sd = 1; sd <= matchSeeds; sd++) {
+				setRandomSeed(sd);
+				let list = [];
+				try { list = Array.from(adapter.generateSentencesForUnit(id, 3, { ...gameOptionsFor(id), seedOffset: sd % 997 })); } catch (_) { /* none */ }
+				for (const x of list) { if (x.isVerifiedStructure) v++; else { g++; if (examples.length < 3 && !examples.includes(x.ko)) examples.push(x.ko); } }
+			}
+		} finally { ac.setPickRecorder(null); }
+		console.log(`\n[pools] #${id} ${u[DATA_SCHEMA.Korean]} (${u[DATA_SCHEMA.PartofSpeech]}): ${matchSeeds} seeds, ${g} generator + ${v} template sentences, ${sites.size} choice point(s); ${permSave ? `options of ${permSave}` : matchGame ? 'game options (fresh game)' : 'no options'}`);
+		if (examples.length) console.log(`  e.g. ${examples.join(' | ')}`);
+		for (const [site, e] of [...sites].sort((a, b) => b[1].n - a[1].n)) {
+			const members = [...e.members.keys()], picked = [...e.picked].sort((a, b) => b[1] - a[1]);
+			console.log(`  ${site}: ${e.n} pick(s), pool ${e.min === e.max ? e.min : `${e.min}-${e.max}`}${members.length > e.max ? ` (${members.length} distinct over all picks)` : ''}`);
+			console.log(`    picked: ${picked.slice(0, 12).map(([k, n]) => `${k} x${n}`).join(', ')}${picked.length > 12 ? ` (+${picked.length - 12})` : ''}`);
+			if (poolShow) console.log(`    pool:   ${members.slice(0, poolShow).join(' ')}${members.length > poolShow ? ` ... (+${members.length - poolShow}; --show N)` : ''}`);
+		}
+	}
+}
+
+// --- Template permutations (--permute): every combination of verified-template slot pools, in a fixed order ---
+if (permute) {
+	runPermute();
+	process.exit(0);
+}
+
+/**
+ * Enumerates verified-template sentences deterministically. The space is, per template, the product of its slot pools
+ * (vg.getSlotCandidates, the same pools the game and tools/vs_tune.js use); templates follow data order and, inside one, the last
+ * slot changes fastest (mixed radix), so combination #k is computed directly and --from K costs nothing. Constraints shrink the
+ * pools before counting: --save (unlocked units only; a slot with none makes the template unusable, as in the game), --template,
+ * --id (only combinations that contain one of these units: that unit is fixed in each slot that can take it), --fix i=U, --vary.
+ */
+function runPermute() {
+	const vg = require('../korean/generation/verified_sentence_generator.js');
+	const owned = permSave ? new Set((JSON.parse(require('fs').readFileSync(permSave, 'utf8')).game || {}).owned || []) : null;
+	const ids = requestedTags && requestedTags._ids && requestedTags._ids.size ? [...requestedTags._ids] : null;
+	const spaces = [];   // { t, pools: [[unitId...]...], size, note }
+	let unusable = 0;
+	for (const t of vg.getVerifiedTemplatesShared()) {
+		if (permTemplates && !permTemplates.has(t.id)) continue;
+		const base = t.slots.map((slot, i) => {
+			const orig = typeof slot.originalUnitId === 'number' ? [slot.originalUnitId] : [];
+			if (permVary && !permVary.has(i)) return orig;
+			if (permFix.has(i)) return [permFix.get(i)];
+			let pool = vg.getSlotCandidates(slot).candidates.map(u => u[DATA_SCHEMA.Id]).sort((a, b) => a - b);
+			if (!pool.length) pool = orig;
+			if (owned) pool = pool.filter(u => owned.has(u));
+			return pool;
+		});
+		if (base.some(p => !p.length)) { unusable++; continue; }
+		const subspaces = ids ? base.flatMap((p, i) => ids.filter(u => p.includes(u)).map(u => ({ pools: base.map((q, j) => (j === i ? [u] : q)), note: `#${u} in slot ${i}` }))) : [{ pools: base, note: '' }];
+		for (const sp of subspaces) spaces.push({ t, pools: sp.pools, note: sp.note, size: sp.pools.reduce((n, p) => n * p.length, 1) });
+	}
+	const total = spaces.reduce((n, sp) => n + sp.size, 0);
+	console.log(`[permute] ${spaces.length} template space(s), ${total} combination(s)${owned ? `, unlocked units of ${permSave} only` : ''}; ${unusable} template(s) skipped (a slot with no candidate)`);
+	if (permTotal) {
+		for (const sp of spaces.slice().sort((a, b) => b.size - a.size).slice(0, 10)) console.log(`  ${sp.t.id}${sp.note ? ` (${sp.note})` : ''}: ${sp.size} = ${sp.pools.map(p => p.length).join(' x ')}`);
+		return;
+	}
+	let k = 0, printed = 0, scanned = 0, bad = 0;
+	for (const sp of spaces) {
+		if (k + sp.size <= permFrom) { k += sp.size; continue; }
+		for (let local = Math.max(0, permFrom - k); local < sp.size; local++) {
+			if (printed >= permCount) break;
+			const choice = [];
+			let r = local;
+			for (let i = sp.pools.length - 1; i >= 0; i--) { const n = sp.pools[i].length; choice[i] = sp.pools[i][r % n]; r = Math.floor(r / n); }
+			const forcedUnits = {};
+			choice.forEach((u, i) => { if (typeof u === 'number') forcedUnits[i] = u; });
+			const res = vg.generateSentenceFromTemplate(sp.t, { varyMode: 'all', forcedUnits });
+			scanned++;
+			const errs = res && res.validation && res.validation.errors ? res.validation.errors : [];
+			const ok = Boolean(res && res.ok), msg = errs[0] ? String(errs[0].message || '') : String((res && res.message) || '');
+			// an invalid result has no ko; the validator quotes the sentence it rejected
+			const ko = (res && res.ko) || ((/"([^"]+)"/.exec(msg) || [])[1] || '');
+			if (!ok) bad++;
+			const why = ok ? 'ok' : `INVALID ${errs[0] && errs[0].code ? errs[0].code + ': ' : ''}${msg.replace(/\s*in: ".*$/, '').slice(0, 90)}`;
+			if ((!permInvalid || !ok) && (!matchRe || matchRe.test(ko))) {
+				console.log(`#${k + local}\t${sp.t.id}\t${choice.join(',')}\t${why}\t${ko}`);
+				printed++;
+			}
+		}
+		k += sp.size;
+		if (printed >= permCount) break;
+	}
+	console.log(`[permute] printed ${printed}, realized ${scanned} from #${permFrom} (${bad} invalid); resume with --from ${permFrom + scanned}`);
 }
 
 // --- Pattern search (--match): the app's generation path, matching sentences only, then exit ---

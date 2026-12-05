@@ -78,6 +78,19 @@ for (const fx of fixtures) {
 	const rep = run(['tools/triage_flags.js'], env);
 	assert(rep.status === 0 && /reproducible: plain (YES|no).* · game (YES|no)/.test(rep.stdout), 'triage report shows reproduction in both samplers');
 	fs.rmSync(dir, { recursive: true, force: true });
+	// --permute: deterministic combinations; #k is the same whether reached from #0 or by --from k
+	const p0 = run(['tools/exhaustive.js', '--permute', '--template', 'vs_34', '--count', '4']);
+	const rows = p0.stdout.split('\n').filter(l => /^#\d+\tvs_34\t/.test(l));
+	const p2 = run(['tools/exhaustive.js', '--permute', '--template', 'vs_34', '--from', '2', '--count', '1']);
+	assert(p0.status === 0 && /\[permute\] 1 template space\(s\), 4 combination\(s\)/.test(p0.stdout) && rows.length === 4 && new Set(rows.map(r => r.split('\t')[4])).size === 4,
+		'exhaustive.js --permute: vs_34 has 4 combinations (slot 4 x4, slot 3 locked to 동쪽), each realized differently');
+	assert(p2.stdout.split('\n').find(l => l.startsWith('#2\t')) === rows[2] && /resume with --from 3/.test(p2.stdout), '--from 2 --count 1 prints exactly combination #2 and the resume point');
+	const pid = run(['tools/exhaustive.js', '--permute', '--id', '2087', '--total']);
+	assert(/combination\(s\)/.test(pid.stdout) && !/vs_34/.test(pid.stdout), '--permute --id 2087: 북쪽 is not a combination of vs_34 (slot fixtures g521-g523)');
+	// --pools: the generator's choice points for a unit, with pool members (a wrong word in a pool shows here first)
+	const pl = run(['tools/exhaustive.js', '--pools', '--id', '1295', '--seeds', '3', '--show', '20']);
+	assert(pl.status === 0 && /selectActionVerbForNoun \(argument_concord\.js:\d+\): \d+ pick\(s\), pool \d+/.test(pl.stdout) && !/사다#150|팔다#1015/.test(pl.stdout),
+		'exhaustive.js --pools: 공과금 lists its verb pool (choice point with file:line), and 사다/팔다 are not in it');
 }
 
 // --- Slot fixtures (tools/vs_tune.js fixture): exact, no sampling ----------------------------------

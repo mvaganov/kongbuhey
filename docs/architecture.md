@@ -297,6 +297,14 @@ Pick the tool by the question:
 - *Which sentences match a pattern?* `node tools/exhaustive.js --match "<regex>" --id <ids> [--seeds N] [--game]` (or `--pos Noun`,
   a Source name). Use it to find the pattern behind a report: a random subject or object makes the exact sentence rare. The dashboard
   modes of `exhaustive.js` (no `--match`) call the engine directly and, with `--id`, also limit fillers to those ids: not the app's view.
+- *Everything a template can say, not a sample?* `node tools/exhaustive.js --permute [--save <backup>] [--id <unit>] [--template <vs>]
+  --from <k> --count <n>`: every combination of the slot pools in a fixed order; #k is computed directly, so any range is cheap
+  (`--total` sizes the space: ~290,000 in all, ~9,000 for one player's unlocked units, ~10 ms each). Random seeds miss combinations
+  because a seed moves every slot together (`pool[(seedOffset + slot*13) % n]`); this does not. The generator option behind it,
+  `forcedUnits` in `generateSentenceFromTemplate`, is opt-in and unused by the app.
+- *What could the fallback generator choose for this unit?* `node tools/exhaustive.js --pools --id <unit> [--save <backup> | --game]`:
+  every choice point (the `pickRandom` call site, file:line), its pool and its picks (`argument_concord.setPickRecorder`, opt-in).
+  A wrong pool member ("objects of 사다/팔다: 북쪽") shows here before any sentence does.
 - *What does this player's game generate?* `node tools/save_inspect.js gen --unit <id> --show 20` replays a save (`local/GameSave_*.json`).
 - *What does a template slot produce?* `node tools/vs_tune.js gen <vs_id> 10 --slot <i>` and `slot <vs_id> <i> --check --ok`.
 - *What does play produce at scale?* `node tools/fc2_sim.js run --cards 300 --sentences <file.tsv>` (generator sentences first).
