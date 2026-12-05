@@ -80,7 +80,7 @@ function findExpansions(newUnits, units, D, rows) {
 }
 
 function readTodo(file = TODO_PATH) {
-	if (!fs.existsSync(file)) return { note: 'New units that may fit an only-list slot. Review: node tools/vs_tune.js expansions', items: [] };
+	if (!fs.existsSync(file)) return { note: 'New units that may fit an only-list slot. Review: `node tools/vs_tune.js expansions` or `node tools/vs_tune.js expansion_choices`', items: [] };
 	return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 function writeTodo(j, file = TODO_PATH) { fs.writeFileSync(file, JSON.stringify(j, null, 2) + '\n'); }

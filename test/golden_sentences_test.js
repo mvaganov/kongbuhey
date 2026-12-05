@@ -173,6 +173,19 @@ assert(vg.VALIDATOR_ONLY_TAGS.size > 0 && leaked.length === 0, `no slot filters 
 	assert(two.length === 2 && out.ok === 2 && two.every(id => ids.includes(id)) && rule.ids.every(id => ids.includes(id)),
 		`expansions-apply: two ok rows for ${t.id}[${rule.slot}] both join its only list, and the old words stay`);
 }
+{	// expansion_choices o1 x2 ...: numbers map to the saved listing; two accepts for one slot group together; bad input throws
+	const listed = [{ templateId: 'vs_a', slot: 2, unitId: 10, ko: 'a' }, { templateId: 'vs_a', slot: 2, unitId: 11, ko: 'b' },
+		{ templateId: 'vs_b', slot: 0, unitId: 12, ko: 'c' }, { templateId: 'vs_b', slot: 0, unitId: 13, ko: 'd' }];
+	const queued = new Set(listed.map(it => `${it.templateId}|${it.slot}|${it.unitId}`));
+	const r = vsTune.parseChoices(['o1', 'O2', 'x3'], listed, queued);
+	assert(JSON.stringify([...r.add]) === JSON.stringify([['vs_a|2', [10, 11]]]) && r.drop.length === 1 && r.drop[0].unitId === 12 && r.chosen.length === 3,
+		'expansion_choices: o1 O2 x3 accepts 1 and 2 into one slot, rejects 3, leaves 4 queued');
+	const throws = a => { try { vsTune.parseChoices(a, listed, queued); return false; } catch (_) { return true; } };
+	const gone = new Set([...queued].slice(1));
+	let goneThrows = false; try { vsTune.parseChoices(['o1'], listed, gone); } catch (_) { goneThrows = true; }
+	assert(throws(['o5']) && throws(['o0']) && throws(['o1', 'x1']) && throws(['y1']) && throws(['1']) && goneThrows,
+		'expansion_choices: out-of-range, conflicting, malformed and no-longer-queued choices are refused');
+}
 const oeTags = require('../tools/only_expansion.js').VALIDATOR_ONLY_TAGS;
 assert([...vg.VALIDATOR_ONLY_TAGS].sort().join() === [...oeTags].sort().join(), 'tools/only_expansion.js mirrors the generator\'s VALIDATOR_ONLY_TAGS');
 const ledger = vsTune.readLedger();

@@ -148,6 +148,8 @@ function failFast(stageName, errorDetail) {
 	process.exit(1);
 }
 
+const { suiteAssertionCount } = require('./test/suite_summary.js');
+
 function runTests(options = {}) {
 	const targetSource = options.targetSource || null;
 	const verbose = options.verbose || false;
@@ -576,13 +578,11 @@ function runTests(options = {}) {
 
 			timings.push({ name: suite.name, ms: Date.now() - t0 });
 			if (suite.echo) echoed.push(...out.split('\n').filter(l => suite.echo.test(l)));   // e.g. the bench's timing table
-			const countMatch = out.match(/TOTAL TESTS:\s*(\d+)/);
-			if (countMatch) {
-				totalAssertions += parseInt(countMatch[1], 10);
-			} else {
-				const passCount = (out.match(/\[PASS\]/g) || []).length;
-				totalAssertions += passCount;
-			}
+			// A suite must report its assertions: one that exits 0 without running them (vs_tune printed its help when a test
+			// required it, 2026-12-06, and 540 assertions silently stopped) fails here instead of passing.
+			const n = suiteAssertionCount(out);
+			if (!(n > 0)) failFast(`Stage 6 (${suite.name})`, `${path.relative(__dirname, suite.path)} exited 0 but reported no assertions (it must print "TOTAL TESTS: N", "TOTAL: N", "RESULTS: x/N", "N passed" or [PASS] lines). Did it exit before its tests?\n--- output ---\n${out.slice(-1500)}`);
+			totalAssertions += n;
 
 			if (out.includes("FAILED:      ") && !out.includes("FAILED:      0")) {
 				failFast(`Stage 6 (${suite.name})`, out);

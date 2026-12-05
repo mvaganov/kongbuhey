@@ -96,6 +96,9 @@ FIXTURES (test/golden_sentences.json; checked by test/golden_sentences_test.js w
                                   the validator rejects, shows the rest in their sentence
   expansions --sheet <file>       the same, written as a TSV review sheet (one realized sentence per row, a verdict column)
   expansions-apply <file> [--dry-run]  apply a filled sheet: ok -> only-add, no -> drop; blank rows stay queued
+  expansion_choices               the same candidates numbered: "N sentence | English N" (numbering saved for the next step)
+  expansion_choices o1 o2 x3 ...  accept (o, joins the only list) or reject (x) by number; both leave the queue; unnamed
+                                  numbers stay queued. List again before the next choices (numbers change)
   only-add <id> <i> <unitId>...   add words to a slot's only list (and clear them from the queue)
   lock-source <source> [--dry-run]  study-text lock: every slot of the source's templates that is not fixed gets a staticStudy
                                   rule (its own word); old one-word only locks become staticStudy. Run after ingest.
@@ -131,7 +134,7 @@ function subcommandHelp(cmd) {
 	}
 	return out.length ? out.join('\n') : HELP;
 }
-require('./cli_help.js').exitWithHelp(() => subcommandHelp(process.argv[2]), { noArgs: true });   // before the heavy requires
+if (require.main === module) require('./cli_help.js').exitWithHelp(() => subcommandHelp(process.argv[2]), { noArgs: true });   // before the heavy requires; not when required as a library (tests)
 
 const fs = require('fs');
 const path = require('path');
@@ -884,10 +887,10 @@ function writeReviewList(list) {
 
 // ---------------------------------------------------------------- only-list expansions
 const oe = require('./only_expansion.js');
-function cmdExpansions(flags) {
+/** The queued candidates that still apply, each realized in its sentence; prunes the rest from the queue (not on a dry run). */
+function validExpansions(flags = {}) {
 	const j = oe.readTodo();
-	const keep = [];
-	const rows = [];
+	const keep = [], rows = [];
 	let dropped = 0, ruled = 0;
 	const slots = new Map(oe.onlySlots(UNITS, D, require('../data/verified_sentences.js').VERIFIED_SENTENCES).map(s => [`${s.templateId}|${s.slot}`, s]));
 	for (const it of j.items) {
@@ -898,10 +901,16 @@ function cmdExpansions(flags) {
 		const r = realizeWith(withOnlyAdded(t, it.slot, [it.unitId]), it.slot, it.unitId);
 		if (!r.ok) { dropped++; continue; }
 		keep.push(it);
-		rows.push([it.templateId, it.slot, it.unitId, U(it.unitId)[D.Korean], r.ko, r.en, '']);
-		if (!flags.sheet) console.log(`${it.templateId}[${it.slot}] +${it.unitId}  ${r.ko}   | ${r.en}`);
+		rows.push({ it, ko: r.ko, en: r.en });
 	}
 	if ((dropped || ruled) && !flags['dry-run']) { j.items = keep; oe.writeTodo(j); }
+	return { rows, dropped, ruled };
+}
+function cmdExpansions(flags) {
+	const { rows: valid, dropped, ruled } = validExpansions(flags);
+	const keep = valid.map(v => v.it);
+	const rows = valid.map(({ it, ko, en }) => [it.templateId, it.slot, it.unitId, U(it.unitId)[D.Korean], ko, en, '']);
+	if (!flags.sheet) for (const { it, ko, en } of valid) console.log(`${it.templateId}[${it.slot}] +${it.unitId}  ${ko}   | ${en}`);
 	console.log(`(${keep.length} candidates; ${dropped} dropped: the validator rejects them or the template/unit is gone; ${ruled} dropped: shared only broad tags or another domain)`);
 	if (flags.sheet && flags.sheet !== true) {
 		const head = ['# expansion review sheet: write ok or no in the verdict column, then: node tools/vs_tune.js expansions-apply <this file>',
@@ -950,6 +959,60 @@ function cmdExpansionsApply(file, flags) {
 		for (const [id, slot, unitId] of drop) dropQueued(id, slot, [unitId]);
 	}
 	console.log(`${ok} added to only lists, ${drop.length} dropped, ${left} left queued (no verdict)${flags['dry-run'] ? ' (dry run: nothing written)' : ''}`);
+}
+/**
+ * expansion_choices: the queued candidates numbered 1..N ("N ko | en N"); `expansion_choices o1 x2 ...` accepts (only list) or
+ * rejects them by number and clears them from the queue. The numbering is saved to local/expansion_choices.json when listed,
+ * so a number always means the sentence that was shown; list again after applying (numbers change).
+ */
+const CHOICES_PATH = path.join(ROOT, 'local', 'expansion_choices.json');
+function cmdExpansionChoices(args, flags) {
+	if (!args.length) {
+		const { rows, dropped, ruled } = validExpansions(flags);
+		rows.forEach(({ ko, en }, k) => console.log(`${k + 1} ${ko}   | ${en} ${k + 1}`));
+		if (!flags['dry-run']) {
+			fs.mkdirSync(path.dirname(CHOICES_PATH), { recursive: true });
+			fs.writeFileSync(CHOICES_PATH, JSON.stringify({ listed: new Date().toISOString(), items: rows.map(({ it, ko }) => ({ templateId: it.templateId, slot: it.slot, unitId: it.unitId, ko })) }, null, 1) + '\n');
+		}
+		console.log(`(${rows.length} candidates${dropped + ruled ? `; ${dropped + ruled} no longer apply and were dropped` : ''})`);
+		if (rows.length) console.log('accept / reject by number: node tools/vs_tune.js expansion_choices o1 o2 x3 ...   (unnamed numbers stay queued)');
+		return;
+	}
+	if (!fs.existsSync(CHOICES_PATH)) throw new Error('expansion_choices: list the candidates first (node tools/vs_tune.js expansion_choices), then choose by number');
+	const listed = JSON.parse(fs.readFileSync(CHOICES_PATH, 'utf8')).items;
+	const queued = new Set(oe.readTodo().items.map(it => `${it.templateId}|${it.slot}|${it.unitId}`));
+	const { add, drop, chosen } = parseChoices(args, listed, queued);
+	for (const [n, v] of chosen) console.log(`${v === 'o' ? 'accept' : 'reject'} ${n} ${listed[n - 1].ko}`);
+	if (flags['dry-run']) { console.log('(dry run: nothing written)'); return; }
+	const r = applySheetAdds(readSrc(), add, console.log);
+	writeSrc(r.src);
+	for (const [k, ids] of add) { const [id, slotS] = k.split('|'); dropQueued(id, Number(slotS), ids); }
+	for (const it of drop) dropQueued(it.templateId, it.slot, [it.unitId]);
+	fs.rmSync(CHOICES_PATH, { force: true });   // numbers shift once the queue changes: the next choices need a fresh listing
+	console.log(`${r.ok} added to only lists, ${drop.length} rejected, ${listed.length - chosen.length} left queued; list again for new numbers`);
+}
+/** o<N> / x<N> choices against the saved listing -> { add: Map("id|slot" -> [unitId]), drop: [item], chosen: [[n, 'o'|'x']] }.
+ * Throws on a malformed choice, a number outside the listing, a number both accepted and rejected, or one no longer queued. */
+function parseChoices(args, listed, queued) {
+	const bad = args.filter(a => !/^[ox]\d+$/i.test(a));
+	if (bad.length) throw new Error(`expansion_choices: expected o<N> (accept) or x<N> (reject), got: ${bad.join(' ')}`);
+	const verdict = new Map();
+	for (const a of args) {
+		const n = Number(a.slice(1)), v = a[0].toLowerCase();
+		if (n < 1 || n > listed.length) throw new Error(`expansion_choices: ${a}: the last listing has 1..${listed.length}`);
+		if (verdict.has(n) && verdict.get(n) !== v) throw new Error(`expansion_choices: ${n} is both accepted and rejected`);
+		const it = listed[n - 1];
+		if (!queued.has(`${it.templateId}|${it.slot}|${it.unitId}`)) throw new Error(`expansion_choices: ${n} (${it.ko}) is no longer queued; list again for current numbers`);
+		verdict.set(n, v);
+	}
+	const add = new Map(), drop = [];
+	const chosen = [...verdict].sort((x, y) => x[0] - y[0]);
+	for (const [n, v] of chosen) {
+		const it = listed[n - 1];
+		if (v === 'o') { const k = `${it.templateId}|${it.slot}`; if (!add.has(k)) add.set(k, []); add.get(k).push(it.unitId); }
+		else drop.push(it);
+	}
+	return { add, drop, chosen };
 }
 function withOnlyAdded(t, i, ids) {
 	const rules = t.rules.map(r => (r.kind === 'only' && r.slot === i) ? { ...r, ids: [...new Set([...r.ids, ...ids])] } : r);
@@ -1661,6 +1724,7 @@ function main() {
 	case 'expansions': return cmdExpansions(flags);
 	case 'lock-source': return cmdLockSource(a, flags);
 	case 'expansions-apply': return cmdExpansionsApply(a, flags);
+	case 'expansion_choices': case 'expansion-choices': return cmdExpansionChoices([a, b, ...rest].filter(x => x !== undefined), flags);
 	case 'only-add': return cmdOnlyAdd(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')), flags);
 	case 'expansion-rm': return cmdExpansionRm(a, num(b, 'slot'), rest.map(x => num(x, 'unitId')));
 	case 'evidence': return cmdEvidence([a, b, ...rest].filter(x => x !== undefined));
@@ -1685,6 +1749,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+	parseChoices,
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,
 	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags,
