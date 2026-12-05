@@ -458,6 +458,13 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('시험이 끝났기 때문에 한가해요.').includes('끝났기 때문에=끝나다'), 'contracted past + -기 때문에');
 	assert.ok(s3('그리울 때도 있어요.').includes('그리울 때도=그립다'), 'ㅂ-irregular -(으)ㄹ (그리울)');
 	assert.ok(s3('여행을 가서는 사진을 찍어요.').includes('가서는=가다'), 'a connective + particle (가서는) is the verb');
+	// chapter 5 (2026-12-05)
+	assert.ok(s3('날씨가 더우니까 집에 있어요.').includes('더우니까=덥다') && s3('싱거우면 간장을 넣으세요.').includes('싱거우면=싱겁다'), 'ㅂ-irregular -(으)니까 / -(으)면 (더우니까, 싱거우면)');
+	assert.ok(s3('한국말을 배우면 재미있어요.').includes('배우면=배우다'), 'a vowel stem + 면 is not ㅂ-irregular (배우면)');
+	assert.ok(s3('음료도 무료니까 꼭 가 보세요.').includes('무료니까=무료'), 'noun + copula -니까 after a vowel (무료니까)');
+	assert.ok(s3('그 이야기를 들은 적이 있어요?').includes('들은=듣다') && s3('공원을 걸은 후에 쉬었어요.').includes('걸은 후에=걷다'), 'stem-final ㄹ + 은 is ㄷ-irregular (들은, 걸은)');
+	assert.ok(s3('물을 끓여서 마셔요.').includes('끓여서=끓이다') && s3('친구여서 좋아요.').includes('친구여서=친구'), '-이다 verb + 어서 (끓여서) is not noun + copula; 친구여서 still is');
+	assert.ok(s3('나는 학생이다.').includes('나는=나') && s3('소리가 나는 곳').includes('나는=나다'), 'sentence-initial 나는 is 나 + 는; after a subject it is 나다');
 	assert.ok(s3('아버지는 김치를 좋아하시지 않아요.').includes('좋아하시지 않아요.=좋아하다'), 'honorific stem + -지 않다');
 	const gids = s => toks(s).flatMap(t => (t.grammar || []).map(g => g.unit && g.unit[0]));
 	assert.ok(['그럼 빨리 짐을 싸야겠네요.', '제가 도와줘야겠어요.', '저는 공부를 해야겠어요.', '택시를 타야겠습니다.'].every(x => gids(x).includes(911)), '-어야겠다 (#911) in polite, -네요, contracted and formal forms');

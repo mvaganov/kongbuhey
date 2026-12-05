@@ -649,7 +649,7 @@ function matchAdnominalEnding(word, index) {
  * ㄹ-final verbs drop their ㄹ before the -(으)ㄴ modifier (길다 -> 긴, 살다 -> 산): when the rules find no known verb, put the ㄹ back
  * (긴 -> 길다) and take the -(으)ㄴ grammar the rules give the stand-in verb's modifier (한). Only verbs that exist count.
  */
-const FINAL_N = 4, FINAL_L = 8;   // jamo indexes of the finals ㄴ and ㄹ
+const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7;   // jamo indexes of the finals ㄴ, ㄹ and ㄷ
 function matchLDropAdnominal(word, index) {
 	const last = word.slice(-1), d = decomposeHangul(last);
 	if (!d || d.final !== FINAL_N) return null;
@@ -691,8 +691,16 @@ function matchAdnominalEndingRules(word, index) {
 	}
 	if (word.endsWith("은")) {
 		const stem = word.slice(0, -1);
-		const baseVerb = stem + "다";
-		const vUnit = vocabByKo.get(baseVerb) ? vocabByKo.get(baseVerb)[0] : null;
+		const plainVerb = stem + "다";
+		let baseVerb = plainVerb;
+		// An ㄹ-final stem never takes 은 (들다 -> 든): stem-final ㄹ before 은 is a ㄷ-irregular verb (들은 -> 듣다, 걸은 -> 걷다).
+		const sd = decomposeHangul(stem.slice(-1));
+		if (sd && sd.final === FINAL_L) {
+			const dVerb = stem.slice(0, -1) + setFinal(stem.slice(-1), FINAL_D) + baseVerb.slice(-1);
+			const dUnit = (vocabByKo.get(dVerb) || []).find(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular');
+			baseVerb = dUnit ? dVerb : '';
+		}
+		const vUnit = baseVerb && vocabByKo.get(baseVerb) ? (baseVerb === plainVerb ? vocabByKo.get(baseVerb)[0] : vocabByKo.get(baseVerb).find(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular')) : null;
 		if (vUnit && (vUnit[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB || vUnit[DATA_SCHEMA.PartofSpeech] === K.ACTION_VERB)) {
 			return {
 				surface: word,

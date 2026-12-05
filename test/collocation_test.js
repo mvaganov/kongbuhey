@@ -189,7 +189,10 @@ assert(visualCandidates.some(n => n[DATA_SCHEMA.Korean] === "신문") && !visual
 // 듣다 (audio/music)
 const listenCandidates = getNounCandidatesForVerb(listenVerb);
 assert(listenCandidates.length > 0, "듣다 has matching noun candidates", `Found ${listenCandidates.length}`);
-assert(listenCandidates.every(n => hasTag(n, "audio")), "All 듣다 candidates have 'audio' tag (음악, 소리, 노래)");
+// Stories and news are heard too (이야기를 듣다; chapter 5, 2026-12-05): the verb's allow list names them.
+const listenAllow = new Set(((listenVerb[DATA_SCHEMA.SemanticData] || {}).collocation_filter || {}).allow || []);
+assert(listenCandidates.every(n => hasTag(n, "audio") || listenAllow.has(n[DATA_SCHEMA.Korean])), "All 듣다 candidates have 'audio' tag (음악, 소리, 노래) or are on its allow list");
+assert(listenCandidates.some(n => n[DATA_SCHEMA.Korean] === "이야기") && !listenCandidates.some(n => n[DATA_SCHEMA.Korean] === "밥"), "듣다 takes 이야기 but not 밥");
 
 // 부르다 (song)
 const singCandidates = getNounCandidatesForVerb(singVerb);

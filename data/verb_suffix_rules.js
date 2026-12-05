@@ -170,6 +170,8 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	// Clausal contrast / background endings (-(으)ㄴ데 ID 621)
 	{ suffix: "인데", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "운데", stemType: "stem_b_irregular", grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
+	{ suffix: "우니까", stemType: "stem_b_irregular", grammar: [{ text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },   // 더우니까 (ㅂ-irregular)
+	{ suffix: "우면", stemType: "stem_b_irregular", grammar: [{ text: "-(으)면", pos: "Verb Ending", id: 619, gloss: "conditional 'if/when' (ID 619)" }] },   // 싱거우면, 추우면 (ㅂ-irregular)
 	{ suffix: "한데", stemType: K.HADA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "은데", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "ㄴ데", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
@@ -197,6 +199,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "봐", stemType: K.FIXED_BASE, baseVerb: "보다", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal / sequential (ID 459)" }] },
 	{ suffix: "사가지고", stemType: K.FIXED_BASE, baseVerb: "사다", grammar: [{ text: "-아/어 가지고", pos: "Grammar Pattern", id: 1140, gloss: "and then, having done (ID 1140)" }] },
 	{ suffix: "이니까", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },
+	{ suffix: "니까", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },   // 무료니까: 이 drops after a vowel; a noun stem is required
 	{ suffix: "이네요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-네요", pos: "Verb Ending", id: 839, gloss: "realization/surprise (ID 839)" }] },
 	{ suffix: "이지요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-지요", pos: "Verb Ending", id: 1773, gloss: "confirmation ending (ID 1773)" }] },
 	{ suffix: "지요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-지요", pos: "Verb Ending", id: 1773, gloss: "confirmation ending (ID 1773)" }] },   // 제주도지요: 이 drops after a vowel; a noun stem is required

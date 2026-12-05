@@ -230,11 +230,13 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 	}
 	// 0.2 Noun + Copula + -아/어서: 이어서 / 여서 (e.g. 대전이어서, 친구여서)
 	const eoseoM = word.match(/^(.+?)(이어서|여서)$/);
-	if (eoseoM && eoseoM[1].length >= 1) {
+	// Only with a known noun: 끓여서/보여서 (끓이다, 보이다 + -어서) have no noun 끓/보 and go to the verb rules. The short form (여서)
+	// follows only a vowel, so after a final consonant it is never the copula.
+	const eoseoShortAfterCoda = eoseoM && eoseoM[2].length === 2 && hasBatchim(eoseoM[1].slice(-1));
+	const eoseoNoun = eoseoM && !eoseoShortAfterCoda ? (vocabByKo.get(eoseoM[1]) || []).find(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN) : null;
+	if (eoseoNoun) {
 		const stem = eoseoM[1];
-		const stemUnits = vocabByKo.get(stem) || [];
-		const nounUnits = stemUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN);
-		const nUnit = nounUnits.length > 0 ? nounUnits[0] : null;
+		const nUnit = eoseoNoun;
 		return {
 			surface: word,
 			category: "noun_copula_connective",
@@ -412,7 +414,13 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		return alt && alt.lexical && alt.lexical.unit ? alt : verbRes;
 	}
 	// 5. Adnominal Participles: ~한, ~은, ~는, ~(으)ㄴ, ~(으)ㄹ
-	const adnominalRes = matchAdnominalEnding(word, index);
+	const adnominalRes = sentenceContext.skipAdnominal ? null : matchAdnominalEnding(word, index);
+	// Sentence-initially a pronoun + particle beats a verb's adnominal form (나는 학생이다: 나 + 는, not 나다 + -는; 소리가 나는 곳
+	// keeps the verb, since a subject comes before it).
+	if (adnominalRes && adnominalRes.lexical && adnominalRes.lexical.unit && !prevWord) {
+		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true, skipAdnominal: true }, explicitIndex);
+		if (alt && alt.lexical && alt.lexical.unit && alt.lexical.unit[DATA_SCHEMA.PartofSpeech] === K.PRONOUN) return alt;
+	}
 	if (adnominalRes) return adnominalRes;
 	// 5.5 Prefix Negative Adverb 안 (e.g. 안사먹었는데 -> 안 + 사먹었는데)
 	if (word.startsWith("안") && word.length >= 3 && !vocabByKo.has(word)) {
