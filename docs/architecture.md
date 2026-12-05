@@ -210,13 +210,15 @@ Rules that keep them exact:
   Source column (Source is where a unit entered data.js, often not the chapter that teaches it; chapter ylr2u1 uses 30+ Sources).
   `data/study_groups.js` holds hand-made groups `{ id, title, templates, core, review }`; `G.studyGroups` merges them with the book
   sources found in the verified templates (`G.bookSources`: `vs_<source>_<n>`, not open-licensed): a group's units = `core` + `review` +
-  every unit its templates use; a book source without a hand-made group is all core. `opts.study` ('' = newest, 'off', or a group id;
-  older saves' `opts.focus` is read by `G.migrateOpts`) picks one. The 📖 Study tab sets it (`FC2Core.setStudy`) and lists the new
-  (core) and review units (`studyStatus`); tapping one reviews it next. Every unit of the group is unlocked without a pull
+  every unit its templates use; a book source without a hand-made group is all core. `opts.study` selects groups: '' = newest,
+  'off', one id, or an array of ids (2026-12-05: several chapters at once, e.g. before an exam; older saves' `opts.focus` is read by
+  `G.migrateOpts`). `G.studySource` merges the selected groups (`{ id, title, core, units, groups }`; a unit new in any of them is
+  core). The 📖 Study tab has one checkbox per group with its own progress (`toggleStudy`, `studyGroupProgress`) and lists the merged
+  new (core) and review units (`studyStatus`); tapping one reviews it next. Every unit of the group is unlocked without a pull
   (`ensureStudyUnlocked`, run with `ensureCoreUnlocked` on load, save and new game; people's names excepted). In `nextCard`, core
   units come first until `G.studyDone` (★★ or score `T.STUDY_DONE_SCORE` = 5), then review units until established or ★, each due
   reviews before new ones. The Study tab badge counts study cards waiting. Runtime ingestion of a text (claude/runtime-curriculum-plan.md
-  in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>]`. Enforced: `fc2_game_test` (rules,
+  in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>[,<id>...]]`. Enforced: `fc2_game_test` (rules,
   merge, migration), `fc2_sim_test` (controller), `fc2_ui_test` (Study tab, scene `study`).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
   So reviews cannot starve: `nextCard` interleaves a due review (wilted, then ripe; study units first) every `T.REVIEW_EVERY` (4)

@@ -454,10 +454,25 @@ function studyGroups(defs, books) {
 	for (const d of defs || []) if (!used.has(d)) out.push(make(d, null));
 	return out;
 }
-/** The study group for opts.study: '' (or missing) = the newest group, 'off' = none, else that group id. */
+/**
+ * The selected study groups for opts.study: '' (or missing) = the newest group, 'off' = none, a group id (saves before 2026-12-05),
+ * or an array of group ids (Study tab checkboxes; [] = none). Unknown ids are ignored.
+ */
+function studySelected(groups, sel) {
+	if (!groups || !groups.length || sel === 'off') return [];
+	if (Array.isArray(sel)) return groups.filter(g => sel.includes(g.id));
+	const one = sel && groups.find(g => g.id === sel);
+	return [one || groups[groups.length - 1]];
+}
+/**
+ * The study set Play uses: the selected groups merged ({ id, title, core, units, groups }), or null when none is selected. A unit new
+ * (core) in any selected group is core; every other unit of the selected groups is review. Several groups at once: exam review.
+ */
 function studySource(groups, sel) {
-	if (sel === 'off' || !groups || !groups.length) return null;
-	return (sel && groups.find(s => s.id === sel)) || groups[groups.length - 1];
+	const gs = studySelected(groups, sel);
+	if (!gs.length) return null;
+	const core = new Set(gs.flatMap(g => [...g.core])), units = new Set(gs.flatMap(g => [...g.units]));
+	return { id: gs.map(g => g.id).join('+'), title: gs.map(g => g.title).join(' + '), core, units, groups: gs };
 }
 /** Options saved before 2026-12-01 call the study group "focus": read it as "study". Returns the options object. */
 function migrateOpts(o) {
@@ -616,7 +631,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySource, migrateOpts, studyDone, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

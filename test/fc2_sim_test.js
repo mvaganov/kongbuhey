@@ -143,6 +143,28 @@ test('study group (Study tab): the newest by default, unlocked without a pull, n
 	assert.match(sim.runCommand(api, 'study newest'), /^study \S+: 0 units unlocked/, 'turning it back on: already unlocked');
 });
 
+test('several study groups at once (exam review): units of every ticked group unlocked, merged order, toggling one off', () => {
+	const s = sim.createSim({ seed: 9, opts: { study: 'off' } }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	const groups = core.studyGroups();
+	if (groups.length < 2) return;
+	const [a, b] = groups, names = core.nameIds(), api = sim.makeRunner(s, null);
+	const out = sim.runCommand(api, `study ${a.id},${b.id}`);
+	assert.match(out, new RegExp(`^study ${a.id}\\+${b.id}: \\d+ units unlocked`), out);
+	assert.deepStrictEqual(core.studySelectedIds(), [a.id, b.id]);
+	const f = core.studyInfo();
+	assert.ok([...a.units, ...b.units].filter(id => core.units.has(id) && !names.has(id)).every(id => core.g.owned.includes(id)), 'both groups unlocked');
+	assert.ok([...a.core, ...b.core].every(id => f.core.has(id)), 'new units of either group are new in the merged set');
+	const k = core.pickCard();
+	assert.ok(k && f.core.has(k.id), 'the first card is a new unit of one of the groups');
+	core.toggleStudy(a.id, false);
+	assert.deepStrictEqual(core.studySelectedIds(), [b.id], 'unticking one keeps the other');
+	core.toggleStudy(b.id, false);
+	assert.strictEqual(core.studyInfo(), null, 'nothing ticked: no study set');
+	const p = core.studyGroupProgress(a);
+	assert.ok(p.core > 0 && p.review > 0 && p.coreDone <= p.core, `per-group progress: ${JSON.stringify(p)}`);
+});
+
 test('study-only (Study tab option, default off): Play shows only the study group, even when other units are ripe', () => {
 	const s = sim.createSim({ seed: 5 }), core = s.core;
 	s.addCustomNames(); core.newGame(false);

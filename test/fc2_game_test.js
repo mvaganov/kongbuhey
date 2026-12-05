@@ -98,6 +98,10 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 		'studyGroups: a group whose templates list two sources (a chapter in two books) takes both sources\' units');
 	assert(G.studySource(groups, '').id === 'X' && G.studySource(groups, 'A').id === 'A' && G.studySource(groups, 'off') === null
 		&& G.studySource([], '') === null, "studySource: '' = newest, a named group, 'off' = none");
+	const both = G.studySource(groups, ['A', 'bookB', 'nope']);
+	assert(both.id === 'A+bookB' && both.groups.length === 2 && [...both.core].sort().join() === '11,20' && [...both.units].sort((p, q) => p - q).join() === '10,11,13,20,50,99',
+		'studySource: several groups at once merge (core of any group is core; unknown ids ignored)');
+	assert(G.studySource(groups, []) === null && G.studySelected(groups, ['X', 'A']).map(x => x.id).join() === 'A,X', 'an empty list is none; the selection keeps the groups\' order');
 	const o = G.migrateOpts({ focus: 'bookA', count: 3 });
 	assert(o.study === 'bookA' && !('focus' in o) && G.migrateOpts({ focus: 'x', study: 'y' }).study === 'y', 'migrateOpts: an old "focus" option reads as "study"');
 	const g = G.blankGame(NOW); g.owned = [1, 2, 3, 4, 5, 6];

@@ -93,18 +93,26 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		app.closeModal();
 	});
 
-	await step('study group: the Study tab sets the group, unlocks it at once and lists its new and review units', async () => {
+	await step('study groups: the Study tab ticks one or more groups, unlocks them at once and lists their new and review units', async () => {
 		const groups = app.core.studyGroups();
 		if (!groups.length) return;
 		assert(!d.querySelector(`[data-pack] option[value="${G.BOOK_PACK}"]`), 'the Shop does not pull the study group (the Study tab unlocks it)');
 		app.go('menu');
 		assert(!d.querySelector('select[data-opt="focus"], select[data-opt="study"]'), 'the Menu has no study select');
 		app.go('study');
-		const sel = d.querySelector('select[data-study]');
-		assert(sel && sel.options.length === groups.length + 2, 'the Study tab offers: newest, each group, off');
-		sel.value = ''; sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+		const tick = (gid, on) => { const box = d.querySelector(`input[data-study-id="${gid}"]`); box.checked = on; box.dispatchEvent(new w.Event('change', { bubbles: true })); };
+		const boxes = d.querySelectorAll('input[data-study-id]');
+		assert(boxes.length === groups.length && !d.querySelector('select[data-study]'), 'the Study tab has one checkbox per group (no drop-down)');
+		const newest = groups[groups.length - 1].id;
+		assert(d.querySelector(`input[data-study-id="${newest}"]`).checked && [...boxes].filter(b => b.checked).length === 1, 'by default only the newest group is ticked');
+		if (groups.length > 1) {
+			tick(groups[0].id, true);
+			assert(app.core.studySelectedIds().join() === [groups[0].id, newest].join() && app.core.studyInfo().groups.length === 2, 'ticking a second group studies both (exam review)');
+			assert(d.querySelector(`input[data-study-id="${groups[0].id}"]`).checked, 'the tab redraws with both ticked');
+			tick(groups[0].id, false);
+		}
 		const f = app.core.studyInfo(), names = app.core.nameIds();
-		assert(f && [...f.units].filter(id => app.units.has(id) && !names.has(id)).every(id => app.g.owned.includes(id)), 'choosing a group unlocks all its units (no pull)');
+		assert(f && [...f.units].filter(id => app.units.has(id) && !names.has(id)).every(id => app.g.owned.includes(id)), 'a ticked group has all its units unlocked (no pull)');
 		const lists = d.querySelectorAll('.study-units'), rows = d.querySelectorAll('.study-units .su');
 		assert(lists.length === 2 && rows.length === app.core.studyStatus().length, 'the tab lists the new units and the review units');
 		const only = d.querySelector('input[data-opt="studyOnly"]');
@@ -119,9 +127,8 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		click(`.study-units .su[data-id="${id}"]`);
 		assert(app.tab === 'play' && app.card && app.card.id === id, 'tapping a unit reviews it next');
 		app.go('study');
-		const off = d.querySelector('select[data-study]');
-		off.value = 'off'; off.dispatchEvent(new w.Event('change', { bubbles: true }));
-		assert(app.opts.study === 'off' && app.core.studyUnits() === null && !d.querySelector('.study-units'), 'Off turns the study group off');
+		tick(newest, false);
+		assert(Array.isArray(app.opts.study) && !app.opts.study.length && app.core.studyUnits() === null && !d.querySelector('.study-units'), 'unticking the last group turns study off');
 		app.card = null; app.go('map');   // the group's units stay unlocked: the sentence-test steps below use its book examples
 	});
 

@@ -18,7 +18,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *            commands: card | answer <-2..2> | trial right|wrong|<i> | quiz right|wrong [i] | next | pull [pack] | collect |
  *                      upgrade <key> | claim <i|-1> | ascend | buy-numbers | wait <hours> | status | units [text] | save <file>
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
- *                      study [newest|off|<group id>] (no argument: the study group's units and their state; setting it unlocks them)
+ *                      study [newest|off|<id>[,<id>...]] (no argument: the selected groups' units and their state; setting unlocks them)
  *                      study-only on|off (Study tab "Study cards only": Play shows the group's units and nothing else)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
@@ -294,7 +294,7 @@ function makeRunner(sim, logPath) {
 				return `study ${core.studyInfo().id}: core ${d(n)}/${n.length} done, review ${d(rows) - d(n)}/${rows.length - n.length} done\n`
 					+ rows.map(r => `  ${r.done ? '✓' : ' '} ${r.core ? 'core  ' : 'review'} ${ko(r.id)} ${r.st} score ${r.score} tier ${r.tier}`).join('\n');
 			}
-			const r = core.setStudy(v === 'newest' ? '' : v);
+			const r = core.setStudy(v === 'newest' ? '' : v === 'off' ? 'off' : v.split(','));
 			afterAction(`study ${v}`);
 			return r.id ? `study ${r.id}: ${r.added} units unlocked` : 'study off';
 		},

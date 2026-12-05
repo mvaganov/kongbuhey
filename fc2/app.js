@@ -915,28 +915,32 @@ class FC2App {
 	// ---------- shop ----------
 	pullCandidates() { return this.core.pullCandidates(); }
 
-	/** The Study tab's select: set the study group, unlock its units, save. */
-	studySet(v) {
-		const r = this.core.setStudy(v);
+	/** A Study tab checkbox: add or remove one group, unlock its units, save. */
+	studyToggle(id, on) {
+		const r = this.core.toggleStudy(id, on);
 		ls.set(LS + 'opts', this.opts);
 		this.save();
 		this.renderTabs(); this.renderScreen(false);
-		this.toast(r.id ? `📖 Study: ${r.id}${r.added ? ` · ${r.added} units unlocked` : ''}` : 'Study off');
+		this.toast(r.id ? `📖 Study: ${this.core.studyInfo().groups.length} group(s)${r.added ? ` · ${r.added} units unlocked` : ''}` : 'Study off');
 	}
 
 	/**
-	 * Study tab: choose the study group (data/study_groups.js, or a book chapter), see its progress and units. Choosing unlocks every
-	 * unit at once. New (core) units come first in Play until ★★ or score 5; review units until established.
+	 * Study tab: tick any number of study groups (data/study_groups.js, or book chapters), e.g. several chapters before an exam. Ticking
+	 * unlocks every unit at once. New (core) units of the ticked groups come first in Play until ★★ or score 5; then review units until
+	 * established. With nothing ticked, Play goes by the usual order.
 	 */
 	studyHtml() {
-		const groups = this.core.studyGroups(), f = this.core.studyInfo(), cur = this.opts.study || '';
-		const opts = [['', `Newest (${groups.length ? groups[groups.length - 1].title : '-'})`], ...groups.map(b => [b.id, b.title]), ['off', 'Off']]
-			.map(([v, l]) => `<option value="${escapeHtml(v)}" ${cur === v ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('');
-		const only = `<label class="row" title="Cards outside the group (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>`;
-		const pick = `<label class="row">Study <select data-study>${opts}</select></label>${only}`;
-		const rules = `<p class="muted">Every unit of the group is unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the group uses that you should know already) until they are established (score ${T.ESTABLISHED}). Every ${T.REVIEW_EVERY} cards a due review of anything else comes up too, unless Study cards only is on.</p>`;
-		if (!f) return `<section class="panel"><h2>📖 Study</h2>${pick}${rules}<p class="muted">Off: Play goes by the usual order.</p></section>`;
-		const rows = this.core.studyStatus(), fc = this.core.studyCounts();
+		const groups = this.core.studyGroups(), f = this.core.studyInfo(), sel = new Set(this.core.studySelectedIds()), st = this.core.classify();
+		const prog = (n, of) => `${n}/${of}`;
+		const pick = '<ul class="study-groups">' + groups.map(g => {
+			const on = sel.has(g.id), p = this.core.studyGroupProgress(g, st);
+			return `<li><label class="row"><input type="checkbox" data-study-id="${escapeHtml(g.id)}" ${on ? 'checked' : ''}> <b>${escapeHtml(g.title)}</b>
+				<small class="muted">${on || p.core + p.review ? `New ${prog(p.coreDone, p.core)} · Review ${prog(p.reviewDone, p.review)}` : 'not unlocked yet'}</small></label></li>`;
+		}).join('') + '</ul>';
+		const only = `<label class="row" title="Cards outside the ticked groups (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>`;
+		const rules = `<p class="muted">Tick one or more groups (several chapters before an exam). Their units are unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the groups use that you should know already) until they are established (score ${T.ESTABLISHED}). Every ${T.REVIEW_EVERY} cards a due review of anything else comes up too, unless Study cards only is on.</p>`;
+		if (!f) return `<section class="panel"><h2>📖 Study</h2>${pick}${only}${rules}<p class="muted">Nothing ticked: Play goes by the usual order.</p></section>`;
+		const rows = this.core.studyStatus(st), fc = this.core.studyCounts(st);
 		const bar = (label, list) => { const done = list.filter(r => r.done).length, pct = list.length ? Math.round(100 * done / list.length) : 0;
 			return `<div class="lvl wide"><b>${label} ${done} / ${list.length}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`; };
 		const item = r => {
@@ -945,9 +949,9 @@ class FC2App {
 				<span class="pill">${r.done ? '✓ done' : STATUS_LABEL[r.st] || r.st}</span><span class="pill">${STARS[r.tier]} · ${r.score}</span></li>`;
 		};
 		const core = rows.filter(r => r.core), review = rows.filter(r => !r.core);
-		return `<section class="panel"><h2>📖 ${escapeHtml(f.title)}</h2>${pick}${bar('New', core)}${bar('Review', review)}
+		return `<section class="panel"><h2>📖 Study${f.groups.length > 1 ? ` · ${f.groups.length} groups` : ''}</h2>${pick}${only}${bar('New', core)}${bar('Review', review)}
 			<div class="btn-row"><button type="button" class="btn primary wide" data-act="tab" data-tab="play">▶ Study${fc && fc.due ? ` (${fc.due} waiting)` : ''}</button></div>${rules}</section>
-			${core.length ? `<section class="panel"><h2>New in this group</h2><ul class="study-units">${core.map(item).join('')}</ul></section>` : ''}
+			${core.length ? `<section class="panel"><h2>New in ${f.groups.length > 1 ? 'these groups' : 'this group'}</h2><ul class="study-units">${core.map(item).join('')}</ul></section>` : ''}
 			${review.length ? `<section class="panel"><h2>Review</h2><ul class="study-units">${review.map(item).join('')}</ul></section>` : ''}`;
 	}
 
@@ -1401,7 +1405,7 @@ class FC2App {
 		this.root.addEventListener('change', ev => {
 			const t = ev.target;
 			if (t.matches('[data-pack]')) { this.pullPack = t.value; return; }
-			if (t.matches('[data-study]')) { this.studySet(t.value); return; }
+			if (t.matches('[data-study-id]')) { this.studyToggle(t.dataset.studyId, t.checked); return; }
 			if (t.dataset && t.dataset.edit) { this.applyUnitEdit(Number(t.dataset.id), t.dataset.edit, t.value); return; }
 			if (t.dataset && t.dataset.nameId) { this.nameToggle(Number(t.dataset.nameId), t.checked); return; }
 			const opt = t.dataset && t.dataset.opt;

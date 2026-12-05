@@ -146,7 +146,7 @@ class FC2Core {
 	bookSources() { if (this._books === undefined) this._books = this.env.bookSources ? this.env.bookSources() : []; return this._books; }
 	/** Study groups (G.studyGroups: data/study_groups.js via env.studyGroups, merged with the book sources), computed once. */
 	studyGroups() { if (this._groups === undefined) this._groups = G.studyGroups(this.env.studyGroups ? this.env.studyGroups() : [], this.bookSources()); return this._groups; }
-	/** The study group ({ id, title, core, units }) for opts.study ('' = newest, 'off', or a group id), or null. */
+	/** The study set ({ id, title, core, units, groups }: the selected groups merged, G.studySource) for opts.study, or null. */
 	studyInfo() { return G.studySource(this.studyGroups(), this.opts && this.opts.study); }
 	studyUnits() { const f = this.studyInfo(); return f ? f.units : null; }
 	/**
@@ -161,14 +161,34 @@ class FC2Core {
 		G.ensureUnlocked(this.g, add);
 		return this.g.owned.length - before;
 	}
-	/** Study tab: opts.study = '' (newest group), 'off' or a group id. Unlocks its units; returns { id, added }. */
+	/** Ids of the selected study groups (opts.study: '' = newest, 'off', an id, or an array of ids). */
+	studySelectedIds() { return G.studySelected(this.studyGroups(), this.opts && this.opts.study).map(g => g.id); }
+	/**
+	 * Study tab: opts.study = '' (newest group), 'off', a group id or an array of group ids (several chapters at once, e.g. before an
+	 * exam). Unlocks every selected unit; returns { id, added } (id: the merged set's id, or null when none is selected).
+	 */
 	setStudy(v) {
-		this.opts.study = v || '';
+		this.opts.study = Array.isArray(v) ? v.slice() : v || '';
 		const added = this.ensureStudyUnlocked();
 		this.persist.game();
 		this.card = null;
 		const f = this.studyInfo();
 		return { id: f ? f.id : null, added };
+	}
+	/** Study tab checkbox: add or remove one group from the selection (the selection becomes an explicit list). */
+	toggleStudy(id, on) {
+		const ids = this.studySelectedIds().filter(x => x !== id);
+		return this.setStudy(on ? [...ids, id] : ids);
+	}
+	/** Progress of one group for the Study tab: { core, coreDone, review, reviewDone } over its unlocked units. */
+	studyGroupProgress(g, st = this.classify()) {
+		const r = { core: 0, coreDone: 0, review: 0, reviewDone: 0 };
+		for (const id of g.units) {
+			if (!st.has(id)) continue;
+			const core = g.core.has(id), done = G.studyDone(this.prog.get(id), core);
+			if (core) { r.core++; if (done) r.coreDone++; } else { r.review++; if (done) r.reviewDone++; }
+		}
+		return r;
 	}
 	/**
 	 * The units Play picks from: classify(), or with opts.studyOnly (Study tab, default off) only the study group's units, so cards

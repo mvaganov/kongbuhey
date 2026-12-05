@@ -281,3 +281,7 @@ code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; }
 .study-units .su b { font-size: 17px; }
 .study-units .su small { flex: 1; min-width: 40%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .study-units .su.done { opacity: .55; }
+/* Study tab: one checkbox per study group, with its progress */
+.study-groups { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.study-groups label.row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.study-groups small { flex-basis: 100%; padding-left: 26px; }
