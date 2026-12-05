@@ -1,30 +1,30 @@
 {
- "savedAt": "2026-12-04T11:22:28.350Z",
- "dataHash": "539bdd555f87",
+ "savedAt": "2026-12-05T03:15:56.072Z",
+ "dataHash": "926fcc5528c6",
  "timings": {
-  "loadMs": 118,
-  "initMs": 16.7,
+  "loadMs": 127,
+  "initMs": 12.3,
   "coldCard": {
    "n": 76,
-   "mean": 9.5,
-   "p90": 27,
-   "max": 178.1
+   "mean": 8.7,
+   "p90": 22.1,
+   "max": 168.3
   },
   "warmCard": {
    "n": 76,
-   "mean": 2.7,
-   "p90": 4.7,
-   "max": 36.2
+   "mean": 2.2,
+   "p90": 3.3,
+   "max": 30.8
   },
   "availSweep": {
-   "slices": 8,
-   "worstSliceMs": 6.8
+   "slices": 7,
+   "worstSliceMs": 6.7
   },
   "quizBuild": {
    "n": 60,
-   "mean": 81.3,
-   "p90": 149.2,
-   "max": 750.6
+   "mean": 75.1,
+   "p90": 131.7,
+   "max": 818
   }
  },
  "work": {
@@ -354,7 +354,7 @@
   "780:owned": "eab302cd056b",
   "785:all": "a9e5b08cfc2b",
   "785:owned": "508a4ba6cf58",
-  "790:all": "549c6976fb02",
+  "790:all": "562f9d2b7e08",
   "790:owned": "2b9dd93aec77",
   "795:all": "510a4fb9694f",
   "795:owned": "da39a3ee5e6b",
@@ -594,7 +594,7 @@
   "1380:owned": "45e3d8fec12a",
   "1385:all": "08719a9da38e",
   "1385:owned": "f953f71ab37f",
-  "1390:all": "df7bf769ef05",
+  "1390:all": "0e1094a0f106",
   "1390:owned": "6b8521acb4b0",
   "1395:all": "b08458d7ec01",
   "1395:owned": "1f0d2bcb767c",
@@ -632,7 +632,7 @@
   "1475:owned": "0382735af53e",
   "1480:all": "9b215e523e2e",
   "1480:owned": "8f04f1a04336",
-  "1485:all": "2d4689650a5e",
+  "1485:all": "7b47ecf8b297",
   "1485:owned": "f09bc04dfb9a",
   "1490:all": "f29c5b301ff7",
   "1490:owned": "cc6abc901fd2",
@@ -708,7 +708,7 @@
   "1665:owned": "92f2d6b15479",
   "1670:all": "a6e3fd922a02",
   "1670:owned": "e1dd607725f1",
-  "1675:all": "6a9aacc4cf4a",
+  "1675:all": "9e5c6075f0d0",
   "1675:owned": "9bf87a386336",
   "1680:all": "c738325c320d",
   "1680:owned": "aeeda51b291c",
@@ -866,7 +866,7 @@
   "2060:owned": "413ef2ec025b",
   "2065:all": "5430ff479d2c",
   "2065:owned": "f61593d21719",
-  "2070:all": "1d87c92aa2a0",
+  "2070:all": "ef20d7012820",
   "2070:owned": "195f6f62e5e2",
   "2075:all": "260c71537971",
   "2075:owned": "db17cf2cc1b8",

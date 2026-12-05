@@ -6317,6 +6317,74 @@
       "confidence": "unsure",
       "status": "fixed",
       "addedAt": "2026-11-24"
+    },
+    {
+      "id": "g516",
+      "targetUnitId": 2087,
+      "forbiddenKo": [
+        "딸은 북쪽을 샀어요."
+      ],
+      "forbiddenSubstrings": [
+        "북쪽을 사",
+        "북쪽을 샀",
+        "북쪽을 팔",
+        "북쪽이 많"
+      ],
+      "reason": "a cardinal direction is a place, not a thing to buy, sell or count (북쪽/남쪽/서쪽 had no semantic tags; 동쪽 has direction/place/location)",
+      "templateId": null,
+      "status": "fixed",
+      "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g517",
+      "targetUnitId": 2087,
+      "forbiddenKo": [
+        "북쪽이 많을 거예요."
+      ],
+      "forbiddenSubstrings": [
+        "북쪽을 사",
+        "북쪽을 샀",
+        "북쪽을 팔",
+        "북쪽이 많"
+      ],
+      "reason": "a cardinal direction is a place, not a thing to buy, sell or count (북쪽/남쪽/서쪽 had no semantic tags; 동쪽 has direction/place/location)",
+      "templateId": null,
+      "status": "fixed",
+      "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g518",
+      "targetUnitId": 2088,
+      "forbiddenKo": [
+        "학생은 남쪽을 샀어요."
+      ],
+      "forbiddenSubstrings": [
+        "남쪽을 사",
+        "남쪽을 샀",
+        "남쪽을 팔",
+        "남쪽이 많"
+      ],
+      "reason": "a cardinal direction is a place, not a thing to buy, sell or count (북쪽/남쪽/서쪽 had no semantic tags; 동쪽 has direction/place/location)",
+      "templateId": null,
+      "status": "fixed",
+      "addedAt": "2026-12-05"
+    },
+    {
+      "id": "g519",
+      "targetUnitId": 2089,
+      "forbiddenKo": [
+        "서쪽이 많을 거예요."
+      ],
+      "forbiddenSubstrings": [
+        "서쪽을 사",
+        "서쪽을 샀",
+        "서쪽을 팔",
+        "서쪽이 많"
+      ],
+      "reason": "a cardinal direction is a place, not a thing to buy, sell or count (북쪽/남쪽/서쪽 had no semantic tags; 동쪽 has direction/place/location)",
+      "templateId": null,
+      "status": "fixed",
+      "addedAt": "2026-12-05"
     }
   ]
 }

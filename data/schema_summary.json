@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T11:14:01.727Z",
+  "generatedAt": "2026-12-05T03:13:43.166Z",
   "totalUnits": 2158,
   "validVectorCount": 2158,
   "partsOfSpeech": [
@@ -743,7 +743,7 @@
     "greeting": 10,
     "descriptive_person": 39,
     "emotion": 39,
-    "place": 220,
+    "place": 223,
     "country": 15,
     "proper_noun": 68,
     "devtest": 49,
@@ -841,7 +841,7 @@
     "quantity": 17,
     "descriptive_acoustic": 2,
     "size": 2,
-    "location": 16,
+    "location": 19,
     "language": 14,
     "abstract": 87,
     "transitive_general": 171,
@@ -886,7 +886,7 @@
     "descriptive_cleanliness": 2,
     "descriptive_person_trait": 16,
     "location_action": 1,
-    "direction": 13,
+    "direction": 16,
     "number": 16,
     "attributive": 10,
     "time_amount": 2,
