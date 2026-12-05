@@ -61,6 +61,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/tatoeba_prefilter.js`: deterministic Tatoeba candidate filter.
 - `tools/merge_units.js`: merge duplicate language units.
 - `tools/stamp.js`: fc2 build stamp.
+- `local/how_to_*.md` (private, untracked): step-by-step guides for this project's untracked workflows (e.g. ingesting a book chapter); check there first.
 - `tools/new_unit_samples.js`: 3 sample sentences per new unit; printed by `select.js` INSERT and `test.js` (units not in HEAD), off with `--no-samples`.
 - `tools/save_inspect.js`: fc2 save file (Backup / restore text) questions; `gen` replays the game's sentence generation.
 - `tools/fc2_sim.js`: headless fc2 (same `fc2/controller.js`), seeded, simulated time. QA a game change here before asking the owner to play:

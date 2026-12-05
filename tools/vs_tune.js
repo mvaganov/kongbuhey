@@ -10,15 +10,6 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  * (slot CustomTags, template Rules) and become the webapp/fc2 defaults. Run `node tools/vs_tune.js help`.
  */
 
-const fs = require('fs');
-const path = require('path');
-
-const ROOT = path.resolve(__dirname, '..');
-const VS_PATH = path.join(ROOT, 'data', 'verified_sentences.js');
-const { K } = require('../data/constants.js');
-const { KR_EN_languageUnits: UNITS, DATA_SCHEMA: D } = require('../data/data.js');
-const vg = require('../korean/generation/verified_sentence_generator.js');
-
 const HELP = `vs_tune.js - inspect and loosen Verified Sentence slot filters without the web UI
 
 READ
@@ -128,6 +119,29 @@ EXAMPLES (a bad sentence from a verified template: find the slot, then tighten i
   node tools/vs_tune.js rule-add vs_34 '{"slot":3,"kind":"only","ids":[1751]}'   # lock the slot (prints pool before -> after)
   node tools/vs_tune.js fixture vs_34 3 2087 bad "속초 is east of Seoul"        # a slot fixture so it never comes back
 `;
+
+/** Help for `vs_tune.js <cmd> --help`: that subcommand's lines of HELP (its usage line and the indented lines under it). */
+function subcommandHelp(cmd) {
+	if (!cmd || cmd.startsWith('-') || cmd.toLowerCase() === 'help') return HELP;
+	const lines = HELP.split('\n'), out = [];
+	for (let i = 0; i < lines.length; i++) {
+		if (!lines[i].startsWith('  ' + cmd + ' ') && lines[i] !== '  ' + cmd) continue;
+		out.push(lines[i]);
+		while (i + 1 < lines.length && /^ {4,}/.test(lines[i + 1]) && !/^ {2}\S/.test(lines[i + 1])) out.push(lines[++i]);
+	}
+	return out.length ? out.join('\n') : HELP;
+}
+require('./cli_help.js').exitWithHelp(() => subcommandHelp(process.argv[2]), { noArgs: true });   // before the heavy requires
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = path.resolve(__dirname, '..');
+const VS_PATH = path.join(ROOT, 'data', 'verified_sentences.js');
+const { K } = require('../data/constants.js');
+const { KR_EN_languageUnits: UNITS, DATA_SCHEMA: D } = require('../data/data.js');
+const vg = require('../korean/generation/verified_sentence_generator.js');
+
 
 // ---------------------------------------------------------------- gap classes (closed list)
 // A gap rule documents a mechanism the generator lacks. The class lets the implementing agent count which

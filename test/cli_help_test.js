@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * test/cli_help_test.js - every CLI answers `--help` fast, exits 0, prints something, and changes no file.
+ * test/cli_help_test.js - every CLI answers `--help` (also after an argument: `x --help`) fast, exits 0, prints something,
+ * and changes no file.
  * Runs in `node test.js --full` (spawns ~16 Node processes, ~2 s). Standalone: `node test/cli_help_test.js [--verbose]`.
  *
  * A CLI is any .js file in the repo root, tools/ or data/ that reads process.argv (found by text search, so a new
@@ -59,9 +60,12 @@ const clis = findClis();
 check(clis.length >= 10, `found ${clis.length} CLIs by text search (sanity: the search still works)`);
 let before = snapshot();
 const timings = [];
-for (const rel of clis) {
+// Also after a subcommand or argument (`vs_tune.js ingest --help` once crashed reading "--help" as the file): --help anywhere is help.
+const HELP_FORMS = [['--help'], ['probe', '--help']];
+for (const rel0 of clis) for (const form of HELP_FORMS) {
+	const rel = form.length > 1 ? `${rel0} ${form.slice(0, -1).join(' ')}` : rel0;
 	const t0 = process.hrtime.bigint();
-	const r = spawnSync(process.execPath, [path.join(ROOT, rel), '--help'], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
+	const r = spawnSync(process.execPath, [path.join(ROOT, rel0), ...form], { cwd: ROOT, encoding: 'utf8', timeout: 30000 });
 	const ms = Number(process.hrtime.bigint() - t0) / 1e6;
 	timings.push([rel, ms]);
 	const after = snapshot();
