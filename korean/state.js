@@ -63,7 +63,15 @@ function getRandomSeed() {
 	return _initialSeed;
 }
 
+/**
+ * Random oracle (tools/exhaustive.js --walk): while set, seededRandom() returns fn() instead of the PRNG, so a tool can script every
+ * random decision and walk the generator's choice tree. Opt-in, null in the app. Returns the previous oracle.
+ */
+let randomOracle = null;
+function setRandomOracle(fn) { const prev = randomOracle; randomOracle = fn || null; return prev; }
+
 function seededRandom() {
+	if (randomOracle) return randomOracle();
 	let t = (_prngState += 0x6D2B79F5) >>> 0;
 	t = Math.imul(t ^ (t >>> 15), t | 1);
 	t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
@@ -980,6 +988,7 @@ const stateExports = {
 	setRandomSeed,
 	getRandomSeed,
 	seededRandom,
+	setRandomOracle,
 	random: seededRandom,
 	initNumberSystem,
 	initSemanticSets,

@@ -99,6 +99,16 @@ GENERATOR CHOICE POINTS (the fallback generator, "G" sentences; templates: --per
                          pool ("objects of 사다/팔다: 북쪽") shows here before any sentence does.
   --show <n>             Pool members to list per choice point (default 30; 0 = none)
   --game | --save <file> The game's options (a fresh game | that player's game) instead of none
+  --walk                 For each --id unit (one to five): walk the generator's choice tree depth-first and print each new
+                         sentence with its path (choice indices; 0*42 = 42 zeros). Every pickRandom (and seededRandom, as
+                         --rng-buckets values) is scripted, so a path replays exactly. Choices that do not change the sentence
+                         (retries, discarded candidates) are found by a probe and not branched (--no-probe: branch on all).
+  --width <w>            Options tried per choice point: all when the pool has <= w, else w evenly spaced (default 4)
+  --depth <d>            Branching choice points per path; later ones take their first option (default 12)
+  --leaves <n>           Generator runs before stopping (default 2000; about 30 ms each, plus a probe per new path shape)
+  --count <n>            Sentences to print (stops earlier); --all-leaves prints repeats too; --match <regex> filters
+  --after <path>         Resume after that leaf (the "resume with" line); paths belong to one set of options
+  --rng-buckets <k>      seededRandom values per call: (i+0.5)/k (default 2; few G paths call it)
 
 EXAMPLES:
   node tools/exhaustive.js                     # Test full curriculum (both engines)
@@ -116,6 +126,9 @@ EXAMPLES:
   node tools/exhaustive.js --permute --template vs_34 --fix 4=213         # hold a slot, vary the rest
   node tools/exhaustive.js --pools --id 2087 --seeds 20                   # 북쪽's verb, adjective and subject pools
   node tools/exhaustive.js --pools --id 2087 --save local/GameSave_20261205.json   # the same with one player's unlocked units
+  node tools/exhaustive.js --walk --id 100 --count 40                     # 어디: the first 40 distinct G sentences, in tree order
+  node tools/exhaustive.js --walk --id 100 --width 20 --after 0*42.91.14  # wider verb sample, resuming where a run stopped
+  node tools/exhaustive.js --walk --id 2087 --game --match '북쪽[을를]'    # only the sentences that use 북쪽 as an object
 `);
 }
 
@@ -132,6 +145,7 @@ let sentenceCount = 3;
 let outputFile = undefined;
 let matchRe = null, matchSeeds = 30, matchGame = false;
 let pools = false, poolShow = 30;
+let walk = false, walkWidth = 4, walkDepth = 12, walkBuckets = 2, walkLeaves = 2000, walkAfter = null, walkAll = false, walkProbe = true;
 let permute = false, permTemplates = null, permSave = null, permFrom = 0, permCount = 50, permTotal = false, permInvalid = false;
 const permFix = new Map();
 let permVary = null;
@@ -205,6 +219,14 @@ if (process.argv.length > 2) {
 		if (arg === '--match') { matchRe = new RegExp(process.argv[++i]); continue; }
 		if (arg === '--permute') { permute = true; continue; }
 		if (arg === '--pools') { pools = true; continue; }
+		if (arg === '--walk') { walk = true; continue; }
+		if (arg === '--width') { walkWidth = Math.max(1, parseInt(process.argv[++i], 10) || 1); continue; }
+		if (arg === '--depth') { walkDepth = Math.max(0, parseInt(process.argv[++i], 10) || 0); continue; }
+		if (arg === '--rng-buckets') { walkBuckets = Math.max(1, parseInt(process.argv[++i], 10) || 1); continue; }
+		if (arg === '--leaves') { walkLeaves = Math.max(1, parseInt(process.argv[++i], 10) || 1); continue; }
+		if (arg === '--after') { walkAfter = process.argv[++i]; continue; }
+		if (arg === '--all-leaves') { walkAll = true; continue; }
+		if (arg === '--no-probe') { walkProbe = false; continue; }
 		if (arg === '--show') { poolShow = Math.max(0, parseInt(process.argv[++i], 10) || 0); continue; }
 		if (arg === '--template') { permTemplates = new Set(process.argv[++i].split(',').map(x => x.trim())); continue; }
 		if (arg === '--save') { permSave = process.argv[++i]; continue; }
@@ -288,6 +310,116 @@ if (requestedTags) {
 
 if (targetPosFilter) {
 	inScopeUnits = inScopeUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === targetPosFilter);
+}
+
+// --- Generator tree walk (--walk): the fallback generator's choices explored in a fixed order, with limits ---
+if (walk) {
+	runWalk();
+	process.exit(0);
+}
+
+/**
+ * Depth-first walk of the fallback generator's choice tree for each --id unit (an "odometer"). Every pickRandom (pool of known size)
+ * and every seededRandom (--rng-buckets K values (i+0.5)/K: K branches) is scripted through opt-in oracles
+ * (argument_concord.setPickOracle, state.setRandomOracle). A run replays a prefix of choices and takes the first allowed option
+ * past it, recording each choice point's size; the next run advances the deepest choice that still has an allowed option. Limits:
+ * --width (options per choice: all when the pool is that small, else evenly spaced), --depth (only the first D choices branch; later
+ * ones take their first option), --leaves (generator runs), --count (distinct sentences printed). A leaf's path (choice indices,
+ * dot-separated) resumes the walk: --after <path>. Options: none (every unit), --game (a fresh game) or --save <backup>.
+ * Templates are not walked (useAstOnly; see --permute).
+ */
+function runWalk() {
+	const ac = require('../korean/concord/argument_concord.js'), st = require('../korean/state.js'), adapter = require('../shared/sentence_adapter.js');
+	const korean = require('../korean/index.js');
+	const units = inScopeUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] !== 'Alias');
+	if (!units.length) { console.log('[walk] no unit in scope: pass --id <unit id or Korean>'); return; }
+	if (units.length > 5) { console.log(`[walk] ${units.length} units in scope: walk one to five with --id`); return; }
+	// Paths print runs of three or more zeros as 0*N (0*42.45.0.14 = 42 zeros, then 45, 0, 14); --after reads both forms.
+	const encodePath = ids => ids.join('.').replace(/(^|\.)0(?:\.0){2,}(?=\.|$)/g, (m, lead) => `${lead}0*${(m.length - lead.length + 1) / 2}`);
+	const decodePath = str => str.split('.').flatMap(x => /^0\*\d+$/.test(x) ? Array(parseInt(x.slice(2), 10)).fill(0) : [Number(x)]);
+	const allowed = n => n <= walkWidth ? Array.from({ length: n }, (_, i) => i) : [...new Set(Array.from({ length: walkWidth }, (_, i) => Math.floor(i * n / walkWidth)))];
+	for (const u of units) {
+		const id = u[DATA_SCHEMA.Id], opts = { ...gameOptionsFor(id), useAstOnly: true };
+		delete opts.seedOffset;
+		const runOnce = prefix => {
+			const trace = [];
+			const take = (kind, n) => {
+				if (n <= 1) return 0;   // no branch: not a choice point, not in the path
+				const pos = trace.length;
+				let idx = pos < prefix.length ? prefix[pos] : 0;
+				if (idx >= n) idx = n - 1;
+				trace.push({ kind, n, idx });
+				return idx;
+			};
+			const prevPick = ac.setPickOracle(n => take('p', n));
+			const prevRng = st.setRandomOracle(() => (take('r', walkBuckets) + 0.5) / walkBuckets);
+			let list = [];
+			try {
+				if (typeof korean.resetUsedUnits === 'function') korean.resetUsedUnits();
+				st.setRandomSeed(1);
+				list = Array.from(adapter.generateSentencesForUnit(id, 1, opts));
+			} catch (_) { /* no sentence on this path */ } finally { ac.setPickOracle(prevPick); st.setRandomOracle(prevRng); }
+			return { trace, ko: list[0] ? String(list[0].ko || '').trim() : '' };
+		};
+		// Probe: which choice points of a path change the sentence on their own (the rest are retries, discarded candidates or
+		// no-ops). Only those branch, and --depth counts them. Probed once per path shape (the sizes of its choice points), since an
+		// earlier choice can add or remove later ones. A heuristic: a point that matters only together with another one is missed.
+		const probes = new Map();
+		const relevantFor = (trace, ko) => {
+			if (!walkProbe) return null;
+			const key = trace.map(t => t.kind + t.n).join(' ');
+			if (probes.has(key)) return probes.get(key);
+			const set = new Set();
+			trace.forEach((t, j) => {
+				const ids = trace.map(x => x.idx);   // only choice j changes; the later ones keep their values
+				const al = t.kind === 'r' ? Array.from({ length: t.n }, (_, i) => i) : allowed(t.n);
+				if (al.some(v => v !== t.idx && runOnce([...ids.slice(0, j), v, ...ids.slice(j + 1)]).ko !== ko)) set.add(j);
+			});
+			probes.set(key, set);
+			return set;
+		};
+		const branching = (trace, ko) => {
+			const rel = relevantFor(trace, ko), out = [];
+			for (let j = 0; j < trace.length && out.length < walkDepth; j++) if (!rel || rel.has(j)) out.push(j);
+			return out;
+		};
+		const next = (trace, ko) => {
+			const pts = branching(trace, ko);
+			for (let q = pts.length - 1; q >= 0; q--) {
+				const j = pts[q];
+				const al = trace[j].kind === 'r' ? Array.from({ length: trace[j].n }, (_, i) => i) : allowed(trace[j].n);
+				const k = al.indexOf(trace[j].idx);
+				if (k >= 0 && k + 1 < al.length) return [...trace.slice(0, j).map(t => t.idx), al[k + 1]];
+			}
+			return null;
+		};
+		let prefix = [];
+		if (walkAfter) {   // resume: replay the given leaf, then step past it
+			const r = runOnce(decodePath(walkAfter));
+			prefix = next(r.trace, r.ko);
+		}
+		const first = runOnce(prefix || []);
+		const pts = branching(first.trace, first.ko), rel = relevantFor(first.trace, first.ko);
+		const shape = pts.map(j => `${first.trace[j].kind}${first.trace[j].n}@${j}`).join(' ');
+		const est = pts.reduce((p, j) => p * (first.trace[j].kind === 'r' ? first.trace[j].n : allowed(first.trace[j].n).length), 1);
+		const nRel = rel ? rel.size : first.trace.length;
+		console.log(`[walk] #${id} ${u[DATA_SCHEMA.Korean]}: ${first.trace.length} choice point(s) on the first path${rel ? `, ${nRel} change the sentence (probe)` : ''}; walked (kind size @position; p = pick, r = random): ${shape || '-'}${nRel > pts.length ? ` (+${nRel - pts.length} past --depth ${walkDepth})` : ''}`);
+		console.log(`[walk] limits: --width ${walkWidth} --depth ${walkDepth} --rng-buckets ${walkBuckets} --leaves ${walkLeaves}; the first path's walked choices span ~${est.toExponential(1)} leaves; ${permSave ? `options of ${permSave}` : matchGame ? 'game options (fresh game)' : 'no options'}`);
+		const seen = new Set();
+		let leaves = 0, printed = 0, lastPath = '', cur = prefix === null ? null : { prefix: prefix || [], res: first }, empty = 0;
+		while (cur && leaves < walkLeaves && printed < permCount) {
+			const { res } = cur;
+			leaves++;
+			lastPath = encodePath(res.trace.map(t => t.idx));
+			if (!res.ko) empty++;
+			else if ((walkAll || !seen.has(res.ko)) && (!matchRe || matchRe.test(res.ko))) { console.log(`${lastPath || '-'}\t${res.ko}`); printed++; }
+			if (res.ko) seen.add(res.ko);
+			const p = next(res.trace, res.ko);
+			cur = p ? { prefix: p, res: runOnce(p) } : null;
+		}
+		const why = !cur ? 'the tree (within the limits) is done' : leaves >= walkLeaves ? `--leaves ${walkLeaves} reached` : `--count ${permCount} printed`;
+		console.log(`[walk] ${leaves} leaves, ${probes.size} path shape(s) probed, ${seen.size} distinct sentence(s), ${empty} path(s) without a sentence; stopped: ${why}${cur ? `; resume with --after ${lastPath}` : ''}`);
+	}
 }
 
 // --- Generator choice points (--pools): what the generator could pick at each step for a unit ---

@@ -305,6 +305,11 @@ Pick the tool by the question:
 - *What could the fallback generator choose for this unit?* `node tools/exhaustive.js --pools --id <unit> [--save <backup> | --game]`:
   every choice point (the `pickRandom` call site, file:line), its pool and its picks (`argument_concord.setPickRecorder`, opt-in).
   A wrong pool member ("objects of 사다/팔다: 북쪽") shows here before any sentence does.
+- *Every sentence the fallback generator can make for this unit, in order?* `node tools/exhaustive.js --walk --id <unit> [--width w]
+  [--depth d] [--count n] [--after <path>]`: a depth-first walk of its choice tree. Opt-in oracles script every choice
+  (`argument_concord.setPickOracle`, `state.setRandomOracle`); a path (choice indices) replays one sentence exactly and resumes a
+  walk. A probe per path shape skips choices that do not change the sentence (most of a path: retries and discarded candidates).
+  Wide pools are sampled (--width), so this is exhaustive only when every pool on the walked path is <= --width.
 - *What does this player's game generate?* `node tools/save_inspect.js gen --unit <id> --show 20` replays a save (`local/GameSave_*.json`).
 - *What does a template slot produce?* `node tools/vs_tune.js gen <vs_id> 10 --slot <i>` and `slot <vs_id> <i> --check --ok`.
 - *What does play produce at scale?* `node tools/fc2_sim.js run --cards 300 --sentences <file.tsv>` (generator sentences first).

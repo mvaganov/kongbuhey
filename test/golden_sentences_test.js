@@ -91,6 +91,13 @@ for (const fx of fixtures) {
 	const pl = run(['tools/exhaustive.js', '--pools', '--id', '1295', '--seeds', '3', '--show', '20']);
 	assert(pl.status === 0 && /selectActionVerbForNoun \(argument_concord\.js:\d+\): \d+ pick\(s\), pool \d+/.test(pl.stdout) && !/사다#150|팔다#1015/.test(pl.stdout),
 		'exhaustive.js --pools: 공과금 lists its verb pool (choice point with file:line), and 사다/팔다 are not in it');
+	// --walk: depth-first over scripted choices; a printed path resumes the walk exactly after itself
+	const w0 = run(['tools/exhaustive.js', '--walk', '--id', '1295', '--width', '2', '--count', '4']);
+	const wrows = w0.stdout.split('\n').filter(l => /^[\d.*]+\t/.test(l));
+	assert(w0.status === 0 && wrows.length === 4 && new Set(wrows.map(r => r.split('\t')[1])).size === 4 && /tree \(within the limits\) is done/.test(w0.stdout),
+		'exhaustive.js --walk: 공과금 with --width 2 is 4 distinct sentences (2 verbs x 2 subjects), then done');
+	const w1 = run(['tools/exhaustive.js', '--walk', '--id', '1295', '--width', '2', '--after', wrows[1].split('\t')[0]]);
+	assert(w1.stdout.split('\n').filter(l => /^[\d.*]+\t/.test(l)).join('\n') === wrows.slice(2).join('\n'), '--walk --after <path of row 1> prints exactly rows 2 and 3');
 }
 
 // --- Slot fixtures (tools/vs_tune.js fixture): exact, no sampling ----------------------------------

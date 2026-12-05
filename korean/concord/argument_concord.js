@@ -143,6 +143,12 @@ function setPickSteering(steering) { const prev = pickSteering; pickSteering = s
  */
 let pickRecorder = null;
 function setPickRecorder(fn) { const prev = pickRecorder; pickRecorder = fn || null; return prev; }
+/**
+ * Choice oracle (tools/exhaustive.js --walk): while set, pickRandom returns pool[fn(pool.length)] (the final pool, after preferUnitIds),
+ * ignoring seedOffset arithmetic and slot-bias redraws, so a tool can script each choice. Opt-in, null in the app.
+ */
+let pickOracle = null;
+function setPickOracle(fn) { const prev = pickOracle; pickOracle = fn || null; return prev; }
 
 function pickRandom(arr, seedOffset = null, options = null) {
 	if (!arr || arr.length === 0) return null;
@@ -176,6 +182,11 @@ function pickRandom(arr, seedOffset = null, options = null) {
 	if (st && st.preferUnitIds instanceof Set) {
 		const preferred = pool.filter(u => st.preferUnitIds.has(u[DATA_SCHEMA.Id]));
 		if (preferred.length > 0) pool = preferred;
+	}
+	if (pickOracle) {
+		const scripted = pool[pickOracle(pool.length)];
+		if (pickRecorder) pickRecorder(pool, scripted);
+		return scripted;
 	}
 	const draw = attempt => {
 		if (typeof seedOffset === 'number' && seedOffset >= 0) return pool[(seedOffset + attempt * 7) % pool.length];
@@ -766,6 +777,7 @@ function selectAdverbUnit(isDescriptive, polarity, options = {}, targetId = null
 const argumentConcordExports = {
 	pickRandom,
 	setPickRecorder,
+	setPickOracle,
 	setPickSteering,
 	filterBySet,
 	getAllUnitsOfPos,
