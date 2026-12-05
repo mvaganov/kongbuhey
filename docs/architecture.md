@@ -85,7 +85,8 @@ Last reviewed 2026-11-22.
 - Rule tables that are data, not logic, live in `data/` beside the units, loaded by the pages as classic scripts and kept browser-safe
   by ESLint: `verb_suffix_rules.js` (the analyzer's verb ending table), `pronunciation_rules.js`, `verb_argument_specs.js`
   (moved from `korean/` 2026-11-22). A `korean/` file that is mostly a table belongs here too.
-- `data/verified_sentences.js`: ~550 templates (compact rows, hydrated on first use). Textbook text (`OriginalKo`, titles) lives in
+- `data/verified_sentences.js`: ~1,300 templates (2026-12-05; compact rows, hydrated on first use). Data and helpers only; its command line
+  (`--locate`, `--find`, `--list`, `--status`, `<unitId> <seed>`) is `verify_sentences_cli.js` (moved 2026-12-05). Textbook text (`OriginalKo`, titles) lives in
   gitignored `local/verified_originals.js` and is overlaid when present; public builds show labels only. Enforced:
   `test/verified_originals_test.js`.
 
@@ -309,7 +310,8 @@ A reported bad sentence, start to finish:
    `test/golden_sentences_test.js` checks every flag fixture in both samplers. Changed generation output raises `]bench_baseline.txt`:
    read its changed units, confirm each is explained by the change, then `node tools/flags.js resolve --reviewed "]bench_baseline.txt"`.
 Checks that stop known bug classes at the source: `test.js` Stage 1 refuses a noun with no SemanticTags (the generator would treat it as
-a generic object: "북쪽을 샀어요", 2026-12-05); `select.js` refuses a SemanticTags value that is not an array.
+a generic object: "북쪽을 샀어요", 2026-12-05; list them with `node select.js "SELECT Id, Korean WHERE PartofSpeech = 'Noun' AND tags
+IS EMPTY"`); `select.js` refuses a SemanticTags value that is not an array.
 
 ## 6. Performance record
 2026-11-22, Node on the dev laptop, owned = units 0..699, 3 sentences per card (current numbers: `node tools/bench_generation.js`).

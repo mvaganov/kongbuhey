@@ -68,6 +68,15 @@ try {
 	try { tagSet(`tags='selecttest_a'`, `Id = ${lineId}`); } catch (e) { threw = e.message; }
 	assert(/SemanticTags needs an array/.test(threw) && tagsOf(lineId).join() === 'selecttest_a,selecttest_b', 'a tag value that is not an array is refused, not written as []');
 
+	// Emptiness in WHERE: "tags IS EMPTY" (and tags = []) finds untagged units, e.g. nouns the generator would treat as generic objects
+	const cnt = w => select.execute(`COUNT WHERE ${w}`, { dataFile: TMP }).count;
+	const all = load().KR_EN_languageUnits.length, empty0 = cnt('tags IS EMPTY');
+	tagSet('tags=[]', `Id = ${lineId}`);
+	assert(cnt('tags IS EMPTY') === empty0 + 1 && cnt('tags = []') === empty0 + 1 && cnt(`Id = ${lineId} AND tags IS EMPTY`) === 1,
+		'WHERE tags IS EMPTY / tags = [] finds a unit whose tag list was emptied');
+	assert(cnt('tags IS NOT EMPTY') + cnt('tags IS EMPTY') === all && cnt('tags != []') === cnt('tags IS NOT EMPTY'), 'IS NOT EMPTY / != [] is the complement');
+	assert(cnt('sd.domain IS NOT EMPTY') > 0 && cnt('Disambiguation IS EMPTY') >= 0, 'IS EMPTY works on sd.<key> and text columns');
+
 	// INSERT queues the new unit for only-list slots it could join (tools/only_expansion.js)
 	{
 		const TODO = path.join(os.tmpdir(), `select_test_todo_${process.pid}.json`);

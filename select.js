@@ -54,7 +54,8 @@ SCHEMA COLUMNS (aliases: id, ko, en, pos, tags, disambig, conj, src, score, form
   5. Disambiguation (str)      11. SemanticData (JSON str, e.g. {"domain":"...","en":{...}})
 
 WHERE OPERATORS:
-  =, !=, <, >, <=, >=, AND, OR, LIKE '%pat%', NOT LIKE, CONTAINS 'tag', NOT CONTAINS, IN ('a','b'), NOT IN
+  =, !=, <, >, <=, >=, AND, OR, LIKE '%pat%', NOT LIKE, CONTAINS 'tag', NOT CONTAINS, IN ('a','b'), NOT IN,
+  IS EMPTY, IS NOT EMPTY (also tags = [] / tags != []): an empty tag list, string, array or object (also sd.<key>)
 
 LINE LOCATION (--locate, ON by default):
   Every SELECT result gets a trailing virtual "Line" column: the 1-based line RANGE of that unit in data.js
@@ -80,7 +81,10 @@ Examples:
   Query JSON:    node select.js "SELECT Id, Korean, sd.domain, sd.polarity WHERE sd.domain = 'age'"
   Set tags:      node select.js UPDATE SET 'tags=["direction","place","location"]' WHERE "Id IN (2087,2088,2089)" --dry-run
                  (an array; the output says how many rows matched and how many changed. Copy the tags of a similar unit.)
-  Untagged nouns are generic objects to the generator ("북쪽을 샀어요"); node test.js Stage 1 names each one and refuses it.
+  Untagged nouns (generic objects to the generator: "북쪽을 샀어요"; node test.js Stage 1 refuses them):
+                 node select.js "SELECT Id, Korean, Source WHERE PartofSpeech = 'Noun' AND tags IS EMPTY"
+  Any untagged unit, by part of speech:
+                 node select.js "COUNT WHERE tags = [] AND PartofSpeech != 'Alias'"
 `);
 }
 
@@ -796,6 +800,27 @@ function matchLike(str, pattern) {
 	return new RegExp(regexPattern, 'i').test(String(str));
 }
 
+/** A column's raw value for IS EMPTY: a schema column, or sd.<key> (SemanticData). */
+function columnValue(unit, colName, DATA_SCHEMA) {
+	const name = String(colName).replace(/^[`'"]|[`'"]$/g, '');
+	if (name.includes('.')) {
+		const [root, ...keys] = name.split('.');
+		let v = unit[DATA_SCHEMA[normalizeColumnName(root)]];
+		if (typeof v === 'string') { try { v = JSON.parse(v); } catch (_) { v = null; } }
+		for (const k of keys) v = v && typeof v === 'object' ? v[k] : undefined;
+		return v;
+	}
+	return unit[DATA_SCHEMA[normalizeColumnName(name)]];
+}
+/** Empty: missing, '', an empty array or Set, an object with no keys. */
+function isEmptyValue(v) {
+	if (v === undefined || v === null) return true;
+	if (v instanceof Set) return v.size === 0;
+	if (Array.isArray(v)) return v.length === 0;
+	if (typeof v === 'object') return Object.keys(v).length === 0;
+	return String(v).trim() === '';
+}
+
 function evaluatePredicate(unit, colName, op, valStr, DATA_SCHEMA) {
 	let unitVal;
 	let isArrayVal = false;
@@ -927,6 +952,13 @@ function evaluateWhereClause(whereStr, unit, DATA_SCHEMA) {
 			const trimmed = andClause.trim();
 			if (!trimmed) continue;
 
+			// Emptiness: "tags IS EMPTY", "tags IS NOT EMPTY", and "tags = []" / "tags != []" (untagged nouns, empty notes...)
+			const emptyM = trimmed.match(/^\s*([`'"]?[\w.-]+[`'"]?)\s+IS\s+(NOT\s+)?EMPTY\s*$/i) || trimmed.match(/^\s*([`'"]?[\w.-]+[`'"]?)\s*(!=|<>|=)\s*(\[\s*\]|\{\s*\})\s*$/);
+			if (emptyM) {
+				const negate = /NOT/i.test(emptyM[2] || '') || emptyM[2] === '!=' || emptyM[2] === '<>';
+				if (isEmptyValue(columnValue(unit, emptyM[1], DATA_SCHEMA)) === negate) { andMatch = false; break; }
+				continue;
+			}
 			const predRegex = /^\s*([`'"]?[\w.-]+[`'"]?)\s*(<=|>=|!=|<>|=|<|>|\bNOT\s+LIKE\b|\bLIKE\b|\bCONTAINS\b|\bNOT\s+IN\b|\bIN\b)\s*(.+)$/i;
 			const match = trimmed.match(predRegex);
 			if (match) {

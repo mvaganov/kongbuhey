@@ -311,7 +311,7 @@ function runTests(options = {}) {
 			// A noun needs semantic tags: with none, the generator treats it as a generic thing to buy, sell or count
 			// ("북쪽을 샀어요", "공과금을 팔았어요", 2026-12-05; fixtures g516-g519). Copy the tags of a similar unit.
 			if (pos === K.NOUN && (!unit[DATA_SCHEMA.SemanticTags] || [...unit[DATA_SCHEMA.SemanticTags]].length === 0)) {
-				failFast("Stage 1 (Data Integrity)", `Noun ID ${id} (${ko}) has no SemanticTags; the generator would use it as a generic object. Give it the tags of a similar unit: node select.js UPDATE SET 'tags=["place","location"]' WHERE "Id = ${id}"`);
+				failFast("Stage 1 (Data Integrity)", `Noun ID ${id} (${ko}) has no SemanticTags; the generator would use it as a generic object. Give it the tags of a similar unit: node select.js UPDATE SET 'tags=["place","location"]' WHERE "Id = ${id}" (all of them: node select.js "SELECT Id, Korean WHERE PartofSpeech = 'Noun' AND tags IS EMPTY")`);
 			}
 
 			// SemanticData Object validation

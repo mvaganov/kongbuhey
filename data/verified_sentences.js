@@ -1,49 +1,16 @@
-if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('../tools/exit_log.js').watch('data/verified_sentences.js'); // failed runs -> test.js report
 // Universal Constants
 var { K } = (typeof require !== 'undefined') ? require('./constants.js') : (typeof window !== 'undefined' ? window : {});
 
 /**
- * verified_sentences.js
+ * data/verified_sentences.js - the Verified Sentence templates: data, schemas and small helpers that serve the data.
  *
- * Compact static repository and CLI tool for Verified Sentence templates.
+ * This file stores and serves the data. Keep it that way: common helpers are fine here (getTemplateLineRanges), command-line
+ * tooling is not. The command-line tools for verified sentences live in verify_sentences_cli.js (moved there 2026-12-05):
+ *   node verify_sentences_cli.js --help                 every command
+ *   node verify_sentences_cli.js --locate vs_363 152    where a template (or every template using unit 152) is defined in THIS file
+ *   node verify_sentences_cli.js --find "친구"           search templates;  --list [N], --status, <unitId> <seed>
+ * Put future verified-sentence tooling in verify_sentences_cli.js (or tools/vs_tune.js for slot tuning), not here.
  */
-
-function printHelp() {
-	console.log(`verified_sentences.js - Verified Sentence Templates Repository & CLI
-
-USAGE:
-  node data/verified_sentences.js [options]
-  node data/verified_sentences.js <unitId> <seed>
-  node data/verified_sentences.js --status
-  node data/verified_sentences.js --list [limit]
-  node data/verified_sentences.js --find <query>
-  node data/verified_sentences.js --verify [args]
-
-OPTIONS:
-  --status            Display repository statistics and verification testing progress
-  --list [N]          List verified sentence templates (default: 20)
-  --find <query>      Search verified sentences by Korean text, ID, or study text source
-  --locate [ids]      Line-range column (default ON in --list/--find); with ids, print where each is defined
-                      (vs_id -> its lines; unit id -> every template using that unit). Turn off: --locate=false,
-                      --locate false, --locoff, --noloc, --no-locate
-  --verify [args]     Run the interactive verification testing tool (verify_sentences_cli.js)
-  <unitId> <seed>     Deterministically regenerate a specific sentence for a unit
-  -h, --help          Display this help message and exit
-
-LLM AGENTS: --locate prints "L<start>-<end>" line ranges in THIS file, so you can read/edit a template with your
-normal file tools by line number instead of loading the whole file. Line numbers go stale after edits that
-add/remove lines; re-run --locate before the next edit. Entries may span several lines.
-
-EXAMPLES:
-  node data/verified_sentences.js --help
-  node data/verified_sentences.js --status
-  node data/verified_sentences.js --list 10
-  node data/verified_sentences.js --find "친구"
-  node data/verified_sentences.js --locate vs_363 152
-  node data/verified_sentences.js 0 1007
-  node data/verified_sentences.js --verify
-`);
-}
 
 const VERIFIED_TEMPLATE_SCHEMA = {
 	Id: 0,
@@ -127,136 +94,6 @@ function getTemplateLineRanges() {
 	return ranges;
 }
 
-function runCli() {
-	const args = process.argv.slice(2);
-
-	if (args.includes('-h') || args.includes('--help')) {
-		printHelp();
-		process.exit(0);
-	}
-
-	// --locate handling: default ON; --locate=false | --locate false | --locoff | --noloc | --no-locate turn it off.
-	let locate = true;
-	const locateTargets = [];
-	const isOff = v => /^(false|off|0|no)$/i.test(v);
-	for (let i = 0; i < args.length; i++) {
-		const a = args[i];
-		if (a === '--locoff' || a === '--noloc' || a === '--no-locate') locate = false;
-		else if (a.startsWith('--locate=')) locate = !isOff(a.substring(9));
-		else if (a === '--locate') {
-			if (args[i + 1] !== undefined && isOff(args[i + 1])) { locate = false; i++; }
-			else while (i + 1 < args.length && !args[i + 1].startsWith('-')) locateTargets.push(args[++i]);
-		}
-	}
-	const lineRanges = locate || locateTargets.length > 0 ? getTemplateLineRanges() : new Map();
-	const lineTag = id => {
-		const r = lineRanges.get(id);
-		return locate && r ? ` L${r.start}-${r.end}` : '';
-	};
-
-	if (locateTargets.length > 0) {
-		let found = 0;
-		for (const t of locateTargets) {
-			const matches = /^\d+$/.test(t)
-				? VERIFIED_SENTENCES.filter(s => (s[5] || []).some(slot => slot[0] === parseInt(t, 10)))
-				: VERIFIED_SENTENCES.filter(s => s[0] === t);
-			for (const s of matches) {
-				const r = lineRanges.get(s[0]);
-				console.log(`${s[0]}\t${r ? `L${r.start}-${r.end}` : '?'}\t${s[3]}`);
-				found++;
-			}
-			if (matches.length === 0) console.log(`${t}\tnot found`);
-		}
-		process.exit(found > 0 ? 0 : 1);
-	}
-
-	if (args.includes('--status')) {
-		const sources = new Set(VERIFIED_SENTENCES.map(s => s[2]));
-		const totalSlots = VERIFIED_SENTENCES.reduce((acc, s) => acc + (s[5] ? s[5].length : 0), 0);
-		const avgSlots = (totalSlots / VERIFIED_SENTENCES.length).toFixed(1);
-
-		console.log(`\n================================================================================`);
-		console.log(`                    VERIFIED SENTENCES REPOSITORY & STATUS                      `);
-		console.log(`================================================================================`);
-		console.log(`Repository Templates:     ${VERIFIED_SENTENCES.length} verified sentence templates`);
-		console.log(`Study Text Sources:       ${sources.size} unique study texts`);
-		console.log(`Total Lexical Slots:      ${totalSlots} slots (average ${avgSlots} slots/template)`);
-
-		const path = require('path');
-		const fs = require('fs');
-		const progPath = path.resolve(__dirname, '../scratch', 'sentence_verification_progress.json');
-		if (fs.existsSync(progPath)) {
-			try {
-				const prog = JSON.parse(fs.readFileSync(progPath, 'utf8'));
-				console.log(`\n--- Sentence Verification Testing Progress ---`);
-				console.log(`Current Unit ID:          ${prog.currentUnitId}`);
-				console.log(`Last Verified ID:         ${prog.lastVerifiedUnitId !== null ? prog.lastVerifiedUnitId : 'None'}`);
-				console.log(`Total Units Verified:     ${prog.totalVerified || 0} / 2045`);
-				console.log(`Last Updated:             ${prog.lastUpdated || 'Never'}`);
-			} catch (_) {}
-		}
-
-		console.log(`\nNext Actions:`);
-		console.log(`  Run 'node verify_sentences_cli.js' or 'node data/verified_sentences.js --verify' to test sentence generation.`);
-		console.log(`  Run 'node data/verified_sentences.js --list' to browse templates.`);
-		console.log(`  Run 'node data/verified_sentences.js --help' for all options.`);
-		console.log(`================================================================================\n`);
-		process.exit(0);
-	}
-
-	if (args.includes('--list')) {
-		const limitIdx = args.indexOf('--list') + 1;
-		const limit = (limitIdx < args.length && !args[limitIdx].startsWith('-')) ? parseInt(args[limitIdx], 10) : 20;
-		console.log(`\n--- Verified Sentence Templates (Showing ${Math.min(limit, VERIFIED_SENTENCES.length)} of ${VERIFIED_SENTENCES.length}) ---`);
-		for (let i = 0; i < Math.min(limit, VERIFIED_SENTENCES.length); i++) {
-			const s = VERIFIED_SENTENCES[i];
-			console.log(`[${s[0]}]${lineTag(s[0])} (${s[2]}) ${s[3]}`);
-		}
-		console.log(``);
-		process.exit(0);
-	}
-
-	if (args.includes('--find')) {
-		const queryIdx = args.indexOf('--find') + 1;
-		const query = (queryIdx < args.length) ? args[queryIdx] : '';
-		if (!query) {
-			console.log(`[ERROR] Please specify a search query: node data/verified_sentences.js --find <query>`);
-			process.exit(1);
-		}
-		const matches = VERIFIED_SENTENCES.filter(s =>
-			s[0].toLowerCase().includes(query.toLowerCase()) ||
-			s[2].toLowerCase().includes(query.toLowerCase()) ||
-			s[3].includes(query)
-		);
-		console.log(`\n--- Search Results for "${query}" (${matches.length} matches) ---`);
-		for (const m of matches.slice(0, 30)) {
-			console.log(`[${m[0]}]${lineTag(m[0])} (${m[2]}) ${m[3]}`);
-		}
-		if (matches.length > 30) {
-			console.log(`... and ${matches.length - 30} more.`);
-		}
-		console.log(``);
-		process.exit(0);
-	}
-
-	// Two numeric arguments: <unitId> <seed>
-	if (args.length >= 2 && !args[0].startsWith('-') && !args[1].startsWith('-') && !isNaN(parseInt(args[0], 10)) && !isNaN(parseInt(args[1], 10))) {
-		const cli = require('../verify_sentences_cli.js');
-		return cli.runCli();
-	}
-
-	if (args.includes('--verify')) {
-		const cliArgs = args.filter(a => a !== '--verify');
-		process.argv = [process.argv[0], process.argv[1], ...cliArgs];
-		const cli = require('../verify_sentences_cli.js');
-		return cli.runCli();
-	}
-
-	// No arguments or unhandled arguments: display banner and help
-	console.log(`verified_sentences.js: Contains ${VERIFIED_SENTENCES.length} verified Korean sentence templates across 28 study texts.\n`);
-	printHelp();
-	process.exit(0);
-}
 
 const VERIFIED_SENTENCES = [
 	["vs_363","[krx1 #1]","krx1","",".",[[502,"형이",K.NOUN_PARTICLE,K.NOMINAL,"이/가","",[[96,"이","Particle"]],["person","family"],""],[80,"책을",K.NOUN_PARTICLE,K.NOMINAL,"을/를","",[[173,"을","Particle"]],null,""],[152,"읽다가",K.CONJUGATED_VERB,"raw","다가","",[[1239,"-다가","Verb Ending"]],null,""],[1640,"전화를",K.NOUN_PARTICLE,K.NOMINAL,"을/를","",[[173,"를","Particle"]],null,""],[365,"받았습니다",K.CONJUGATED_VERB,K.PAST,"습니다","",[[335,"-았/었-","Tense Infix"],[50,"-습니다","Verb Ending"]],null,""]],null,"{0:the} was reading {1:a} and then {4:past} a phone call."],
@@ -1602,7 +1439,6 @@ if (typeof window !== 'undefined') {
 	window.VERIFIED_TEMPLATE_SCHEMA = VERIFIED_TEMPLATE_SCHEMA;
 	window.VERIFIED_SLOT_SCHEMA = VERIFIED_SLOT_SCHEMA;
 	window.VERIFIED_SENTENCES = VERIFIED_SENTENCES;
-	window.printHelp = printHelp;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -1610,11 +1446,12 @@ if (typeof module !== 'undefined' && module.exports) {
 		VERIFIED_TEMPLATE_SCHEMA,
 		VERIFIED_SLOT_SCHEMA,
 		VERIFIED_SENTENCES,
-		printHelp,
-		runCli
+		getTemplateLineRanges
 	};
 }
 
+// Run directly: this file has no command line any more; say where it went.
 if (typeof require !== 'undefined' && require.main === module) {
-	runCli();
+	console.log('data/verified_sentences.js stores and serves the verified sentence data. Its command line moved to verify_sentences_cli.js:');
+	console.log('  node verify_sentences_cli.js --help   (--locate, --find, --list, --status, <unitId> <seed>, verification)');
 }

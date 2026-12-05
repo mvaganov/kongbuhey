@@ -47,7 +47,7 @@ assert(privateRows.every(r => /^\[[^\]]*\]$/.test(r[T.Title]) || r[T.Title] === 
 	assert(vsTune.editRules(vsTune.editSlotTags(s1, id, 0, null), id, []) === src0, 'vs_tune tag/rule edit + undo round-trips byte-identical');
 }
 
-// Writer: must keep the CLI/K import, blank private text, and keep the real overlay untouched when given another path.
+// Writer: must keep the helpers/K import (the code outside the data block), blank private text, and keep the real overlay untouched when given another path.
 const realOverlay = path.join(ROOT, 'local', 'verified_originals.js');
 const overlayBefore = fs.existsSync(realOverlay) ? fs.statSync(realOverlay).mtimeMs : null;
 const tmpDir = null;
@@ -57,7 +57,7 @@ try {
 	const templates = textAnalyzer.loadVerifiedSentencesFromFile(tmpFile);
 	textAnalyzer.writeVerifiedSentencesToFile(templates, tmpFile);
 	const out = fs.readFileSync(tmpFile, 'utf8');
-	assert(out.includes('function printHelp') && out.includes('var { K }'), 'writer preserves the CLI and K import (replaces only the data block)');
+	assert(out.includes('function getTemplateLineRanges') && out.includes('var { K }'), 'writer preserves the helpers and K import (replaces only the data block)');
 	const reloaded = require(tmpFile).VERIFIED_SENTENCES;
 	assert(reloaded.length === VERIFIED_VALID_COUNT(templates) && reloaded.every(r => isOpenLicensedSource(r[T.Source]) || r[T.OriginalKo] === ''), 'writer output has blank OriginalKo for private templates');
 	const overlayAfter = fs.existsSync(realOverlay) ? fs.statSync(realOverlay).mtimeMs : null;

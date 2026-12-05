@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('./tools/exit_log.js').watch('verify_sentences_cli.js'); // failed runs -> test.js report
 /**
- * verify_sentences_cli.js
- * 
- * Command-line Testing & Verification Tool for Verified Sentences Generation System.
+ * verify_sentences_cli.js - the command line for Verified Sentences: browse and locate the templates in data/verified_sentences.js,
+ * regenerate a unit's sentence by seed, and the interactive per-unit verification loop.
+ * data/verified_sentences.js only stores and serves the data (its CLI moved here 2026-12-05); new verified-sentence tooling goes here
+ * (slot tuning: tools/vs_tune.js).
  */
 
 const fs = require('fs');
@@ -13,18 +14,24 @@ const { K } = require('./data/constants.js');
 const { KR_EN_languageUnits, DATA_SCHEMA } = require('./data/data.js');
 const state = require('./korean/state.js');
 const { generateVerifiedSentencesForUnit } = require('./korean/generation/verified_sentence_generator.js');
+const { VERIFIED_SENTENCES, getTemplateLineRanges } = require('./data/verified_sentences.js');
 
 function printHelp() {
-	console.log(`verify_sentences_cli.js - Interactive CLI Sentence Verification System
+	console.log(`verify_sentences_cli.js - Verified Sentences: browse, locate, regenerate, verify
 
 USAGE:
   node verify_sentences_cli.js [options]
   node verify_sentences_cli.js <unitId> <seed>
 
-OPTIONS:
+TEMPLATES (data/verified_sentences.js)
+  --list [N]          List verified sentence templates (default: 20)
+  --find <query>      Search templates by Korean text, id or source
+  --locate [ids]      Line ranges in data/verified_sentences.js (default ON in --list/--find); with ids, print where each is
+                      defined (vs_id -> its lines; unit id -> every template using that unit). Off: --locate=false, --locoff
+  --status            Template counts, and the verification progress below
+
+SENTENCES AND VERIFICATION
   <unitId> <seed>     Deterministically regenerate a specific sentence for a unit
-  --status            Display current verification progress and history
-  --reset             Reset verification progress back to Unit ID 0
   --unit <id>         Inspect a specific unit without advancing the saved pointer
   --range <start>-<end> Inspect an inclusive range of unit IDs (e.g. --range 3-27)
   --dump              Print sentences non-interactively without prompting or saving
@@ -32,9 +39,23 @@ OPTIONS:
   --limit <N>         Limit verification loop to N units in this session
   --yes               Non-interactive mode: automatically approve all units
   --no                Non-interactive mode: automatically flag error on current unit
+  --reset             Reset verification progress back to Unit ID 0
   -h, --help          Display this help message and exit
 
-WORKFLOW:
+LLM AGENTS: --locate prints "L<start>-<end>" line ranges in data/verified_sentences.js, so you can read or edit a template with your
+file tools by line number instead of loading the whole (huge) file. Line numbers go stale after edits that add or remove lines;
+re-run --locate before the next edit. For a bad sentence from a template, see tools/vs_tune.js (slot pools, rules, slot fixtures).
+
+EXAMPLES:
+  node verify_sentences_cli.js --locate vs_34          # where template vs_34 is defined
+  node verify_sentences_cli.js --locate 2087           # every template that uses unit 2087 (북쪽)
+  node verify_sentences_cli.js --find "속초"            # templates whose Korean, id or source matches
+  node verify_sentences_cli.js --list 10
+  node verify_sentences_cli.js 0 1007                  # unit 0's sentence for seed 1007
+  node verify_sentences_cli.js --unit 2087 --dump      # unit 2087's 10 candidate sentences, no prompts
+  node verify_sentences_cli.js                         # the interactive loop (resumes the saved pointer)
+
+WORKFLOW (interactive loop):
   1. Start or resume testing:  node verify_sentences_cli.js
   2. For each unit, review the 10 generated candidate sentences:
      - 'y': Pass and advance to next language unit
@@ -43,6 +64,70 @@ WORKFLOW:
   3. When an error is flagged ('n'), inspect and fix the generator/data code.
   4. Re-run 'node verify_sentences_cli.js' to verify your fix on the exact same unit.
 `);
+}
+
+/**
+ * Template browsing (--list, --find, --locate; moved from data/verified_sentences.js). Returns true when it handled the command.
+ * --locate is ON by default for --list/--find; --locate=false, --locate false, --locoff, --noloc, --no-locate turn it off.
+ */
+/** A template's Korean: OriginalKo when present (textbook originals stay in gitignored local/), else its slot surfaces joined. */
+function templateKo(v) {
+	if (v[3]) return v[3];
+	return (v[5] || []).map(slot => slot[1] + (slot[8] || '')).join(' ') + (v[4] || '');
+}
+
+function runTemplateCommands(args) {
+	let locate = true;
+	const locateTargets = [], isOff = v => /^(false|off|0|no)$/i.test(v);
+	for (let i = 0; i < args.length; i++) {
+		const a = args[i];
+		if (a === '--locoff' || a === '--noloc' || a === '--no-locate') locate = false;
+		else if (a.startsWith('--locate=')) locate = !isOff(a.substring(9));
+		else if (a === '--locate') {
+			if (args[i + 1] !== undefined && isOff(args[i + 1])) { locate = false; i++; }
+			else while (i + 1 < args.length && !args[i + 1].startsWith('-')) locateTargets.push(args[++i]);
+		}
+	}
+	const needRanges = locateTargets.length > 0 || (locate && (args.includes('--list') || args.includes('--find')));
+	const lineRanges = needRanges ? getTemplateLineRanges() : new Map();
+	const lineTag = id => { const r = lineRanges.get(id); return locate && r ? ` L${r.start}-${r.end}` : ''; };
+
+	if (locateTargets.length > 0) {
+		let found = 0;
+		for (const t of locateTargets) {
+			const matches = /^\d+$/.test(t)
+				? VERIFIED_SENTENCES.filter(v => (v[5] || []).some(slot => slot[0] === parseInt(t, 10)))
+				: VERIFIED_SENTENCES.filter(v => v[0] === t);
+			for (const v of matches) {
+				const r = lineRanges.get(v[0]);
+				console.log(`${v[0]}\t${r ? `L${r.start}-${r.end}` : '?'}\t${templateKo(v)}`);
+				found++;
+			}
+			if (matches.length === 0) console.log(`${t}\tnot found`);
+		}
+		process.exitCode = found > 0 ? 0 : 1;
+		return true;
+	}
+	if (args.includes('--list')) {
+		const at = args.indexOf('--list') + 1;
+		const limit = (at < args.length && !args[at].startsWith('-')) ? parseInt(args[at], 10) : 20;
+		console.log(`\n--- Verified Sentence Templates (Showing ${Math.min(limit, VERIFIED_SENTENCES.length)} of ${VERIFIED_SENTENCES.length}) ---`);
+		for (const v of VERIFIED_SENTENCES.slice(0, limit)) console.log(`[${v[0]}]${lineTag(v[0])} (${v[2]}) ${templateKo(v)}`);
+		console.log('');
+		return true;
+	}
+	if (args.includes('--find')) {
+		const at = args.indexOf('--find') + 1, query = at < args.length ? args[at] : '';
+		if (!query) { console.log('[ERROR] Please specify a search query: node verify_sentences_cli.js --find <query>'); process.exitCode = 1; return true; }
+		const q = query.toLowerCase();
+		const matches = VERIFIED_SENTENCES.filter(v => v[0].toLowerCase().includes(q) || v[2].toLowerCase().includes(q) || templateKo(v).includes(query));
+		console.log(`\n--- Search Results for "${query}" (${matches.length} matches) ---`);
+		for (const m of matches.slice(0, 30)) console.log(`[${m[0]}]${lineTag(m[0])} (${m[2]}) ${templateKo(m)}`);
+		if (matches.length > 30) console.log(`... and ${matches.length - 30} more.`);
+		console.log('');
+		return true;
+	}
+	return false;
 }
 
 const PROGRESS_PATH = path.resolve(__dirname, 'scratch', 'sentence_verification_progress.json');
@@ -169,8 +254,14 @@ async function runCli() {
 		process.exit(0);
 	}
 
-	// 1. Status Command
+	// Template browsing (--list, --find, --locate)
+	if (runTemplateCommands(args)) return;
+
+	// 1. Status Command: the templates, then the verification progress
 	if (args.includes('--status')) {
+		const sources = new Set(VERIFIED_SENTENCES.map(v => v[2])), slots = VERIFIED_SENTENCES.reduce((n, v) => n + (v[5] ? v[5].length : 0), 0);
+		console.log(`\n--- Verified Sentence Templates ---`);
+		console.log(`Templates: ${VERIFIED_SENTENCES.length} from ${sources.size} sources, ${slots} slots (${(slots / VERIFIED_SENTENCES.length).toFixed(1)} per template)`);
 		const prog = loadProgress();
 		console.log(`\n--- Sentence Verification Progress ---`);
 		console.log(`Current Unit ID: ${prog.currentUnitId}`);
