@@ -1661,7 +1661,8 @@ function realizeSlot(slot, chosenUnit, realizeOptions = {}) {
 					// spelled with a space ("-(으)ㄹ 거예요"), which spans the words: 익숙해+질 = -어지다, -(으)ㄹ, -(으)ㄹ 거예요
 					const ending = segs.length > 1 ? segs[segs.length - 1] : segs[0];
 					const spanning = grammarUnits.filter((g, i) => i < grammarUnits.length - 1 || /\s/.test(String(g[DATA_SCHEMA.Korean] || "").trim())).map(g => g[DATA_SCHEMA.Id]);
-					if (ending && (segs.length > 1 || ending.alsoUnitIds)) {
+					// a lone stem segment holds a fully fused ending (ㄹ-stem + -(으)ㄹ: 팔 거예요, 만들 거예요)
+					if (ending) {
 						const also = [...(ending.alsoUnitIds || []), ...spanning].filter(id => id !== ending.unitId && id !== (activeUnit && activeUnit[DATA_SCHEMA.Id]));
 						if (also.length) ending.alsoUnitIds = Array.from(new Set(also));
 					}
@@ -1854,9 +1855,18 @@ function recomposeASTFromVerifiedSentence(template, slotChoices, realizedResult)
 			});
 
 		if (isVerb) {
+			// -아/어하다 (재미있어하다, 귀여워하다) makes an adjective an action verb: it takes an object and a person as subject
+			const unitsArr = getUnitsArray();
+			const shownFeeling = grammarList.some(g => {
+				const gId = Array.isArray(g) ? g[0] : g.unitId;
+				const gu = typeof gId === 'number' && unitsArr ? unitsArr[gId] : null;
+				const gsd = gu && gu[DATA_SCHEMA.SemanticData];
+				return Boolean(gsd && typeof gsd === 'object' && gsd.logic === SHOWN_FEELING_LOGIC);
+			});
 			currentPredicate = {
 				role: K.PREDICATE,
-				predType: pos === K.DESCRIPTIVE_VERB ? K.DESCRIPTIVE : K.ACTION,
+				predType: pos === K.DESCRIPTIVE_VERB && !shownFeeling ? K.DESCRIPTIVE : K.ACTION,
+				shownFeeling,
 				verbUnit: unit,
 				endingUnit: grammarList.length > 0 ? grammarList[grammarList.length - 1].unit : null,
 				isVariedSlot: sc.isVariedSlot,
@@ -1998,6 +2008,9 @@ function recomposeASTFromVerifiedSentence(template, slotChoices, realizedResult)
  * Validates a recomposed AST, realized string, and slot choices against standard
  * AST syntactic, valency, collocation, and phonological concord rules.
  */
+/** SemanticData.logic of the -아/어하다 grammar unit (feelings seen from outside: 재미있어하다). */
+const SHOWN_FEELING_LOGIC = 'emotion_transitive';
+
 function validateVerifiedSentence(ast, realized, slotChoices) {
 	const errors = [];
 	const warnings = [];
@@ -2260,7 +2273,7 @@ function validateVerifiedSentence(ast, realized, slotChoices) {
 			// C. Descriptive Verb Subject Collocation Check
 			const subjCons = constituents.filter(c => c.role === K.SUBJECT || c.role === K.TOPIC);
 			const subjCon = subjCons.length > 0 ? subjCons[subjCons.length - 1] : null;
-			if (subjCon && verbUnit && (pred.predType === K.DESCRIPTIVE || verbUnit[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB) && typeof getSubjectCandidatesForDescriptiveVerb === 'function') {
+			if (subjCon && verbUnit && !pred.shownFeeling && (pred.predType === K.DESCRIPTIVE || verbUnit[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB) && typeof getSubjectCandidatesForDescriptiveVerb === 'function') {
 				let subjUnit = subjCon.nounUnit || subjCon.unit;
 				// A person title after a name (하루카 씨는) carries the topic particle, but the subject is the name before it.
 				const isNominal = (u) => Boolean(u) && (u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN);

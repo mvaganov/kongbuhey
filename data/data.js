@@ -747,8 +747,8 @@ const KR_EN_languageUnits = [
 	[
 		417, "~고 싶다", "to want to", G, ["desire", "volitional", "speech_act"], "", ["{VP_AVst}고 싶어요"], SUOBI09, 2, "", "",
 		{"logic":"desire","polarity":1,"mood":"volitional","person_perspective":"1st_2nd","target_pos":"Action Verb","en":{"kind":"auxiliary","lit":"-want-to","modal":"want to"}},
-		({ w1, cleanW2 }) => {
-			return w1.endsWith('고') && cleanW2.startsWith('싶') && !cleanW2.startsWith('싶어하') && !cleanW2.startsWith('싶어했')
+		({ w1, cleanW2, cleanW3 }) => {
+			return w1.endsWith('고') && cleanW2.startsWith('싶') && !cleanW2.startsWith('싶어하') && !cleanW2.startsWith('싶어했') && !(cleanW2 === '싶어' && cleanW3 && /^[하해했]/.test(cleanW3))
 				? { span: 2, lexicalType: 'stem_da', stemSuffix: '고', pattern: '-고 싶다 (Want to do)', grammar: [{ text: '~고 싶다', pos: 'Grammar Pattern', gloss: 'want to' }], auxEndingTokenIndex: 2 }
 				: null;
 		}
@@ -1479,15 +1479,11 @@ const KR_EN_languageUnits = [
 	[1043, "핸드백", "handbag, purse", N, [OBJECT, "bag", "accessory"], "", "", CLASS2062, 2, "", "", {"domain":"object","en":{"lit":"handbag","nat":"handbag","count":"c"}}, ""],
 	[1044, "-는데 (background)", "duplicate of #620 ~는데", "Alias", ["alias"], "", "", "class2062", 3, "", "", {"domain":"alias","logic":"alias","aliasOf":620}, ""],
 	[1045, "-는데 (contrast)", "duplicate of #620 ~는데", "Alias", ["alias"], "", "", "class2062", 3, "", "", {"domain":"alias","logic":"alias","aliasOf":620}, ""],
-	[
-		1046, "-어하다", "to feel, find it to be (3rd person emotion)", G, ["auxiliary_verb", EMOTION, "aspect"], "expressing emotion for 3rd person", ["{DVst}아/어해요", "{DVst}아/어합니다"], CLASS2062, 2, "", "",
-		{"logic":"emotion_transitive","domain":"aspect","en":{"kind":"auxiliary","lit":"-feel(3rd)","modal":"feel"}},
-		({ w1, cleanW2, cleanW3 }) => {
+	[1046, "-어하다", "to feel, find it to be (3rd person emotion)", "Grammar", ["auxiliary_verb", "emotion", "aspect"], "expressing emotion for 3rd person", ["{DVst}아/어해요", "{DVst}아/어합니다"], "class2062", 2, "", "", {"logic":"emotion_transitive","domain":"aspect","en":{"kind":"auxiliary","lit":"-feel(3rd)","modal":"feel"},"prod":"feel"}, ({ w1, cleanW2, cleanW3 }) => {
 			return (w1 === '더워' || w1.endsWith('워') || w1.endsWith('아') || w1.endsWith('어')) && (cleanW2.startsWith('하') || cleanW2.startsWith('해'))
 				? { span: cleanW2 === '하' && cleanW3 && cleanW3.startsWith('나') ? 3 : 2, pattern: '-어하다 (To feel - 3rd person)', lexicalType: 'stem_b_irregular_or_da', grammar: [{ text: '-어하다', pos: 'Auxiliary Verb', gloss: 'to feel (3rd person)' }], auxEndingTokenIndex: cleanW2 === '하' && cleanW3 ? 3 : 2 }
 				: null;
-		}
-	],
+		}],
 	[1047, "갈아입다", "to change clothes", K.AV, [K.TRANSITIVE_GENERAL, K.CLOTHING, "swap_verb"], "to change clothes", K.REGULAR, "class2071", 2, "", "", {"domain":"action","req":"clothing","prod":"changed_clothes","en":{"lit":"change-clothes","base":"change clothes","past":"changed clothes"}}, ""],
 	[1048, "떠들다", "to make noise, chatter", AV, ["intransitive_person"], "to make noise, chatter", L_IRREGULAR, "class2071", 2, "", "", {"domain":"action","req":"person","prod":"noise","en":{"lit":"make-noise","base":"make noise","past":"made noise","s":"makes noise","ing":"making noise"}}, ""],
 	[1049, "뛰다", "to run, jump", AV, ["intransitive_person", "motion"], "to run, jump", REGULAR, "class2071", 2, "", "", {"domain":"motion","req":"person","prod":"running","en":{"lit":"run","base":"run","past":"ran","part":"run","s":"runs","ing":"running"}}, ""],
@@ -2110,8 +2106,8 @@ const KR_EN_languageUnits = [
 		1625, "-고 싶어하다", "want to do (3rd person perspective)", G, [K.GRAMMAR, K.AUXILIARY, "desire", K.PREDICATE, "volitional"], "expresses 3rd-person desire/wishes", ["{VP_AVst}고 싶어해요", "{Adv} {VP_AVst}고 싶어해요"], "studytext12", 3, UNIVERSAL, "",
 		{"domain":"grammar","logic":"third_person_desire","mood":"volitional","person_perspective":"3rd","target_pos":"Action Verb","en":{"kind":"auxiliary","lit":"-wants-to","modal":"want to"}},
 		({ w1, cleanW2, cleanW3 }) => {
-			return w1.endsWith('고') && ((cleanW2.startsWith('싶어하') || cleanW2.startsWith('싶어했')) || (cleanW2 === '싶어' && cleanW3 && cleanW3.startsWith('하')))
-				? { span: cleanW2 === '싶어' ? 3 : 2, pattern: '-고 싶어하다 (Want to do - 3rd person)', grammar: [{ text: '-고 싶어하다', pos: 'Grammar Pattern', gloss: 'want to do' }], disambiguation: { target: '-고 싶어하다 (ID 1625)', rule: 'Third-person psychological predicate frame {VP}+고 싶어하 matched auxiliary 싶어하다' }, auxEndingTokenIndex: cleanW2 === '싶어' ? 3 : 2 }
+			return w1.endsWith('고') && ((cleanW2.startsWith('싶어하') || cleanW2.startsWith('싶어했')) || (cleanW2 === '싶어' && cleanW3 && (cleanW3.startsWith('하') || cleanW3.startsWith('해') || cleanW3.startsWith('했'))))
+				? { span: cleanW2 === '싶어' ? 3 : 2, lexicalType: 'stem_da', stemSuffix: '고', pattern: '-고 싶어하다 (Want to do - 3rd person)', grammar: [{ text: '-고 싶어하다', pos: 'Grammar Pattern', gloss: 'want to do' }], disambiguation: { target: '-고 싶어하다 (ID 1625)', rule: 'Third-person psychological predicate frame {VP}+고 싶어하 matched auxiliary 싶어하다' }, auxEndingTokenIndex: cleanW2 === '싶어' ? 3 : 2 }
 				: null;
 		}
 	],
@@ -2728,7 +2724,34 @@ const KR_EN_languageUnits = [
 	[2196, "침대", "bed", "Noun", ["object", "furniture"], "", "", "class2052", 2, "", "", {"domain":"object","en":{"lit":"bed","nat":"bed","count":"c"}}, ""],
 	[2197, "된장찌개", "soybean paste stew", "Noun", ["food", "soup", "koreanFood"], "", "", "class2052", 2, "", "", {"domain":"food","en":{"lit":"doenjang-stew","nat":"soybean paste stew","count":"u"}}, ""],
 	[2198, "곰인형", "teddy bear", "Noun", ["object", "toy"], "", "", "class2052", 3, "", "", {"domain":"object","en":{"lit":"teddy-bear","nat":"teddy bear","count":"c"}}, ""],
-	[2199, "카페트", "carpet (also spelled 카펫)", "Noun", ["object", "furniture"], "", "", "class2052", 3, "", "", {"domain":"object","en":{"lit":"carpet","nat":"carpet","count":"c"}}, ""]
+	[2199, "카페트", "carpet (also spelled 카펫)", "Noun", ["object", "furniture"], "", "", "class2052", 3, "", "", {"domain":"object","en":{"lit":"carpet","nat":"carpet","count":"c"}}, ""],
+	[2200, "-어하다", "duplicate of #1046 -어하다", "Alias", ["alias"], "", "", "class2062", 2, "", "", {"domain":"alias","logic":"alias","aliasOf":1046}, ""],
+	[2201, "처럼", "like, as (similarity)", "Grammar", ["particle", "comparison"], "", ["{Noun}처럼"], "class2062", 2, "", "", {"domain":"grammar","en":{"kind":"particle","lit":"-like","prep":"like"}}, ""],
+	[2202, "아마", "probably, perhaps", "Adverb", ["adverb", "modality"], "", "", "class2061", 2, "", "", {"domain":"modality","en":{"lit":"probably","nat":"probably"}}, ""],
+	[2203, "행복", "happiness", "Noun", ["concept", "abstract", "emotion"], "", "", "class2061", 2, "", "", {"domain":"concept","en":{"lit":"happiness","nat":"happiness","count":"u"}}, ""],
+	[2204, "축구화", "soccer shoes", "Noun", ["object", "footwear", "wearable"], "", "", "class2062", 3, "", "", {"domain":"object","en":{"lit":"soccer-shoes","nat":"soccer shoes","count":"p"}}, ""],
+	[2205, "점심시간", "lunchtime", "Noun", ["time"], "", "", "class2061", 2, "", "", {"domain":"time","en":{"lit":"lunchtime","nat":"lunchtime","count":"u"}}, ""],
+	[2206, "식당가", "food court, restaurant floor", "Noun", ["place", "facility", "restaurant"], "", "", "class2062", 3, "", "", {"domain":"place","en":{"lit":"food-court","nat":"food court","count":"c"}}, ""],
+	[2207, "소설책", "novel (book)", "Noun", ["object", "book", "reading"], "", "", "class2062", 2, "", "", {"domain":"object","en":{"lit":"novel","nat":"novel","count":"c"}}, ""],
+	[2208, "빙수", "bingsu (shaved ice dessert)", "Noun", ["food", "koreanFood", "dessert"], "", "", "class2062", 3, "", "", {"domain":"food","en":{"lit":"bingsu","nat":"bingsu","count":"u"}}, ""],
+	[2209, "고속터미널", "express bus terminal", "Noun", ["place", "facility", "transport"], "", "", "class2062", 3, "", "", {"domain":"place","en":{"lit":"express-bus-terminal","nat":"express bus terminal","count":"c"}}, ""],
+	[2210, "상가", "shopping arcade, shops", "Noun", ["place", "facility", "store"], "", "", "class2062", 3, "", "", {"domain":"place","en":{"lit":"shopping-arcade","nat":"shopping arcade","count":"c"}}, ""],
+	[2211, "술", "alcohol, liquor", "Noun", ["drink"], "", "", "class2061", 2, "", "", {"domain":"food","en":{"lit":"alcohol","nat":"alcohol","count":"u"}}, ""],
+	[2212, "도쿄", "Tokyo", "Noun", ["place", "city", "proper_noun"], "", "", "class2062", 3, "", "", {"domain":"place","en":{"lit":"Tokyo","nat":"Tokyo","count":"p"}}, ""],
+	[2213, "행사", "event, promotion", "Noun", ["event"], "", "", "class2062", 2, "", "", {"domain":"event","en":{"lit":"event","nat":"event","count":"c"}}, ""],
+	[2214, "입장료", "admission fee", "Noun", ["finance", "commerce"], "", "", "class2062", 3, "", "", {"domain":"finance","en":{"lit":"admission-fee","nat":"admission fee","count":"c"}}, ""],
+	[2215, "음료수", "beverage, soft drink", "Noun", ["drink"], "", "", "class2061", 2, "", "", {"domain":"food","en":{"lit":"drink","nat":"drink","count":"c"}}, ""],
+	[2216, "용돈", "pocket money, allowance", "Noun", ["finance", "money"], "", "", "class2062", 2, "", "", {"domain":"finance","en":{"lit":"pocket-money","nat":"pocket money","count":"u"}}, ""],
+	[2217, "라디오", "radio", "Noun", ["object", "audio", "electronics"], "", "", "class2062", 2, "", "", {"domain":"object","en":{"lit":"radio","nat":"the radio","count":"c"}}, ""],
+	[2218, "둘째", "second (in order)", "Noun", ["determiner", "order"], "", "", "class2061", 2, "", "", {"domain":"order","en":{"lit":"second","nat":"second","count":"c"}}, ""],
+	[2219, "비교하다", "to compare", "Action Verb", ["transitive_general"], "", "hada", "class2062", 2, "", "", {"domain":"action","req":"object","collocation_filter":{"anyTag":["commodity","clothing","object","finance"],"allow":["값","가격","물건","상품"],"notTags":["person","measureWord"]},"en":{"lit":"compare","base":"compare","past":"compared"}}, ""],
+	[2220, "방문하다", "to visit", "Action Verb", ["transitive_place"], "", "hada", "class2061", 2, "", "", {"domain":"action","req":"place","collocation_filter":{"anyTag":["place"],"notTags":["measureWord"]},"en":{"lit":"visit","base":"visit","past":"visited"}}, ""],
+	[2221, "소개되다", "to be introduced, be featured", "Action Verb", ["intransitive_general"], "", "regular", "class2061", 3, "", "", {"domain":"action","en":{"lit":"be-introduced","base":"be introduced","past":"was introduced"}}, ""],
+	[2222, "웃다", "to smile, laugh", "Action Verb", ["intransitive_person"], "", "regular", "class2062", 2, "", "", {"domain":"action","req":"person","en":{"lit":"smile","base":"smile","past":"smiled"}}, ""],
+	[2223, "덮다", "to cover (with a blanket)", "Action Verb", ["transitive_general"], "", "regular", "class2061", 3, "", "", {"domain":"action","req":"object","collocation_filter":{"allow":["이불","책","냄비"],"notTags":["measureWord"]},"en":{"lit":"cover","base":"cover","past":"covered"}}, ""],
+	[2224, "믿다", "to believe, trust", "Action Verb", ["transitive_general"], "", "regular", "class2061", 2, "", "", {"domain":"action","req":"object","collocation_filter":{"anyTag":["person"],"allow":["말","이야기","물건","상품"],"notTags":["measureWord"]},"en":{"lit":"trust","base":"trust","past":"trusted"}}, ""],
+	[2225, "마르다", "to be dry; to be thirsty (목이 마르다)", "Descriptive Verb", ["descriptive_person", "gradable"], "", "reu_irregular", "class2061", 2, "", "", {"domain":"state","req":"person","polarity":-1,"collocation_filter":{"allow":["목","옷","수건"]},"en":{"lit":"dry","adj":"dry","copula":true}}, ""],
+	[2226, "배고프다", "to be hungry", "Descriptive Verb", ["descriptive_person", "gradable"], "", "eu_irregular", "class2062", 2, "", "", {"domain":"state","req":"person","polarity":-1,"en":{"lit":"hungry","adj":"hungry","copula":true}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

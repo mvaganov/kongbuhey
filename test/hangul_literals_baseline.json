@@ -7,7 +7,7 @@
   "korean/analyzer/sentence_analyzer.js": 63,
   "korean/analyzer/syntax_frame.js": 11,
   "korean/analyzer/token_analyzer.js": 94,
-  "korean/analyzer/verb_morphology.js": 162,
+  "korean/analyzer/verb_morphology.js": 159,
   "korean/concord/adverbial_concord.js": 17,
   "korean/concord/argument_concord.js": 107,
   "korean/concord/classifier_concord.js": 59,

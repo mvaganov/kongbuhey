@@ -268,7 +268,7 @@ function validateSentenceAST(ast, realized) {
 				(c.role === K.ADNOMINAL_MODIFIER || c.category === K.ADNOMINAL_MODIFIER || (c.inflection && c.inflection.stemForm === "adnominal")) &&
 				c.unit && (c.unit[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB || hasTag(c.unit, K.GRADABLE))
 			);
-			const isScalableVerb = hasTag(verbUnit, "scalable", "scalable_duration", "scalable_emotion", "scalable_quantity") ||
+			const isScalableVerb = Boolean(pred.shownFeeling) || hasTag(verbUnit, "scalable", "scalable_duration", "scalable_emotion", "scalable_quantity") ||   // -아/어하다 keeps the adjective's degree (너무 피곤해해요)
 				(verbKo === "되다" && advKo === "얼마나") ||
 				verbKo.endsWith("나빠하다") || verbKo.endsWith("좋아하다") || verbKo.endsWith("싫어하다") || verbKo.endsWith("슬퍼하다") || verbKo.endsWith("기뻐하다") || verbKo.endsWith("부러워하다") ||
 				hasGoverningAdnominalDV;

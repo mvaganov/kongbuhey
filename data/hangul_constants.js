@@ -25,6 +25,9 @@ const HANGUL_CONSTANTS = Object.freeze({
 	ANALYZER_STAND_IN_VERB: '하다',
 	// The auxiliary of -아/어지다: its forms right after a 아/어 form (더워 + 졌어요, 익숙해 + 지지) mark the -어지다 grammar. Mechanics.
 	ANALYZER_INCHOATIVE_AUXILIARY: '지다',
+	// Endings before which an ㄹ-final stem drops its ㄹ (파는데, 파니까, 파나요 <- 팔다; 만드세요 <- 만들다): PARTS anywhere in the suffix, SUFFIXES whole
+	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요']),
+	ANALYZER_L_DROP_SUFFIXES: Object.freeze(['면']),
 	// A polite ending the suffix rules always read after the stand-in's past form (했 + 어요): its analysis supplies the past
 	// grammar item when a past form is followed by an infix (반가웠 + 겠네요 -> 하 + 겠네요 plus past). Mechanics.
 	ANALYZER_PAST_PROBE_ENDING: '어요',
@@ -281,6 +284,7 @@ const HANGUL_CONSTANTS = Object.freeze({
 		{ text: "의", ids: [856, 857], desc: "의 (Possessive / Relation)" },
 		{ text: "보다", ids: [680], desc: "보다 (Comparative particle)" },
 		{ text: "만큼", ids: [1469], desc: "만큼 (Extent / Degree delimiter)" },
+		{ text: "처럼", ids: [2201], desc: "처럼 (Like / As, similarity)" },
 		{ text: "밖에", ids: [1522], desc: "밖에 (Restriction / Only with negative verb)" },
 		{ text: "에게서", ids: [1706], desc: "에게서 (Ablative / From person formal)" },
 		{ text: "한테서", ids: [1707], desc: "한테서 (Ablative / From person informal)" },

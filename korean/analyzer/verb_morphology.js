@@ -20,6 +20,7 @@ const { conjugateAoStem } = (typeof require !== 'undefined') ? require('../core/
 
 const FINAL_SS = 20;                          // jamo index of the final ㅆ: -았/었- fused onto a 아/어 form (배워 -> 배웠)
 const INCHOATIVE_LOGIC = 'change_of_state';   // SemanticData.logic of the -아/어지다 grammar unit
+const EOHADA_LOGIC = 'emotion_transitive';   // SemanticData.logic of the -아/어하다 grammar unit (재미있어하다: feelings seen from outside)
 
 /**
  * Matches conjugated verb ending patterns and recovers the underlying dictionary stem.
@@ -59,18 +60,19 @@ function connectiveStems(index) {
 	}
 	const hada = HC.ANALYZER_STAND_IN_VERB, jida = HC.ANALYZER_INCHOATIVE_AUXILIARY;
 	const hAo = conjugateAoStem(hada, K.HADA), jAo = conjugateAoStem(jida);
-	let inchoative = null, honorific = null;
+	let inchoative = null, honorific = null, eohada = null;
 	for (const u of index.unitById.values()) {
 		const sd = u[DATA_SCHEMA.SemanticData];
 		if (u[DATA_SCHEMA.PartofSpeech] !== K.POS_GRAMMAR || !sd) continue;
 		if (!inchoative && sd.logic === INCHOATIVE_LOGIC) inchoative = u;
+		if (!eohada && sd.logic === EOHADA_LOGIC) eohada = u;
 		if (!honorific && sd.infix && sd.honorific) honorific = u;   // ~(으)시~
 	}
 	// The honorific infix's syllable, from its unit's spelling (the last Hangul syllable of "~(으)시~")
 	const syllables = honorific ? [...String(honorific[DATA_SCHEMA.Korean])].filter(c => decomposeHangul(c)) : [];
 	const honorificVerb = syllables.length ? stemOf(hada) + syllables[syllables.length - 1] + hada.slice(-1) : null;   // 하시다
 	index._connectiveStems = {
-		ao, past, stem, hada, inchoative, honorific, honorificVerb,
+		ao, past, stem, hada, inchoative, eohada, honorific, honorificVerb,
 		// [form of the word, the stand-in form that replaces it]: past first (배웠 before 배워), then the 아/어 form, then the plain
 		// stem (바쁘 + 시겠어요 -> 하시겠어요)
 		stand: { past: pastOf(hAo), ao: hAo, stem: stemOf(hada) },
@@ -135,6 +137,11 @@ function matchByConnectiveStem(word, prevWord, nextWord, index, evalFn) {
 				}
 			}
 			if (!r) r = standInEnding(cs.stand[kind], rest, prevWord, nextWord, index, evalFn, cs);
+			// 아/어 form + a form of the stand-in verb itself (재미있어 + 합니다, 피곤해 + 해요): -아/어하다, same verb
+			if (!r && kind === 'ao' && cs.eohada) {
+				const r3 = standInEnding('', rest, prevWord, nextWord, index, evalFn, cs);
+				if (r3) { r = r3; extra = cs.eohada; }
+			}
 			// past form + infix (반가웠 + 겠네요): the rules have no "했겠..." rows; read the rest after the plain stand-in stem, add past
 			if (!r && kind === 'past' && pastItem(cs, index, evalFn)) {
 				const r2 = standInEnding(cs.stand.stem, rest, prevWord, nextWord, index, evalFn, cs);
@@ -195,8 +202,8 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 						continue;
 					}
 				}
-				if ((rule.suffix.includes("세요") || rule.suffix.includes("는데") || rule.suffix.includes("니까") || rule.suffix === "면") && !rule.suffix.includes("았") && !rule.suffix.includes("었") && d && d.final === 0) {
-					// Check ㄹ-irregular drop (e.g. 썰다 -> 써세요, 팔다 -> 파는데/파니까, 만들다 -> 만드세요, 살다 -> 사세요)
+				if ((HC.ANALYZER_L_DROP_SUFFIX_PARTS.some(x => rule.suffix.includes(x)) || HC.ANALYZER_L_DROP_SUFFIXES.includes(rule.suffix)) && !rule.suffix.includes("았") && !rule.suffix.includes("었") && d && d.final === 0) {
+					// Check ㄹ-irregular drop (e.g. 썰다 -> 써세요, 팔다 -> 파는데/파니까/파나요, 만들다 -> 만드세요, 살다 -> 사세요)
 					const lChar = composeHangul(d.initial, d.medial, 8);
 					const lVerb = stem.slice(0, -1) + lChar + "다";
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(lVerb)) candidateVerb = lVerb;
@@ -642,7 +649,19 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 function matchAdnominalEnding(word, index) {
 	const r = matchAdnominalEndingRules(word, index);
 	if (r && r.lexical && r.lexical.unit) return r;
-	return matchLDropAdnominal(word, index) || r;
+	return matchEohadaAdnominal(r, index) || matchLDropAdnominal(word, index) || r;
+}
+
+/** A modifier the rules read as an unknown "...하다" whose head is a known verb's 아/어 form (즐거워할, 힘들어한): that verb + -아/어하다. */
+function matchEohadaAdnominal(r, index) {
+	const cs = connectiveStems(index);
+	const text = r && r.lexical && r.lexical.text;
+	if (!text || !cs.eohada || !text.endsWith(cs.hada)) return null;
+	const units = cs.ao.get(text.slice(0, -cs.hada.length));
+	if (!units) return null;
+	const u = units[0], e = cs.eohada;
+	return { ...r, lexical: { text: u[DATA_SCHEMA.Korean], pos: u[DATA_SCHEMA.PartofSpeech], unit: u, missing: false, gloss: u[DATA_SCHEMA.English] },
+		grammar: [{ text: e[DATA_SCHEMA.Korean], pos: e[DATA_SCHEMA.PartofSpeech], unit: e, missing: false, gloss: e[DATA_SCHEMA.English] }, ...(r.grammar || [])] };
 }
 
 /**

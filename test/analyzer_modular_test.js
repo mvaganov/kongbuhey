@@ -477,6 +477,14 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(gids('방이 컸으면 좋겠어요.').includes(912) && !gids('비가 오면 좋겠어요.').includes(912), 'past + 으면 좋겠다 is -었으면 좋겠다 (#912); the present form is not');
 	assert.ok(s3('이사 준비가 힘들지요?').includes('이사=이사') || !gids('이사 준비가 힘들지요?').includes(322), 'a noun before 준비 is not an -아/어 주다 infinitive');
 	assert.ok(!toks('빨리 가서 보고 싶어요.').some(t => (t.grammar || []).some(g => /보다/.test(g.text))), '가서 보고 싶어요 is -아서 + 보다, not -아/어 보다');
+	// chapter 6 (2026-12-06)
+	assert.ok(s3('토마토는 어디에서 파나요?').includes('파나요=팔다') && s3('김치볶음밥은 어떻게 만드나요?').includes('만드나요=만들다'), 'ㄹ-drop + -나요 (파나요, 만드나요)');
+	assert.ok(s3('백화점에서 팔겠지요?').includes('팔겠지요=팔다') && gids('백화점에서 팔겠지요?').includes(837), '-겠지요 is -겠- + -지요');
+	assert.ok(s3('떡볶이가 많이 매울까요?').includes('매울까요=맵다'), 'ㅂ-irregular -(으)ㄹ까요 (매울까요)');
+	assert.ok(/삽니까=(사다|살다)/.test(s3('어디에서 물건을 삽니까?')) && s3('학생입니까?').includes('학생입니까=학생'), '-ㅂ니까 after a vowel stem / ㄹ-drop (삽니까), noun + 입니까');
+	assert.ok(s3('귀걸이나 목걸이를 샀어요.').includes('귀걸이나=귀걸이'), 'noun ending in 이 + 나 (귀걸이나) is the known noun, not 귀걸 + 이나');
+	assert.ok(['다니엘 씨는 요즘 너무 피곤해해서 쉬어요.', '가족들이 즐거워할 거예요.'].every(x => gids(x).includes(1046)), '-어하다 (#1046) attached and before -(으)ㄹ 거예요');
+	assert.ok(s3('친구가 옷을 사고 싶어 하는데 어디가 좋아요?').includes('사고 싶어 하는데=사다') || s3('친구가 옷을 사고 싶어 하는데 어디가 좋아요?').includes('사고 싶어 하는데=살다'), '-고 싶어 하다 spaced, after 사고');
 });
 
 console.log("\n======================================================");

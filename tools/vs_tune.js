@@ -79,6 +79,8 @@ ENGLISH FRAMES (column VERIFIED_TEMPLATE_SCHEMA.English: the natural English the
                                   in Examples Critical Path order (from the newest
                                   local/GameSave_*.json, or F): sentence, literal gloss, every slot and whether it varies
   en-set <id> "<frame>" [--dry-run]  validate and write a frame; prints it filled for the original and for variants
+  en-set --file F [--dry-run]     many frames at once from an id<TAB>frame file (vs_ prefix optional, # comments);
+                                  all or nothing: any rejected line writes nothing. Use this for a whole chapter.
                                   {3} slot 3's plain gloss   {3:past} a form (base past part s ing adj | pl a the)
                                   {3|went to bed} this wording while slot 3 holds its original word, else {3}/{3:form}
                                   Every slot that varies must be a placeholder (fixed words are written out).
@@ -1305,13 +1307,23 @@ function suspectReads(tpl, text) {
 	return out;
 }
 
+/** The verb an ㄹ-drop form also spells: 살다 <-> 사다 (삽니까, 사는), 팔다 <-> 파다. Same dictionary ending, ㄹ final added or removed. */
+function lDropPartner(verb) {
+	const { decomposeHangul, setFinal } = require('../korean/core/primitives.js');
+	const last = verb.slice(-2, -1), d = decomposeHangul(last);
+	if (!d) return null;
+	const FINAL_L = 8;
+	if (d.final === FINAL_L) return verb.slice(0, -2) + setFinal(last, 0) + verb.slice(-1);
+	if (d.final === 0) return verb.slice(0, -2) + setFinal(last, FINAL_L) + verb.slice(-1);
+	return null;
+}
 function extractWithHomographs(analyzed, source, seq) {
 	const tpl = vg.extractVerifiedSentenceTemplate(analyzed, source, null, seq);
 	if (tpl) return { tpl, swap: null };
 	for (const tok of analyzed.tokens || []) {
 		const u = tok.lexical && tok.lexical.unit;
 		if (!u || !VERB_POS.has(u[D.PartofSpeech])) continue;
-		const alts = UNITS.filter(x => x && x !== u && x[D.Korean] === u[D.Korean] && VERB_POS.has(x[D.PartofSpeech]));
+		const alts = UNITS.filter(x => x && x !== u && (x[D.Korean] === u[D.Korean] || x[D.Korean] === lDropPartner(u[D.Korean])) && VERB_POS.has(x[D.PartofSpeech]));
 		for (const alt of alts) {
 			const keep = tok.lexical;
 			tok.lexical = { ...keep, unit: alt, pos: alt[D.PartofSpeech], gloss: alt[D.English] };
@@ -1661,6 +1673,36 @@ function cmdEnSet(id, frame, flags) {
 	printFramed({ ...t, english: frame });
 }
 
+// en-set --file F: many frames in one run (one load, one write). All or nothing: any rejected line writes nothing.
+function enSetFileProblems(text) {
+	const rows = [];
+	const errs = [];
+	text.split(/\r?\n/).forEach((line, i) => {
+		if (!line.trim() || line.startsWith('#')) return;
+		const tab = line.indexOf('\t');
+		if (tab < 0) { errs.push(`line ${i + 1}: expected id<TAB>frame`); return; }
+		const raw = line.slice(0, tab).trim();
+		const id = raw.startsWith('vs_') ? raw : 'vs_' + raw;
+		const frame = line.slice(tab + 1).trim();
+		const t = vg.getAllVerifiedSentences().find(x => x.id === id);
+		if (!t) { errs.push(`line ${i + 1}: no template ${id}`); return; }
+		for (const e of frameProblems(t, frame)) errs.push(`line ${i + 1} ${id}: ${e}`);
+		rows.push([id, frame]);
+	});
+	return { rows, errs };
+}
+
+function cmdEnSetFile(file, flags) {
+	const { rows, errs } = enSetFileProblems(fs.readFileSync(file, 'utf8'));
+	if (errs.length) { errs.forEach(e => console.log('REJECTED: ' + e)); console.log(`${errs.length} problem(s); nothing written`); process.exitCode = 1; return; }
+	if (!flags['dry-run']) {
+		let src = readSrc();
+		for (const [id, frame] of rows) src = editEnglish(src, id, frame);
+		writeSrc(src);
+	}
+	console.log(`${rows.length} frame(s) ${flags['dry-run'] ? 'valid (dry run, nothing written)' : 'written'}`);
+}
+
 function enCheckProblems() {
 	const out = [];
 	for (const t of vg.getAllVerifiedSentences()) if (t.english) for (const e of frameProblems(t, t.english)) out.push(`${t.id}: ${e}`);
@@ -1733,7 +1775,7 @@ function main() {
 	case 'read-check': return cmdReadCheck(a);
 	case 'batch': return cmdBatch(a, flags);
 	case 'en-batch': return cmdEnBatch(flags);
-	case 'en-set': return cmdEnSet(a, [b, ...rest].join(' '), flags);
+	case 'en-set': return flags.file ? cmdEnSetFile(flags.file, flags) : cmdEnSet(a, [b, ...rest].join(' '), flags);
 	case 'en-check': return cmdEnCheck();
 	case 'en-status': return cmdEnStatus(flags);
 	case 'done': return cmdDone(a, [b, ...rest].join(' ').trim(), flags);
@@ -1749,6 +1791,7 @@ if (require.main === module) {
 }
 
 module.exports = {
+	enSetFileProblems,
 	parseChoices,
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,

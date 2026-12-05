@@ -487,6 +487,9 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 			} else {
 				const stemUnits = vocabByKo.get(stem) || [];
 				validNounUnits = stemUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN || u[DATA_SCHEMA.PartofSpeech] === K.NUMBER || u[DATA_SCHEMA.PartofSpeech] === K.POS_ADVERB || u[DATA_SCHEMA.PartofSpeech] === 'Bound Noun');
+				// An unknown stem yields to another particle split whose stem is a known noun (귀걸이나: 귀걸이 + 나, not 귀걸 + 이나)
+				if (!validNounUnits.length && PARTICLE_SPECS.some(p2 => p2 !== spec && word.endsWith(p2.text) && word.length > p2.text.length
+					&& (vocabByKo.get(word.slice(0, -p2.text.length)) || []).some(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN))) continue;
 			}
 
 			// Check if unrecognized stem is a compound noun (e.g. 새집 + 에서 -> 새 + 집 + 에서)
