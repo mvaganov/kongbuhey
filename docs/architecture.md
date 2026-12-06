@@ -279,11 +279,25 @@ Rules that keep them exact:
   - a seeded output fingerprint (820 samples, hashes only). Same data + different output = generator behaviour changed.
   Both compare against `test/bench_baseline.json`; if a change is intended, re-save with `--save`. Changed data files skip the baseline
   comparisons with a message. Run it before and after any refactor of generation.
+- **Memory between runs** (state a run leaves for the next, so a later run can skip work or accept a change by itself). When a run looks
+  wrong, reset the state named here first:
+  - `test/bench_baseline.json` (tracked) also stores the template ids, the unit count and a verified-sentences-only hash per sample. With
+    changed data, a changed sample whose unit is new, that now uses a new unit, or that replaying without the templates added since the
+    baseline reproduces, counts as explained; when all are, the bench re-saves the baseline and writes no flag (a chapter ingest).
+    Reset: `node tools/bench_generation.js --save` (after review).
+  - `test/hangul_literals_baseline.json` (tracked): `--check` lowers it by itself when a file's count drops (never on a rise). Reset:
+    `node tools/hangul_literals.js --save-baseline` (never to silence a rise).
+  - `local/ingest_settled.json` (private): suspect reads an ingest settled (`template.slot -> unit id`); `vs_tune.js read-check` hides
+    them while the read is unchanged (`--all` lists them). Reset: delete the file. Also private: `local/ingest_reads.json` (standing
+    reads, surface -> unit), `local/ingest_undo/` (English restored on re-ingest), `local/TODO_check_sentences_for_expansion_options.json`
+    (the expansion queue).
+  - `]test_full.txt` and the check state in `tools/checks.js` (which slower checks are due from what changed): resolve with
+    `node tools/flags.js resolve`.
 - **Flag files** (`]name` in the repo root) say "something must happen before the next commit"; the pre-commit hook refuses commits
   while one exists and `node test.js` names any flag it wrote. `grep 'writeFlag' tools/*.js` to see what writes them (`tools/flags.js`
   owns the format and the registered actions that resolve them: `node tools/flags.js list`, `node tools/flags.js resolve`).
 - UI tests that generate a lot run inside `quiet()` (stubs `prefetchSoon`, restores options), or background quiz building starves later
-  steps' timers. Agents on a mounted folder run tests from a local copy (see `CLAUDE.md`).
+  steps' timers. Steps that wait on the app's animation timers run inside `fast()` (timers 10x shorter: same order of events, less waiting). Agents on a mounted folder run tests from a local copy (see `CLAUDE.md`).
 
 ### Testing and bug-fixing tools (for agents)
 All sentence generation goes through one function, `generateSentencesForUnit` in `shared/sentence_adapter.js` (`webapp/selector.js`
