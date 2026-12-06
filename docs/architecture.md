@@ -45,10 +45,10 @@ Last reviewed 2026-11-22.
     ready-made table.
   - **Enforcement:** `--check` runs in `node test.js` Stage 0 as a per-file ratchet against `test/hangul_literals_baseline.json`: a file
     with more literals than its baseline fails (a new file must have none); a file with fewer also fails until the gain is locked in.
-  - **Lowering the baseline (manual, on purpose).** After a cleanup, verify (`node test.js --full`: the bench's output fingerprint proves
-    behavior is unchanged), then run `node tools/hangul_literals.js --save-baseline` yourself and commit `test/hangul_literals_baseline.json`
-    in the same commit as the cleanup. The failing message says this. There is no `--accept-lower` flag and none should be added: an
-    automatic accept lets a regression hide behind an unrelated drop. Never run `--save-baseline` to silence a rise.
+  - **Lowering the baseline (automatic, 2026-12-06).** `--check` (test.js Stage 0) saves lower per-file counts as the new baseline at once,
+    unless `--dry-run`; commit `test/hangul_literals_baseline.json` with the change. A rise in any file fails and saves nothing. Trade-off
+    (owner's choice): a drop and a new literal in the same file net out unseen; the per-file count still never goes up.
+    Never run `--save-baseline` to silence a rise.
   - **Migration order, per function or table group** (each step verified by `node tools/bench_generation.js` and `node test.js`):
     1. Chains -> a table: rewrite `a === 'x' || a === 'y'` / repeated identical ifs as one array or Set lookup. Do this first whenever the
        code can be refactored to use a table instead of individual constants.

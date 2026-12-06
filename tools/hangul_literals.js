@@ -30,9 +30,11 @@ Usage:
   node tools/hangul_literals.js --compare       only single-value comparisons and unit ids, with chains marked
   node tools/hangul_literals.js --tables        every table: size, file:lines, name, free-floating (module level) or which function
   Filters: --file <substring>  --kind <kind>  --include-exempt (also list exempt error text)  --quiet (no footer)
-  node tools/hangul_literals.js --check         ratchet, run by node test.js Stage 0: fails if any file's count differs from
-                                                test/hangul_literals_baseline.json (new files must be 0). Fewer = good: lock it in by hand with
-  node tools/hangul_literals.js --save-baseline (see docs/architecture.md, "Lowering the baseline")`);
+  node tools/hangul_literals.js --check         ratchet, run by node test.js Stage 0: fails if any file's count rises above
+                                                test/hangul_literals_baseline.json (new files must be 0). Fewer = good: the lower counts
+                                                are saved as the baseline at once (not with --dry-run; nothing is saved when any file rose).
+                                                --repo <dir>: read and write the baseline in the real repo (test copy runs).
+  node tools/hangul_literals.js --save-baseline write the current counts (see docs/architecture.md, "Lowering the baseline")`);
 }
 
 if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('./exit_log.js').watch('tools/hangul_literals.js'); // failed runs -> test.js report
@@ -40,7 +42,9 @@ if (require.main === module && (process.argv.includes('--help') || process.argv.
 
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const BASELINE = path.join(ROOT, 'test', 'hangul_literals_baseline.json');
+// --repo <dir>: the real repo when run from a test copy (node test.js --repo): the baseline is read and written there
+const REPO_ARG = process.argv.indexOf('--repo');
+const BASELINE = path.join(REPO_ARG > 0 && process.argv[REPO_ARG + 1] ? path.resolve(process.argv[REPO_ARG + 1]) : ROOT, 'test', 'hangul_literals_baseline.json');
 const SCAN_DIRS = ['korean', 'shared'];
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/;
 const ID_NAME = /(^id$|Id$|ID$|_id$|^uid$)/;
@@ -254,9 +258,16 @@ function main() {
 			if (b > a) up.push(`${f}: ${a} -> ${b}`); else if (b < a) down.push(`${f}: ${a} -> ${b}`);
 		}
 		if (up.length) console.log(`New Hangul literals or magic unit ids in engine code (put them in data/hangul_constants.js under a use-specific name, or in data.js; see docs/architecture.md section 1):\n  ${up.join('\n  ')}\n  Find them: node tools/hangul_literals.js --file <file>`);
-		if (down.length) console.log(`Fewer literals than the baseline (good). Lock the gain in by hand, once the tests that matter pass: node tools/hangul_literals.js --save-baseline, then commit test/hangul_literals_baseline.json with the change (docs/architecture.md section 1, "Lowering the baseline"). There is deliberately no flag that accepts a lower count automatically.\n  ${down.join('\n  ')}`);
-		if (!up.length && !down.length) console.log(`OK: ${Object.values(now).reduce((a, b) => a + b, 0)} literals in ${Object.keys(now).length} files, matching the baseline.`);
-		return up.length || down.length ? 1 : 0;
+		if (up.length) return 1;   // a rise fails and saves nothing, even when another file dropped
+		if (down.length) {
+			// fewer is good: the lower counts become the baseline at once (a later rise is then caught against them); --dry-run only reports
+			const dry = args.includes('--dry-run');
+			if (!dry) fs.writeFileSync(BASELINE, JSON.stringify({ note: 'Per-file counts of Hangul literals and magic unit ids in engine code (tools/hangul_literals.js). Only ever lower these.', files: now }, null, 1) + '\n');
+			console.log(`Fewer literals than the baseline (good)${dry ? ' (--dry-run: baseline not changed)' : `: baseline lowered in ${path.relative(process.cwd(), BASELINE) || BASELINE}; commit it with the change`}.\n  ${down.join('\n  ')}`);
+			return 0;
+		}
+		console.log(`OK: ${Object.values(now).reduce((a, b) => a + b, 0)} literals in ${Object.keys(now).length} files, matching the baseline.`);
+		return 0;
 	}
 
 	if (args.includes('--summary')) {

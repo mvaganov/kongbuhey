@@ -145,6 +145,7 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	const slot = sk.split('.')[1], other = sus.rows[0][5][slot][0] === 147 ? 1102 : 147;
 	const used = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 147 } } });
 	const acc = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set([sk]), use: {} } });
+	assert(Object.keys(used.settled).length === 1 && Object.values(used.settled)[0] === 147 && Object.keys(acc.settled).length === 1, 'an ingest records the reads it settled (read-check hides them while they stay)');
 	const bad = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 316 } } });
 	// a verb another verb spells in this sentence is found through data/homonyms.js prefixes (사 -> 사다/살다) and confirmed by
 	// realizing the sentence with it; a same-meaning duplicate unit is not reported

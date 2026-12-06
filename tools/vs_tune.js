@@ -59,7 +59,8 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   entries, so a chapter can be re-ingested after an analyzer fix. Their English and reads are
                                   saved to local/ingest_undo/<source>.json; the next ingest of the same Korean restores the
                                   English and prints a NOTE where its read differs (a hand fix to redo). Locks: lock-source.
-  read-check [<source>]           list suspect reads (as above) in existing templates (all sources by default; report only)
+  read-check [<source>] [--all]   list suspect reads (as above) in existing templates (all sources by default; report only);
+                                  reads settled at ingest and unchanged since (local/ingest_settled.json) are only counted
   ingest <file> [--source S]      add one template per line (default source "minimal"); "# ..." lines are comments;
                                   an optional "| 52,459" suffix lists grammar unit ids the line must cover
 
@@ -1395,7 +1396,7 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
 	const usedIds = new Set(existing.map(t => t.id));
 	let seq = existing.filter(t => t.source === source).length;
-	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [], fatal: [], restored: 0 };
+	const out = { rows: [], overlay: {}, log: [], accepted: 0, rejected: 0, dup: 0, suspects: [], fatal: [], restored: 0, settled: {} };
 	for (const r of rows) {
 		const ko = splitSentences(substituteNames(r.ko, names)), book = splitSentences(r.ko), en = splitSentences(r.en);
 		const perSentence = ko.length === en.length;
@@ -1429,6 +1430,7 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 				if (was && was !== now) out.log.push(`NOTE ${id}: the undone template read [${was}], this ingest reads [${now}] (check hand fixes)`);
 			}
 			out.rows.push(vg.serializeCompactTemplate(tpl));
+			for (const x of suspectReads(tpl, text)) out.settled[`${tpl.id}.${x.slot}`] = tpl.slots[x.slot].originalUnitId;   // decided in this run (read-check hides it while the read stays)
 			out.accepted++;
 			out.log.push(`OK ${id.padEnd(18)} ${tpl.slots.length} slots  ${text}`);
 		});
@@ -1479,6 +1481,7 @@ function cmdIngestPairs(file, flags) {
 	ta.writeLocalOriginals(res.overlay, ta.LOCAL_ORIGINALS_PATH);   // private text first: a template row never lands without it
 	appendTemplateRows(res.rows);
 	console.log(`appended ${res.rows.length} templates to data/verified_sentences.js; Korean and book English -> local/verified_originals.js`);
+	writeSettledReads(res.settled);
 	const queued = oe.readTodo().items.length;
 	if (queued) console.log(`expansion queue: ${queued} candidate(s) waiting (node tools/vs_tune.js expansions --sheet <file>)`);
 }
@@ -1537,16 +1540,27 @@ function readUndoSave(source) {
 	if (!fs.existsSync(f)) return null;
 	return new Map((JSON.parse(fs.readFileSync(f, 'utf8')).entries || []).map(e => [e.ko, e]));
 }
-function cmdReadCheck(source) {
-	let n = 0;
+/** Suspect reads settled by an ingest run (--accept/--use, standing reads): template slot -> unit id, in local/ingest_settled.json. */
+const SETTLED_FILE = path.resolve(__dirname, '..', 'local', 'ingest_settled.json');
+function readSettledReads() { return fs.existsSync(SETTLED_FILE) ? (JSON.parse(fs.readFileSync(SETTLED_FILE, 'utf8')).settled || {}) : {}; }
+function writeSettledReads(add) {
+	if (!Object.keys(add).length) return;
+	fs.mkdirSync(path.dirname(SETTLED_FILE), { recursive: true });
+	fs.writeFileSync(SETTLED_FILE, JSON.stringify({ note: 'vs_tune.js ingest: suspect reads decided at ingest (template.slot -> unit id); read-check hides them while the read stays. Private.', settled: { ...readSettledReads(), ...add } }, null, 1) + '\n');
+}
+
+function cmdReadCheck(source, flags = {}) {
+	let n = 0, hidden = 0;
+	const settled = flags.all ? {} : readSettledReads();
 	for (const t of vg.getAllVerifiedSentences().filter(x => !source || x.source === source)) {
 		for (const x of suspectReads(t)) {
+			if (settled[`${t.id}.${x.slot}`] === t.slots[x.slot].originalUnitId) { hidden++; continue; }
 			n++;
 			const sl = t.slots[x.slot];
 			console.log(`${t.id.replace(/^vs_/, '')}.${x.slot}  ${sl.originalSurface} = ${sl.originalUnitId} ${UNITS[sl.originalUnitId][D.Korean]}   | ${x.why}`);
 		}
 	}
-	console.log(`${n} suspect read(s)`);
+	console.log(`${n} suspect read(s)${hidden ? `; ${hidden} more settled at ingest and unchanged (--all lists them)` : ''}`);
 }
 
 function cmdIngest(file, flags) {
@@ -1772,7 +1786,7 @@ function main() {
 	case 'evidence': return cmdEvidence([a, b, ...rest].filter(x => x !== undefined));
 	case 'ingest': return cmdIngest(a, flags);
 	case 'ingest-undo': return cmdIngestUndo(a, flags);
-	case 'read-check': return cmdReadCheck(a);
+	case 'read-check': return cmdReadCheck(a, flags);
 	case 'batch': return cmdBatch(a, flags);
 	case 'en-batch': return cmdEnBatch(flags);
 	case 'en-set': return flags.file ? cmdEnSetFile(flags.file, flags) : cmdEnSet(a, [b, ...rest].join(' '), flags);

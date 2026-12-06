@@ -19,6 +19,9 @@
  * Use it around refactors: run before (or --save), change code, run again; "identical" means no behaviour change.
  * Whenever the output differs from the baseline (changed data or not), it writes the flag ]bench_baseline.txt listing the changed
  * samples; `node tools/flags.js resolve --reviewed "]bench_baseline.txt"` re-saves after review, and an identical run removes it.
+ * With changed data, a changed sample is explained when its unit is new, it now uses a new unit, or replaying it without the
+ * templates added since the baseline (saved ids, no text) gives the old output; when every change is explained (a chapter
+ * ingest) the baseline is re-saved and no flag is written. The flag lists only the unexplained samples.
  * --repo <dir>: the real repo when running from a test copy (the baseline and the flag are read and written there).
  */
 'use strict';
@@ -80,12 +83,18 @@ async function main() {
 		`an unlock recomputes no slot and checks each new unit at most once per locked slot (${a1.slotComputes - a0.slotComputes} recomputes, ${a1.unitChecks - a0.unitChecks} checks <= ${a0.lockedSlots} x ${added.length})`);
 
 	// ---- output fingerprint (seeded; independent of the speed runs above)
-	const lines = {};
+	const lines = {}, vlines = {}, sampleUnits = {}, sampleText = {};
+	const runSample = (id, mode, extra = {}) => {
+		state.setRandomSeed(id + 1);
+		const r = V.generateVerifiedSentencesForUnit(id, 3, { seedOffset: id % 13, ...(mode === 'owned' ? { onlyFromSet: true, allowedUnitIds: owned } : {}), ...extra });
+		const line = s => `${s.verifiedTemplateId || 'ast'}|${s.ko}|${s.enLiteral}|${s.enNatural}`;
+		return { text: r.sentences.map(x => x.ko), hash: hash(r.sentences.map(line).join('\n')), vhash: hash(r.sentences.filter(s => s.verifiedTemplateId).map(line).join('\n')),
+			units: r.sentences.flatMap(s => (s.eojeols || []).flatMap(e => (e.segments || []).map(g => g.unitId))) };
+	};
 	for (let id = 0; id < units.length; id += 5) {
 		for (const mode of ['all', 'owned']) {
-			state.setRandomSeed(id + 1);
-			const r = V.generateVerifiedSentencesForUnit(id, 3, { seedOffset: id % 13, ...(mode === 'owned' ? { onlyFromSet: true, allowedUnitIds: owned } : {}) });
-			lines[`${id}:${mode}`] = hash(r.sentences.map(s => `${s.verifiedTemplateId || 'ast'}|${s.ko}|${s.enLiteral}|${s.enNatural}`).join('\n'));
+			const r = runSample(id, mode);
+			lines[`${id}:${mode}`] = r.hash; vlines[`${id}:${mode}`] = r.vhash; sampleUnits[`${id}:${mode}`] = r.units; sampleText[`${id}:${mode}`] = r.text;
 		}
 	}
 	lines.fits = hash(JSON.stringify(V.listVerifiedFitsForUnit(79, [...owned]).map(r => [r.templateId, r.missing])));
@@ -111,19 +120,38 @@ async function main() {
 
 	const changed = base ? Object.keys({ ...base.lines, ...lines }).filter(k => base.lines[k] !== lines[k]) : [];
 	const dataChanged = Boolean(base) && base.dataHash !== dataHash;
+	// With changed data (a chapter ingest), a changed sample is explained when its unit is new, when it now uses a new unit, or when
+	// replaying it without the templates added since the baseline gives the baseline's verified-template sentences (and, unless units
+	// were added, which reshuffles the AST fallback's random draws, the baseline's whole output). Only the rest needs a human review.
+	// The baseline stores template ids, the unit count and a second hash of the verified sentences only (no text).
+	const templateIds = V.getAllVerifiedSentences().map(t => t.id).sort();
+	const newTemplateIds = new Set(base && base.templates ? templateIds.filter(t => !base.templates.includes(t)) : []);
+	const unitsAdded = Boolean(base && base.unitCount && base.unitCount !== units.length);
+	const explained = k => {
+		const m = /^(\d+):(\w+)$/.exec(k);
+		if (!(k in base.lines) || !m) return true;
+		if (base.unitCount && (sampleUnits[k] || []).some(u => u >= base.unitCount)) return true;
+		if (!base.vlines) return false;
+		const r = runSample(Number(m[1]), m[2], { excludeTemplateIds: newTemplateIds });
+		return r.vhash === base.vlines[k] && (unitsAdded || r.hash === base.lines[k]);
+	};
+	const unexplained = dataChanged ? changed.filter(k => !explained(k)) : changed;
+	const autoSave = !SAVE && dataChanged && changed.length > 0 && unexplained.length === 0;
 	const sampleName = k => { const m = /^(\d+):(\w+)$/.exec(k); return m && units[Number(m[1])] ? `unit ${m[1]} ${units[Number(m[1])][1]} (${m[2]})` : k; };
-	if (SAVE) {
-		fs.writeFileSync(BASELINE, JSON.stringify({ savedAt: new Date().toISOString(), dataHash, timings, work: work.cold, lines }, null, 1) + '\n');
+	if (SAVE || autoSave) {
+		fs.writeFileSync(BASELINE, JSON.stringify({ savedAt: new Date().toISOString(), dataHash, timings, work: work.cold, unitCount: units.length, templates: templateIds, lines, vlines }, null, 1) + '\n');
 		Flags.removeFlag(REPO, FLAG);
+		if (autoSave) console.log(`  all ${changed.length} changed samples are explained by ${newTemplateIds.size} new templates or new units: baseline re-saved, nothing to review`);
 		console.log(`Saved baseline: ${Object.keys(lines).length} output hashes -> ${path.relative(REPO, BASELINE)} (${FLAG} removed)`);
 		check(true, 'baseline saved');
 	} else if (changed.length) {
 		Flags.writeFlag(REPO, FLAG, {
-			head: `blocks commits: generation output differs from the saved bench baseline in ${changed.length} of ${Object.keys(lines).length} samples (data files changed: ${dataChanged ? 'yes' : 'no'}). Review, then: node tools/flags.js resolve --reviewed "${FLAG}"`,
+			head: `blocks commits: generation output differs from the saved bench baseline in ${changed.length} of ${Object.keys(lines).length} samples, ${unexplained.length} not explained by new templates or units (data files changed: ${dataChanged ? 'yes' : 'no'}). Review those, then: node tools/flags.js resolve --reviewed "${FLAG}"`,
 			action: 'bench_save',
 			details: ['What to check: the uncommitted change (git diff --stat) should explain every changed sample: a fix, a new rule, tuned',
 				'templates or edited units. Samples for units the change cannot touch mean an unintended side effect: find it instead of resolving.',
-				'Changed samples (unit, mode: all units / owned = units 0..699):', ...changed.slice(0, 40).map(k => '  ' + sampleName(k)), ...(changed.length > 40 ? [`  ... ${changed.length - 40} more`] : [])],
+				`Changed samples not explained by the ${newTemplateIds.size} new templates or new units (unit, mode: all units / owned = units 0..699):`, ...unexplained.slice(0, 40).flatMap(k => ['  ' + sampleName(k), ...(unexplained.length <= 15 ? (sampleText[k] || []).map(t => `      now: ${t}`) : [])]), ...(unexplained.length > 40 ? [`  ... ${unexplained.length - 40} more`] : []),
+				`Explained (the unit is new, uses a new unit, or only the new templates changed it): ${changed.length - unexplained.length}`],
 			milestone: `${changed.length} samples differ (data changed: ${dataChanged ? 'yes' : 'no'})`,
 		});
 		console.log(`  output differs in ${changed.length} samples: ${FLAG} written (review, then node tools/flags.js resolve --reviewed "${FLAG}")`);

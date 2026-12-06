@@ -51,6 +51,13 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		app.prefetchSoon = () => {};
 		try { return await fn(); } finally { app.prefetchSoon = prefetch; Object.assign(app.opts, opts); }
 	};
+	// The app's animation timers (bonus chips up to 3.6 s, the number board's next-number delay) run 10x faster inside fast(): the order of
+	// events is kept, the waiting is not (it was half of this suite's run time).
+	const fast = async fn => {
+		const st = w.setTimeout;
+		w.setTimeout = (f, ms, ...a) => st.call(w, f, Math.ceil((ms || 0) / 10), ...a);
+		try { return await fn(); } finally { w.setTimeout = st; }
+	};
 	const step = async (name, fn) => { try { await fn(); } catch (e) { assert(false, `${name}: ${e.message}`); } };
 
 	await step('boot', async () => {
@@ -163,7 +170,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		await until(() => app.card && !app.card.done);   // let the card swap finish
 	});
 
-	await step('sentence test', async () => {
+	await step('sentence test', () => fast(async () => {
 		app.session = app.newSession(); app.card = null; app.go('map'); app.go('play');
 		assert(app.opts.onlyOwned === true, 'examples default to unlocked units only');
 		// some units have no example from a 5-unit pack (that is expected): show a card that does
@@ -218,9 +225,9 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		await until(() => app.g.totals.answers > a2);
 		assert(app.unitOf(id2).score < p2 || app.unitOf(id2).score === 0, 'a wrong answer counts as Missed it for the card');
 		await until(() => app.card && !app.card.done);
-	});
+	}));
 
-	await step('reverse sentence test', async () => {
+	await step('reverse sentence test', () => fast(async () => {
 		app.opts.reverse = true;
 		let id, card;   // keep the checked card, testable example first (see showTestable)
 		for (const i of app.g.owned) {
@@ -239,7 +246,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		await until(() => app.card && app.card.id !== id && !app.card.done);
 		app.opts.reverse = false;
 		await until(() => app.card && !app.card.done);
-	});
+	}));
 
 	await step('sense labels stay off the card', async () => {
 		// "에 (location)": the label tells homonyms apart in data.js, but on a card it gives the meaning away (and speech read it aloud)
@@ -403,7 +410,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(rowsFor() === lazy, 'the incrementally updated cache gives exactly the cold-computed answer');
 	}));
 
-	await step('number board', async () => {
+	await step('number board', () => fast(async () => {
 		app.closeModal();
 		app.g.coins = 25; app.go('shop');
 		assert(!(app.g.games || {}).numbers && d.querySelector('[data-act="nb-buy"]'), 'the number board is locked and offered in the shop');
@@ -421,10 +428,10 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		// Closing the board and opening another modal before its next-number timer fires: the board must not reopen over it
 		// (it did, and made the later "force save" checks flaky).
 		app.closeModal(); app.openModal('Other modal', '<p>other</p>');
-		await wait(2100);
+		await wait(300);   // past the board's next-number timer (2 s, 10x faster in fast())
 		assert(d.querySelector('#modal h2').textContent === 'Other modal', 'the number board timer does not reopen the board over another modal');
 		app.closeModal();
-	});
+	}));
 
 	await step('reload', async () => {
 		// Simulate closing and reopening the page: flush as pagehide would, then start a second app over the same storage.

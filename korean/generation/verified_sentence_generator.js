@@ -3974,7 +3974,8 @@ function generateVerifiedSentencesForUnit(unitOrId, count = 3, options = {}) {
 
 	const numSentences = Math.max(1, Number(count) || 3);
 	const targetId = targetUnit[DATA_SCHEMA.Id];
-	const rawMatches = findMatchingTemplatesForUnit(targetUnit);
+	// options.excludeTemplateIds (Set): leave these templates out (tools/bench_generation.js replays a sample without a chapter's new templates)
+	const rawMatches = findMatchingTemplatesForUnit(targetUnit).filter(m => !(options.excludeTemplateIds && options.excludeTemplateIds.has(m.template.id)));
 
 	// Pre-score all matching templates by difficulty and sort ascending
 	const scoredMatches = rawMatches.map(m => ({

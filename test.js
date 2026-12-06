@@ -229,7 +229,7 @@ function runTests(options = {}) {
 
 		// 4b. Hangul literals and magic unit ids in engine code: a per-file ratchet (docs/architecture.md section 1, "Hangul constants scheme").
 		{
-			const r = require('child_process').spawnSync(process.execPath, [path.resolve(__dirname, 'tools', 'hangul_literals.js'), '--check'], { encoding: 'utf8' });
+			const r = require('child_process').spawnSync(process.execPath, [path.resolve(__dirname, 'tools', 'hangul_literals.js'), '--check', '--repo', repoDir], { encoding: 'utf8' });
 			if (r.status !== 0) failFast("Stage 0 (Code Quality & Static Hygiene)", (r.stdout || '') + (r.stderr || ''));
 		}
 
@@ -590,7 +590,7 @@ function runTests(options = {}) {
 		}
 
 		console.log(`[ PASS ] (${suiteScripts.length} suites, ${totalAssertions.toLocaleString()} assertions passed)`);
-		// Name the suites that cost real time (>= 1 s), slowest first, so a long run says where it went (the fc2 UI test is mostly the one-time jsdom load).
+		// Name the suites that cost real time (>= 1 s), slowest first, so a long run says where it went.
 		const slow = timings.filter(t => t.ms >= 1000).sort((a, b) => b.ms - a.ms), rest = timings.length - slow.length;
 		for (const t of slow) console.log(`        ${t.name.padEnd(46, '.')} ${(t.ms / 1000).toFixed(1)}s`);
 		if (slow.length) console.log(`        (${rest} other suites under 1 s)`);
