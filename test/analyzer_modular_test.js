@@ -485,6 +485,16 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('귀걸이나 목걸이를 샀어요.').includes('귀걸이나=귀걸이'), 'noun ending in 이 + 나 (귀걸이나) is the known noun, not 귀걸 + 이나');
 	assert.ok(['다니엘 씨는 요즘 너무 피곤해해서 쉬어요.', '가족들이 즐거워할 거예요.'].every(x => gids(x).includes(1046)), '-어하다 (#1046) attached and before -(으)ㄹ 거예요');
 	assert.ok(s3('친구가 옷을 사고 싶어 하는데 어디가 좋아요?').includes('사고 싶어 하는데=사다') || s3('친구가 옷을 사고 싶어 하는데 어디가 좋아요?').includes('사고 싶어 하는데=살다'), '-고 싶어 하다 spaced, after 사고');
+	// chapter 7 (2026-12-06)
+	assert.ok(s3('이 빨간 가방').includes('빨간=빨갛다') && s3('하얀 운동화').includes('하얀=하얗다'), 'ㅎ-irregular adnominal (빨간, 하얀)');
+	assert.ok(s3('이 양복은 어떠세요?').includes('어떠세요=어떻다') && s3('그러네요.').includes('그러네요=그렇다'), 'ㅎ-irregular drop before -(으)세요 / -네요');
+	assert.ok(['하늘이 얼마나 아름다운지 몰라요.', '얼마나 힘들었는지 몰라요.', '그 사람이 얼마나 부자인지 몰라요.'].every(x => gids(x).includes(1092)) && s3('얼마나 힘들었는지 몰라요.').includes('=힘들다') && s3('얼마나 아름다운지 몰라요.').includes('=아름답다'), '얼마나 -는지 모르다 (#1092) after ㅂ-irregular, past and noun + 이다');
+	assert.ok(s3('유행할 겁니다.').includes('=유행하다') && s3('어렵지 않을 겁니다.').includes('겁니다=것'), '겁니다 is 것 + 이다 + -ㅂ니다, never 걸다');
+	assert.ok(s3('운동을 한 후에 쉬어요.').includes('한 후에=하다') && s3('선물을 사 드려요.').includes('드려요.=사다'), 'a number homograph opening a verb construction (한 후에, 사 드려요) is the verb');
+	assert.ok(s3('어머니께서 주신 거예요.').includes('어머니께서=어머니'), '께서 is a particle, not an -아/어서 form before 주다');
+	assert.ok(s3('예쁜데요.').includes('예쁜데요=예쁘다') && s3('목걸이네요.').includes('목걸이네요=목걸이') && s3('디자인이군요.').includes('디자인이군요=디자인') && s3('자네요.').includes('자네요=자다'), '-(으)ㄴ데요 after a vowel stem; noun + (이)네요 / 이군요 (a verb stem keeps the verb)');
+	assert.ok(s3('이걸 볼 때마다').includes('이걸=이거') && gids('별로 가고 싶지 않아요.').includes(274) && s3('시원하니까요.').includes('=시원하다'), '이걸 = 이거 + 를; -고 싶지 않다; -(으)니까요');
+	assert.ok(s3('값이 쌌어요.').includes('쌌어요=싸다') && s3('편지를 썼어요.').includes('썼어요=쓰다'), 'past 쌌 is 싸다 (the ㅡ-drop reading only when the plain verb does not exist)');
 });
 
 console.log("\n======================================================");

@@ -81,6 +81,18 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		};
 	}
 
+	// 0.01 것 + 이다 + -ㅂ니다 contracted (겁니다, after an -(으)ㄹ adnominal; else ㄹ-drop would read it as 걸다)
+	const hcT = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+	if (word === hcT.ANALYZER_GEOT_FORMAL_COPULA.text) {
+		const [geodUnit, ...gUnits] = hcT.ANALYZER_GEOT_FORMAL_COPULA.ids.map(id => unitById.get(id));
+		if (geodUnit) return {
+			surface: word,
+			category: K.NOUN_COPULA,
+			lexical: { text: geodUnit[DATA_SCHEMA.Korean], pos: K.NOUN, unit: geodUnit, gloss: geodUnit[DATA_SCHEMA.English] },
+			grammar: gUnits.filter(Boolean).map((u, k) => ({ text: u[DATA_SCHEMA.Korean], pos: hcT.ANALYZER_GEOT_FORMAL_COPULA.pos[k], unit: u, gloss: u[DATA_SCHEMA.English] }))
+		};
+	}
+
 	// 0.05 Contracted topic/object enclitics on nominals (e.g. 오빤 -> 오빠+는, 땐 -> 때+는, 난 -> 나+는, 넌 -> 너+는, 날 -> 나+를)
 	const contracted = matchContractedParticle(word, index, DATA_SCHEMA);
 	if (contracted) return contracted;

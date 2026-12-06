@@ -94,7 +94,7 @@ FIXTURES (test/golden_sentences.json; checked by test/golden_sentences_test.js w
   fixtures [--unsure] [--open]    list slot fixtures; --unsure = the native-speaker review list, also written to
                                   local/native_review.txt (numbered, with context, no agent guess; share that file)
   expansions                      words select.js INSERT queued as candidates for only-list slots
-                                  (TODO_check_sentences_for_expansion_options.json): validates each, drops the ones
+                                  (local/TODO_check_sentences_for_expansion_options.json): validates each, drops the ones
                                   the validator rejects, shows the rest in their sentence
   expansions --sheet <file>       the same, written as a TSV review sheet (one realized sentence per row, a verdict column)
   expansions-apply <file> [--dry-run]  apply a filled sheet: ok -> only-add, no -> drop; blank rows stay queued

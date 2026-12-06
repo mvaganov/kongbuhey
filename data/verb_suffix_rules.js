@@ -173,6 +173,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "우면", stemType: "stem_b_irregular", grammar: [{ text: "-(으)면", pos: "Verb Ending", id: 619, gloss: "conditional 'if/when' (ID 619)" }] },   // 싱거우면, 추우면 (ㅂ-irregular)
 	{ suffix: "한데", stemType: K.HADA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "은데", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
+	{ suffix: "데요", stemType: "stem_n_da", grammar: [{ text: "-(으)ㄴ데요", pos: "Verb Ending", id: 1292, gloss: "background / soft statement (ID 1292)" }] },   // 예쁜데요, 바쁜데요: ㄴ fused into a vowel stem
 	{ suffix: "ㄴ데", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },
 	{ suffix: "데", stemType: "stem_n_da", grammar: [{ text: "-(으)ㄴ데", pos: "Verb Ending", id: 621, gloss: "clausal connective (ID 621)" }] },   // 큰데, 비싼데: ㄴ merged into the stem syllable
 	// Contracted open informal connectives
@@ -202,6 +203,9 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "니까", stemType: "stem_b_nida", grammar: [{ text: "~습니까 / ~ㅂ니까", pos: "Verb Ending", id: 1855, gloss: "formal interrogative (ID 1855)" }] },   // 삽니까, 갑니까: ㅂ sits in the stem's last syllable (the old "ㅂ니까" suffix never matched)
 	{ suffix: "니까", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },   // 무료니까: 이 drops after a vowel; a noun stem is required
 	{ suffix: "이네요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-네요", pos: "Verb Ending", id: 839, gloss: "realization/surprise (ID 839)" }] },
+	{ suffix: "이군요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-군요", pos: "Verb Ending", id: 1645, gloss: "realization exclamatory (ID 1645)" }] },
+	{ suffix: "네요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-네요", pos: "Verb Ending", id: 839, gloss: "realization/surprise (ID 839)" }] },   // 목걸이네요: 이 drops after a vowel; a noun stem is required
+	{ suffix: "군요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-군요", pos: "Verb Ending", id: 1645, gloss: "realization exclamatory (ID 1645)" }] },   // 친구군요
 	{ suffix: "이지요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-지요", pos: "Verb Ending", id: 1773, gloss: "confirmation ending (ID 1773)" }] },
 	{ suffix: "지요", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-지요", pos: "Verb Ending", id: 1773, gloss: "confirmation ending (ID 1773)" }] },   // 제주도지요: 이 drops after a vowel; a noun stem is required
 	{ suffix: "이십니다", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific (ID 678)" }, { text: "-습니다", pos: "Verb Ending", id: 50, gloss: "formal declarative (ID 50)" }] },
@@ -341,6 +345,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "하면서", stemType: K.HADA, grammar: [{ text: "-(으)면서", pos: "Verb Ending", id: 711, gloss: "while doing (ID 711)" }] },
 	{ suffix: "하는데", stemType: K.HADA, grammar: [{ text: "-는데", pos: "Verb Ending", id: 620, gloss: "background/contrastive (ID 620)" }] },
 	{ suffix: "으면서", stemType: K.STEM_DA, grammar: [{ text: "-(으)면서", pos: "Verb Ending", id: 711, gloss: "while doing (ID 711)" }] },
+	{ suffix: "으니까요", stemType: K.STEM_DA, grammar: [{ text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },   // a reason given as the answer (먹으니까요)
 	{ suffix: "으니까", stemType: K.STEM_DA, grammar: [{ text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },
 	{ suffix: "으러", stemType: K.STEM_DA, grammar: [{ text: "-(으)러", pos: "Verb Ending", id: 485, gloss: "in order to (ID 485)" }] },
 	{ suffix: "하러", stemType: K.HADA, grammar: [{ text: "-(으)러", pos: "Verb Ending", id: 485, gloss: "in order to (ID 485)" }] },
@@ -385,6 +390,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "네요", stemType: K.STEM_DA, grammar: [{ text: "-네요", pos: "Verb Ending", id: 839, gloss: "realization/surprise (ID 839)" }] },
 	{ suffix: "군요", stemType: K.STEM_DA, grammar: [{ text: "-군요", pos: "Verb Ending", id: 1645, gloss: "realization exclamatory (ID 1645)" }] },
 	{ suffix: "는데", stemType: K.STEM_DA, grammar: [{ text: "-는데", pos: "Verb Ending", id: 620, gloss: "background/contrastive (ID 620)" }] },
+	{ suffix: "니까요", stemType: K.STEM_DA, grammar: [{ text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },   // 시원하니까요
 	{ suffix: "니까", stemType: K.STEM_DA, grammar: [{ text: "-(으)니까", pos: "Verb Ending", id: 53, gloss: "since / because (ID 53)" }] },
 	{ suffix: "면서", stemType: K.STEM_DA, grammar: [{ text: "-(으)면서", pos: "Verb Ending", id: 711, gloss: "while doing (ID 711)" }] },
 	{ suffix: "려고", stemType: K.STEM_DA, grammar: [{ text: "-(으)려고", pos: "Verb Ending", id: 816, gloss: "intentive 'in order to' (ID 816)" }] },

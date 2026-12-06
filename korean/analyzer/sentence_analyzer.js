@@ -83,8 +83,9 @@ function isAdnominalL(word) {
  * @param {Object} [index] Optional fast lookup index containing pre-computed informalConnectiveEndings
  * @returns {boolean} True if the word terminates in an informal connective morpheme
  */
+const HC_SA = () => ((typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS);
 function isInformalConnective(word, index = null) {
-	if (!word || /^[\d,]/.test(word) || word.endsWith("에서") || word.endsWith("에게서")) return false;
+	if (!word || /^[\d,]/.test(word) || HC_SA().ANALYZER_NOT_INFORMAL_ENDINGS.some(x => word.endsWith(x))) return false;   // particles ending in 서 (에서, 께서)
 	// a word that is exactly a known noun (이사 in 이사 준비가) is not a verb's informal form
 	const exact = index && index.vocabByKo && index.vocabByKo.get(word);
 	if (exact && exact.length && exact.every(u => [K.NOUN, K.PRONOUN, 'Bound Noun', 'Number'].includes(u[DATA_SCHEMA.PartofSpeech]))) return false;
@@ -200,6 +201,16 @@ function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 			}
 		}
 		if (!vocabByKo.has(baseVerb) && stem.length > 0 && !detectedPastInfix && !detectedCopula && !detectedInchoative) {
+			// an adnominal stem (아름다운지, 힘들었는지, 부자인지): read it as the -(으)ㄴ데/-는데 connective; keep its infixes
+			const hc = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+			const a1 = analyzeSingleToken(stem + hc.ANALYZER_ADNOMINAL_PROBE_ENDING, prevW1, w2, sentenceContext, index);
+			if (a1 && a1.lexical && a1.lexical.unit) {
+				baseVerb = a1.lexical.text;
+				const infixes = (a1.grammar || []).slice(0, -1);
+				if (infixes.length) detectedW1Grammar = infixes;
+			}
+		}
+		if (!vocabByKo.has(baseVerb) && stem.length > 0 && !detectedPastInfix && !detectedCopula && !detectedInchoative) {
 			// an infixed stem (좋아하시 + 지 않아요): read stem + a plain connective as one word; keep its infixes
 			const hc = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
 			const a1 = analyzeSingleToken(stem + hc.ANALYZER_CONNECTIVE_PROBE_ENDING, prevW1, w2, sentenceContext, index);
@@ -277,6 +288,11 @@ function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 		const a1 = analyzeSingleToken(w1, prevW1, w2, sentenceContext, index);
 		lexical = a1 ? a1.lexical : null;
 		if (a1 && a1.grammar && a1.grammar.length > 0) detectedW1Grammar = a1.grammar;
+		// a number homograph opening a verb construction (한 후에: 하다, not 한 = one) is the verb's adnominal form
+		if (lexical && lexical.pos === K.NUMBER && matchAdnominalEnding) {
+			const adm = matchAdnominalEnding(w1, index);
+			if (adm && adm.lexical && adm.lexical.unit) { lexical = adm.lexical; detectedW1Grammar = null; }
+		}
 	}
 
 	// 2. Resolve Grammar Units

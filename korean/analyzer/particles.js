@@ -218,7 +218,7 @@ function matchContractedParticle(word, index, DATA_SCHEMA) {
 	if (final === 8) { // rieul coda
 		const uncontractedLast = String.fromCharCode(lastCode - 8);
 		const stem = word.slice(0, -1) + uncontractedLast;
-		if (stem === "나" || stem === "너" || stem === "뭐" || stem === "저" || stem === "누구") {
+		if (HC.PARTICLE_VALID_CONTRACTED_OBJECT_STEMS.has(stem)) {
 			const cands = (vocabByKo.get(stem) || []).filter(u =>
 				u[DATA_SCHEMA.PartofSpeech] === K.NOUN ||
 				u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN

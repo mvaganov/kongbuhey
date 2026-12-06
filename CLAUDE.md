@@ -14,6 +14,7 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
   `mkdir -p /tmp/kb && [ -d /tmp/kb/node_modules ] || cp -r node_modules /tmp/kb/` (once per session, ~45 s), then
   `rsync -a --delete --exclude .git --exclude node_modules ./ /tmp/kb/ && (R=$PWD; cd /tmp/kb && node test.js --repo "$R")` (sync 0.3 s), then `node tools/stamp.js` in the real repo (the stamp inside the copy is discarded; `--repo` reads and writes flags and check state in the real repo).
   Edit only in the real repo; never copy files back from `/tmp/kb`.
+  The same holds for every read-only CLI run (`vs_tune.js ingest --dry-run`, `read-check`, `gen`, analyzer probes, `select.js` SELECT): run them in the synced copy (1-2 s there vs 30-80 s on the mount). Commands that write (real ingest, `lock-source`, `en-set`, INSERT/UPDATE, `--record`) run in the real repo.
 - **Flag files** (repo-root names starting with `]`, e.g. `]test_full.txt`) say what must happen before the next commit; the
   pre-commit hook (`tools/githooks/pre-commit`) blocks commits while one exists.
   - *Resolving:* never commit, edit, delete or create one, and never bypass the hook (`--no-verify`). Run `node tools/flags.js resolve`

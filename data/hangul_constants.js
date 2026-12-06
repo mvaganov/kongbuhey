@@ -28,6 +28,14 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// Endings before which an ㄹ-final stem drops its ㄹ (파는데, 파니까, 파나요 <- 팔다; 만드세요 <- 만들다): PARTS anywhere in the suffix, SUFFIXES whole
 	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요']),
 	ANALYZER_L_DROP_SUFFIXES: Object.freeze(['면']),
+	// ㅎ-irregular stems drop ㅎ before these endings (어떻다 -> 어떠세요, 그렇다 -> 그러네요); 면 comes from ANALYZER_L_DROP_SUFFIXES
+	ANALYZER_H_DROP_SUFFIX_PARTS: Object.freeze(['세요', '니까', '네요']),
+	// adnominal + this probes the -(으)ㄴ데/-는데 connective, which the analyzer reads well (아름다운 -> 아름다운데, 힘들었는 -> 힘들었는데)
+	ANALYZER_ADNOMINAL_PROBE_ENDING: '데',
+	// particles ending in 서: a word ending in one is not a verb's -아/어서 informal form (어머니께서 주신, 학교에서)
+	// 것 + 이다 + -ㅂ니다 contracted: read as the bound noun, never as 걸다 + -ㅂ니다
+	ANALYZER_GEOT_FORMAL_COPULA: Object.freeze({ text: '겁니다', ids: [581, 56, 50], pos: ['Copula', 'Verb Ending'] }),   // 것, 이다, -ㅂ니다
+	ANALYZER_NOT_INFORMAL_ENDINGS: Object.freeze(['에서', '에게서', '께서']),
 	// A polite ending the suffix rules always read after the stand-in's past form (했 + 어요): its analysis supplies the past
 	// grammar item when a past form is followed by an infix (반가웠 + 겠네요 -> 하 + 겠네요 plus past). Mechanics.
 	ANALYZER_PAST_PROBE_ENDING: '어요',
@@ -311,6 +319,8 @@ const HANGUL_CONSTANTS = Object.freeze({
 		"어제", "때", "오빠", "엄마", "아빠", "친구", "누나", "언니",
 		"뭐", "누구"
 	]),
+	// nominals whose object particle contracts to a final ㄹ (날 = 나를, 이걸 = 이거를); korean/analyzer/particles.js
+	PARTICLE_VALID_CONTRACTED_OBJECT_STEMS: new Set(["나", "너", "뭐", "저", "누구", "이거", "그거", "저거"]),
 	// NON_SUBJECT_DEICTICS (korean/concord/argument_concord.js). Data fix: a class of words; each member is a fact about that word, so a data.tags/SemanticData tag.
 	ARG_NON_SUBJECT_DEICTICS: new Set([
 		"누구", "누가", "무엇", "뭐", "어디", "언제", "얼마", "몇",

@@ -5,14 +5,14 @@
  * An `only` rule freezes a verified-sentence slot to a word list. When select.js inserts a unit, this finds the
  * `only` slots it could join: same part of speech as the slot's own word, and carrying every tag that all the
  * listed words (plus the slot's own word) share, ignoring validator-only tags. Matches are queued in
- * TODO_check_sentences_for_expansion_options.json at the repo root; review them with
+ * local/TODO_check_sentences_for_expansion_options.json (gitignored); review them with
  * `node tools/vs_tune.js expansions` and accept with `node tools/vs_tune.js only-add <id> <i> <unitId>`.
  */
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const TODO_PATH = path.join(ROOT, 'TODO_check_sentences_for_expansion_options.json');
+const TODO_PATH = path.join(ROOT, 'local', 'TODO_check_sentences_for_expansion_options.json');
 const VALIDATOR_ONLY_TAGS = new Set(['object_elidable', 'motion_activity']); // mirrors verified_sentence_generator.js (test checks)
 
 const tagsOf = (u, D) => {
@@ -83,7 +83,7 @@ function readTodo(file = TODO_PATH) {
 	if (!fs.existsSync(file)) return { note: 'New units that may fit an only-list slot. Review: `node tools/vs_tune.js expansions` or `node tools/vs_tune.js expansion_choices`', items: [] };
 	return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
-function writeTodo(j, file = TODO_PATH) { fs.writeFileSync(file, JSON.stringify(j, null, 2) + '\n'); }
+function writeTodo(j, file = TODO_PATH) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(j, null, 2) + '\n'); }
 
 /** Queue hits (deduplicated); returns how many were new. */
 function queueExpansions(hits, file = TODO_PATH) {

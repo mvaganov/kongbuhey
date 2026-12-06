@@ -19,6 +19,7 @@ const { HANGUL_CONSTANTS: HC } = (typeof require !== 'undefined') ? require('../
 const { conjugateAoStem } = (typeof require !== 'undefined') ? require('../core/stem_engine.js') : window;
 
 const FINAL_SS = 20;                          // jamo index of the final ㅆ: -았/었- fused onto a 아/어 form (배워 -> 배웠)
+const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7, FINAL_H = 27;   // jamo indexes of the finals ㄴ, ㄹ, ㄷ and ㅎ
 const INCHOATIVE_LOGIC = 'change_of_state';   // SemanticData.logic of the -아/어지다 grammar unit
 const EOHADA_LOGIC = 'emotion_transitive';   // SemanticData.logic of the -아/어하다 grammar unit (재미있어하다: feelings seen from outside)
 
@@ -208,6 +209,11 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 					const lVerb = stem.slice(0, -1) + lChar + "다";
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(lVerb)) candidateVerb = lVerb;
 				}
+				if ((HC.ANALYZER_H_DROP_SUFFIX_PARTS.some(x => rule.suffix.includes(x)) || HC.ANALYZER_L_DROP_SUFFIXES.includes(rule.suffix)) && d && d.final === 0 && !vocabByKo.has(candidateVerb)) {
+					// ㅎ-irregular drop before -(으)세요/-(으)니까/-(으)면/-네요 (어떻다 -> 어떠세요, 그렇다 -> 그러네요)
+					const hVerb = stem.slice(0, -1) + composeHangul(d.initial, d.medial, FINAL_H) + candidateVerb.slice(-1);
+					if ((vocabByKo.get(hVerb) || []).some(u => u[DATA_SCHEMA.Conjugation] === K.H_IRREGULAR)) candidateVerb = hVerb;
+				}
 				if ((rule.suffix.includes("았") || rule.suffix.includes("었")) && d && d.final === 0) {
 					// Check ㅅ-irregular (e.g. 붓다 -> 부었습니다/부었으니까, 낫다 -> 나았습니다/나았으면)
 					const sVerb = stem.slice(0, -1) + composeHangul(d.initial, d.medial, 19) + "다";
@@ -238,6 +244,9 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 				const stem = word.slice(0, -rule.suffix.length);
 				const sUnits = vocabByKo.get(stem) || [];
 				const nounUnits = sUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN);
+				// a stem that is also a verb's (자네요: 자다, not 자 + 이다) keeps the verb reading
+				const stemVerb = stem + HC.ANALYZER_STAND_IN_VERB.slice(-1);
+				if (nounUnits.length > 0 && (vocabByKo.get(stemVerb) || []).some(u => u[DATA_SCHEMA.PartofSpeech] === K.ACTION_VERB || u[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB)) continue;
 				if (nounUnits.length > 0) {
 					const nUnit = nounUnits[0];
 					return {
@@ -455,7 +464,8 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 						baseVerb = vocabByKo.has(candO) ? candO : stemWithFinal.slice(0, -1) + setFinal(lastChar, 0) + "다";
 					} else {
 						const candEu = (d.medial === 0 || d.medial === 4) ? stemWithFinal.slice(0, -1) + composeHangul(d.initial, 18, 0) + "다" : null;
-						baseVerb = (candEu && vocabByKo.has(candEu)) ? candEu : stemWithFinal.slice(0, -1) + setFinal(lastChar, 0) + "다";
+						const plain = stemWithFinal.slice(0, -1) + setFinal(lastChar, 0) + "다";   // 쌌 -> 싸다 before 쓰다 (ㅡ-drop only when the plain verb does not exist)
+						baseVerb = (candEu && vocabByKo.has(candEu) && !vocabByKo.has(plain)) ? candEu : plain;
 					}
 				} else {
 					continue;
@@ -668,13 +678,16 @@ function matchEohadaAdnominal(r, index) {
  * ㄹ-final verbs drop their ㄹ before the -(으)ㄴ modifier (길다 -> 긴, 살다 -> 산): when the rules find no known verb, put the ㄹ back
  * (긴 -> 길다) and take the -(으)ㄴ grammar the rules give the stand-in verb's modifier (한). Only verbs that exist count.
  */
-const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7;   // jamo indexes of the finals ㄴ, ㄹ and ㄷ
 function matchLDropAdnominal(word, index) {
 	const last = word.slice(-1), d = decomposeHangul(last);
 	if (!d || d.final !== FINAL_N) return null;
 	const hada = HC.ANALYZER_STAND_IN_VERB;
-	const verb = word.slice(0, -1) + setFinal(last, FINAL_L) + hada.slice(-1);
-	const vUnit = (index.vocabByKo.get(verb) || []).find(u => u[DATA_SCHEMA.PartofSpeech] === K.ACTION_VERB || u[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB);
+	let verb = word.slice(0, -1) + setFinal(last, FINAL_L) + hada.slice(-1);
+	let vUnit = (index.vocabByKo.get(verb) || []).find(u => u[DATA_SCHEMA.PartofSpeech] === K.ACTION_VERB || u[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB);
+	if (!vUnit) {   // ㅎ-irregular: 빨간 -> 빨갛다, 하얀 -> 하얗다
+		verb = word.slice(0, -1) + setFinal(last, FINAL_H) + hada.slice(-1);
+		vUnit = (index.vocabByKo.get(verb) || []).find(u => u[DATA_SCHEMA.Conjugation] === K.H_IRREGULAR);
+	}
 	if (!vUnit) return null;
 	const standIn = hada.slice(0, -2) + setFinal(hada.slice(-2, -1), FINAL_N);   // 하 -> 한
 	const g = matchAdnominalEndingRules(standIn, index);

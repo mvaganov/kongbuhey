@@ -749,7 +749,9 @@ const KR_EN_languageUnits = [
 		{"logic":"desire","polarity":1,"mood":"volitional","person_perspective":"1st_2nd","target_pos":"Action Verb","en":{"kind":"auxiliary","lit":"-want-to","modal":"want to"}},
 		({ w1, cleanW2, cleanW3 }) => {
 			return w1.endsWith('고') && cleanW2.startsWith('싶') && !cleanW2.startsWith('싶어하') && !cleanW2.startsWith('싶어했') && !(cleanW2 === '싶어' && cleanW3 && /^[하해했]/.test(cleanW3))
-				? { span: 2, lexicalType: 'stem_da', stemSuffix: '고', pattern: '-고 싶다 (Want to do)', grammar: [{ text: '~고 싶다', pos: 'Grammar Pattern', gloss: 'want to' }], auxEndingTokenIndex: 2 }
+				? (cleanW2 === '싶지' && cleanW3 && cleanW3.startsWith('않')
+					? { span: 3, lexicalType: 'stem_da', stemSuffix: '고', pattern: '-고 싶지 않다 (Not want to do)', grammar: [{ text: '~고 싶다', pos: 'Grammar Pattern', gloss: 'want to' }, { text: '-지 않다', pos: 'Grammar Pattern', unitId: 274, gloss: 'not' }], auxEndingTokenIndex: 3 }
+					: { span: 2, lexicalType: 'stem_da', stemSuffix: '고', pattern: '-고 싶다 (Want to do)', grammar: [{ text: '~고 싶다', pos: 'Grammar Pattern', gloss: 'want to' }], auxEndingTokenIndex: 2 })
 				: null;
 		}
 	],
@@ -796,7 +798,7 @@ const KR_EN_languageUnits = [
 	[458, "오래", "long", K.ADV, ["adverb_time", K.TIME, "duration"], "", "", K.SUOBI10, 2, "", "", {"domain":"time","en":{"lit":"long","nat":"long"},"adverb_concord":{"denyAffirmativeVerbs":["마시다","먹다","식사하다","사다","팔다","주다","받다","넣다","꺼내다","버리다","켜다","끄다","열다","닫다","찍다","부치다","출발하다","도착하다","일어나다","타다","내리다","입다","벗다","신다","씻다","자르다","서명하다"]}}, ""],
 	[459, "~아/어서", "because/and then", "Grammar", ["verbal_ending", "conjunction", "causal", "reason", "clausal_connective"], "", ["{VP_AVst}아/어서 {Clause}", "{VP_DVst}아/어서 {Clause}"], "SUOBI00", 2, "", "", {"domain":"causal","logic":"cause_effect","connective_type":"causal","clause1_tense_allowed":false,"clause2_moods_allowed":["declarative"],"clause1_pos":["Action Verb","Descriptive Verb"],"same_subject":false,"outcome_polarity":0,"surface_forms":["아/어서","아서","어서","여서","해서"],"en":{"kind":"connective","lit":"-and-then/because","frame":"Because {C1}, {C2}"}}, ""],
 	[460, "~(으)ㄹ 거예요", "future tense", "Grammar", ["declarative", "future"], "", ["{AVst}으/ㄹ 거예요"], "class2061", 2, "Polite Informal", "", {"logic":"declarative","tense":"future","en":{"kind":"ending","lit":"-will","tense":"future","modal":"will","formality":"polite"},"domain":"aspect"}, ({ cleanW2, isAdnominalL }) => {
-			return isAdnominalL && (cleanW2 === '거예요' || cleanW2 === '것이에요' || cleanW2 === '거다' || cleanW2 === '것이다')
+			return isAdnominalL && (cleanW2 === '거예요' || cleanW2 === '것이에요' || cleanW2 === '거다' || cleanW2 === '것이다' || cleanW2 === '겁니다' || cleanW2 === '것입니다')
 				? { span: 2, pattern: '-(으)ㄹ 거예요 (Future / Conjecture)', grammar: [{ text: '-(으)ㄹ 거예요', pos: 'Grammar Pattern', gloss: 'future / conjecture' }] }
 				: null;
 		}],
@@ -967,7 +969,7 @@ const KR_EN_languageUnits = [
 		{"domain":"action","req":"person","prod":"given","polarity":1,"plain_counterpart":"주다","en":{"lit":"give(humble)","base":"give","past":"gave","part":"given","s":"gives","ing":"giving"}},
 		({ isInformal, cleanW2 }) => {
 			return isInformal && /^드[리려렸]/.test(cleanW2)
-				? { span: 2, pattern: '-아/어 드리다 (Do for someone - honorific)', grammar: [{ text: '-아/어 드리다', pos: 'Auxiliary Verb', gloss: 'to give/do for (honorific)' }], parseW2Grammar: true }
+				? { span: 2, lexicalType: 'stem_informal_or_da', pattern: '-아/어 드리다 (Do for someone - honorific)', grammar: [{ text: '-아/어 드리다', pos: 'Auxiliary Verb', gloss: 'to give/do for (honorific)' }], parseW2Grammar: true }
 				: null;
 		}
 	],
@@ -2751,7 +2753,27 @@ const KR_EN_languageUnits = [
 	[2223, "덮다", "to cover (with a blanket)", "Action Verb", ["transitive_general"], "", "regular", "class2061", 3, "", "", {"domain":"action","req":"object","collocation_filter":{"allow":["이불","책","냄비"],"notTags":["measureWord"]},"en":{"lit":"cover","base":"cover","past":"covered"}}, ""],
 	[2224, "믿다", "to believe, trust", "Action Verb", ["transitive_general"], "", "regular", "class2061", 2, "", "", {"domain":"action","req":"object","collocation_filter":{"anyTag":["person"],"allow":["말","이야기","물건","상품"],"notTags":["measureWord"]},"en":{"lit":"trust","base":"trust","past":"trusted"}}, ""],
 	[2225, "마르다", "to be dry; to be thirsty (목이 마르다)", "Descriptive Verb", ["descriptive_person", "gradable"], "", "reu_irregular", "class2061", 2, "", "", {"domain":"state","req":"person","polarity":-1,"collocation_filter":{"allow":["목","옷","수건"]},"en":{"lit":"dry","adj":"dry","copula":true}}, ""],
-	[2226, "배고프다", "to be hungry", "Descriptive Verb", ["descriptive_person", "gradable"], "", "eu_irregular", "class2062", 2, "", "", {"domain":"state","req":"person","polarity":-1,"en":{"lit":"hungry","adj":"hungry","copula":true}}, ""]
+	[2226, "배고프다", "to be hungry", "Descriptive Verb", ["descriptive_person", "gradable"], "", "eu_irregular", "class2062", 2, "", "", {"domain":"state","req":"person","polarity":-1,"en":{"lit":"hungry","adj":"hungry","copula":true}}, ""],
+	[2227, "젊다", "to be young", "Descriptive Verb", ["descriptive_person", "gradable"], "", "regular", "class2071", 2, "", "", {"domain":"state","req":"person","polarity":1,"collocation_filter":{"anyTag":["person"],"notTags":["measureWord"]},"en":{"lit":"young","adj":"young","copula":true}}, ""],
+	[2228, "검은색", "black (color)", "Noun", ["concept", "color"], "", "", "class2071", 2, "", "", {"domain":"color","en":{"lit":"black","nat":"black","count":"c"}}, ""],
+	[2229, "하얀색", "white (color)", "Noun", ["concept", "color"], "", "", "class2072", 2, "", "", {"domain":"color","en":{"lit":"white","nat":"white","count":"c"}}, ""],
+	[2230, "립스틱", "lipstick", "Noun", ["object", "beauty"], "", "", "class2071", 2, "", "", {"domain":"object","en":{"lit":"lipstick","nat":"lipstick","count":"c"}}, ""],
+	[2231, "로션", "lotion", "Noun", ["object", "beauty"], "", "", "class2071", 2, "", "", {"domain":"object","en":{"lit":"lotion","nat":"lotion","count":"c"}}, ""],
+	[2232, "컵", "cup", "Noun", ["object", "container"], "", "", "class2072", 2, "", "", {"domain":"object","en":{"lit":"cup","nat":"cup","count":"c"}}, ""],
+	[2233, "홈쇼핑", "home shopping (TV shopping channel)", "Noun", ["commerce", "activity"], "", "", "class2072", 2, "", "", {"domain":"commerce","en":{"lit":"home-shopping","nat":"home shopping","count":"u"}}, ""],
+	[2234, "카메라", "camera", "Noun", ["object", "electronics"], "", "", "class2071", 2, "", "", {"domain":"object","en":{"lit":"camera","nat":"camera","count":"c"}}, ""],
+	[2235, "스마트폰", "smartphone", "Noun", ["object", "electronics"], "", "", "class2071", 2, "", "", {"domain":"object","en":{"lit":"smartphone","nat":"smartphone","count":"c"}}, ""],
+	[2236, "느낌", "feeling, impression", "Noun", ["concept", "abstract", "emotion"], "", "", "class2072", 2, "", "", {"domain":"concept","en":{"lit":"feeling","nat":"feeling","count":"c"}}, ""],
+	[2237, "단풍", "autumn leaves", "Noun", ["nature", "season"], "", "", "class2072", 2, "", "", {"domain":"nature","en":{"lit":"autumn-leaves","nat":"autumn leaves","count":"u"}}, ""],
+	[2238, "신랑", "groom", "Noun", ["person", "family", "male"], "", "", "class2072", 2, "", "", {"domain":"person","en":{"lit":"groom","nat":"groom","count":"k"}}, ""],
+	[2239, "등산복", "hiking clothes", "Noun", ["clothing", "sportswear", "wearable"], "", "", "class2072", 2, "", "", {"domain":"clothing","en":{"lit":"hiking-clothes","nat":"hiking clothes","count":"c"}}, ""],
+	[2240, "지각", "being late (for class or work)", "Noun", ["event", "school", "work"], "", "", "class2072", 2, "", "", {"domain":"event","en":{"lit":"lateness","nat":"being late","count":"u"}}, ""],
+	[2241, "직장인", "office worker", "Noun", ["person", "profession", "work"], "", "", "class2072", 2, "", "", {"domain":"person","en":{"lit":"office-worker","nat":"office worker","count":"k"}}, ""],
+	[2242, "유행", "fashion, trend", "Noun", ["concept", "fashion"], "", "", "class2071", 2, "", "", {"domain":"concept","en":{"lit":"trend","nat":"trend","count":"u"}}, ""],
+	[2243, "유행하다", "to be in fashion, be popular", "Action Verb", ["intransitive_general"], "", "hada", "class2071", 3, "", "", {"domain":"action","collocation_filter":{"allow":["노래","춤","음악","영화","드라마","스타일","옷","치마","바지","코트","모자","신발","가방","음식","색깔","게임","티셔츠"]},"en":{"lit":"be-in-fashion","base":"be in fashion","past":"was in fashion"}}, ""],
+	[2244, "부자", "rich person", "Noun", ["person"], "", "", "class2072", 2, "", "", {"domain":"person","en":{"lit":"rich-person","nat":"rich person","count":"k"}}, ""],
+	[2245, "어서", "quickly; please (in welcomes: 어서 오세요)", "Adverb", ["adverb", "manner"], "", "", "class2071", 2, "", "", {"domain":"manner","adverb_concord":{"allowVerbs":["오다","가다","들어오다","들어가다","먹다","드시다","앉다","자다"],"forbidPastTense":true,"forbidNegative":true},"en":{"lit":"quickly","nat":"quickly"}}, ""],
+	[2246, "회식하다", "to have a staff dinner", "Action Verb", ["intransitive_general", "volitional_human"], "", "hada", "class2072", 3, "", "", {"domain":"action","req":"person","en":{"lit":"have-a-staff-dinner","base":"have a staff dinner","past":"had a staff dinner"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array
