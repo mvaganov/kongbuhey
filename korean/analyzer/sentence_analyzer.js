@@ -250,9 +250,14 @@ function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 			baseVerb = stemWithInf + "다";
 		}
 		if (!vocabByKo.has(baseVerb)) {
-			// Check single-syllable open / irregular (e.g. 써 -> 쓰다, 봐 -> 보다, 가 -> 가다, 와 -> 오다)
+			// Check single-syllable open / irregular (e.g. 써 -> 쓰다, 봐 -> 보다, 가 -> 가다, 와 -> 오다). A word that is also a non-verb
+			// (와: the exclamation) is read as its polite form instead (와요 = 오다).
 			const a1 = analyzeSingleToken(stemWithInf, prevW1, w2, sentenceContext, index);
-			if (a1 && a1.lexical && a1.lexical.unit) {
+			const hcY = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+			const a1y = a1 && a1.category !== K.CONJUGATED_VERB ? analyzeSingleToken(stemWithInf + hcY.ANALYZER_POLITE_YO, prevW1, w2, sentenceContext, index) : null;
+			if (a1y && a1y.category === K.CONJUGATED_VERB && a1y.lexical && a1y.lexical.unit) {
+				baseVerb = a1y.lexical.text;
+			} else if (a1 && a1.lexical && a1.lexical.unit) {
 				baseVerb = a1.lexical.text;
 			}
 		}

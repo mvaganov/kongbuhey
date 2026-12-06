@@ -35,6 +35,11 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// particles ending in 서: a word ending in one is not a verb's -아/어서 informal form (어머니께서 주신, 학교에서)
 	// 것 + 이다 + -ㅂ니다 contracted: read as the bound noun, never as 걸다 + -ㅂ니다
 	ANALYZER_GEOT_FORMAL_COPULA: Object.freeze({ text: '겁니다', ids: [581, 56, 50], pos: ['Copula', 'Verb Ending'] }),   // 것, 이다, -ㅂ니다
+	// plain speech is read as its polite form + 요 (token_analyzer 7.9); polite ending unit id -> plain ending unit id (49 -아요/어요 -> 459 -아/어)
+	ANALYZER_POLITE_YO: '요',
+	ANALYZER_PLAIN_FROM_POLITE: Object.freeze({ 49: 459 }),
+	// subject particles: a word right after one is a predicate (소리가 나는 곳: 나다), not a pronoun + particle (token_analyzer)
+	ANALYZER_SUBJECT_PARTICLES: Object.freeze(['이', '가', '께서']),
 	ANALYZER_NOT_INFORMAL_ENDINGS: Object.freeze(['에서', '에게서', '께서']),
 	// A polite ending the suffix rules always read after the stand-in's past form (했 + 어요): its analysis supplies the past
 	// grammar item when a past form is followed by an infix (반가웠 + 겠네요 -> 하 + 겠네요 plus past). Mechanics.

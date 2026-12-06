@@ -59,6 +59,8 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   entries, so a chapter can be re-ingested after an analyzer fix. Their English and reads are
                                   saved to local/ingest_undo/<source>.json; the next ingest of the same Korean restores the
                                   English and prints a NOTE where its read differs (a hand fix to redo). Locks: lock-source.
+  once <source> [<source> ...]    units that appear in only one sentence of these sources and in no other template: verify
+                                  each (a single-reading misread, 길이 read as "length", is never a suspect). Run per chapter.
   read-check [<source>] [--all]   list suspect reads (as above) in existing templates (all sources by default; report only);
                                   reads settled at ingest and unchanged since (local/ingest_settled.json) are only counted
   ingest <file> [--source S]      add one template per line (default source "minimal"); "# ..." lines are comments;
@@ -1482,6 +1484,7 @@ function cmdIngestPairs(file, flags) {
 	appendTemplateRows(res.rows);
 	console.log(`appended ${res.rows.length} templates to data/verified_sentences.js; Korean and book English -> local/verified_originals.js`);
 	writeSettledReads(res.settled);
+	console.log(`chapter check, after all its sources: node tools/vs_tune.js once ${flags.source} <other sources>`);
 	const queued = oe.readTodo().items.length;
 	if (queued) console.log(`expansion queue: ${queued} candidate(s) waiting (node tools/vs_tune.js expansions --sheet <file>)`);
 }
@@ -1540,6 +1543,31 @@ function readUndoSave(source) {
 	if (!fs.existsSync(f)) return null;
 	return new Map((JSON.parse(fs.readFileSync(f, 'utf8')).entries || []).map(e => [e.ko, e]));
 }
+/** Units that appear in exactly one sentence of these sources and in no other template: a misread (길이 read as "length") hides
+ * here, since a single-reading slot is never a suspect. Prints each with its sentence and a prompt to verify it. */
+function onceUnits(sources) {
+	const src = new Set(sources);
+	const inSrc = new Map(), elsewhere = new Set();
+	for (const t of vg.getAllVerifiedSentences()) {
+		t.slots.forEach((sl, i) => {
+			if (typeof sl.originalUnitId !== 'number') return;
+			if (!src.has(t.source)) { elsewhere.add(sl.originalUnitId); return; }
+			const list = inSrc.get(sl.originalUnitId) || [];
+			if (!list.some(x => x.t === t)) list.push({ t, i });
+			inSrc.set(sl.originalUnitId, list);
+		});
+	}
+	return [...inSrc].filter(([id, list]) => list.length === 1 && !elsewhere.has(id)).map(([id, [x]]) => ({ id, t: x.t, slot: x.i }));
+}
+function cmdOnce(sources) {
+	if (!sources.length) throw new Error('once needs one or more sources (e.g. ylr2u8 ygr2u8 ytp2u8)');
+	const list = onceUnits(sources);
+	if (!list.length) { console.log(`no unit appears only once in ${sources.join(', ')}`); return; }
+	console.log(`These ${list.length} units appear in only one sentence (and no other template): verify that they belong in the chapter data`);
+	console.log('(a misread hides here; fix with ingest-undo + --use or an analyzer fix):');
+	for (const x of list) console.log(`  ${x.t.id.replace(/^vs_/, '')}.${x.slot}  ${x.t.slots[x.slot].originalSurface} = ${x.id} ${UNITS[x.id][D.Korean]} (${UNITS[x.id][D.English]})   in: ${x.t.originalKo}`);
+}
+
 /** Suspect reads settled by an ingest run (--accept/--use, standing reads): template slot -> unit id, in local/ingest_settled.json. */
 const SETTLED_FILE = path.resolve(__dirname, '..', 'local', 'ingest_settled.json');
 function readSettledReads() { return fs.existsSync(SETTLED_FILE) ? (JSON.parse(fs.readFileSync(SETTLED_FILE, 'utf8')).settled || {}) : {}; }
@@ -1787,6 +1815,7 @@ function main() {
 	case 'ingest': return cmdIngest(a, flags);
 	case 'ingest-undo': return cmdIngestUndo(a, flags);
 	case 'read-check': return cmdReadCheck(a, flags);
+	case 'once': return cmdOnce([a, b, ...rest].filter(x => x !== undefined));
 	case 'batch': return cmdBatch(a, flags);
 	case 'en-batch': return cmdEnBatch(flags);
 	case 'en-set': return flags.file ? cmdEnSetFile(flags.file, flags) : cmdEnSet(a, [b, ...rest].join(' '), flags);
@@ -1810,5 +1839,5 @@ module.exports = {
 	splitTop, locateRow, editSlotTags, editRules, rowText, kNameMap,
 	GAP_CLASSES, RULE_KINDS, validateRule, exampleKo, reviewOrder, readLedger, isSlotFixture, slotAdmits, slotFixtureState, statsLines,
 	varyingSlots, frameProblems, editEnglish, enCheckProblems, doneProblems, needsTags,
-	splitSentences, parsePairsTsv, pairsToTemplates, substituteNames, suspectReads, parseSheet, applySheetAdds
+	onceUnits, splitSentences, parsePairsTsv, pairsToTemplates, substituteNames, suspectReads, parseSheet, applySheetAdds
 };

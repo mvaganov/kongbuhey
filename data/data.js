@@ -2773,7 +2773,30 @@ const KR_EN_languageUnits = [
 	[2243, "유행하다", "to be in fashion, be popular", "Action Verb", ["intransitive_general"], "", "hada", "class2071", 3, "", "", {"domain":"action","collocation_filter":{"allow":["노래","춤","음악","영화","드라마","스타일","옷","치마","바지","코트","모자","신발","가방","음식","색깔","게임","티셔츠"]},"en":{"lit":"be-in-fashion","base":"be in fashion","past":"was in fashion"}}, ""],
 	[2244, "부자", "rich person", "Noun", ["person"], "", "", "class2072", 2, "", "", {"domain":"person","en":{"lit":"rich-person","nat":"rich person","count":"k"}}, ""],
 	[2245, "어서", "quickly; please (in welcomes: 어서 오세요)", "Adverb", ["adverb", "manner"], "", "", "class2071", 2, "", "", {"domain":"manner","adverb_concord":{"allowVerbs":["오다","가다","들어오다","들어가다","먹다","드시다","앉다","자다"],"forbidPastTense":true,"forbidNegative":true},"en":{"lit":"quickly","nat":"quickly"}}, ""],
-	[2246, "회식하다", "to have a staff dinner", "Action Verb", ["intransitive_general", "volitional_human"], "", "hada", "class2072", 3, "", "", {"domain":"action","req":"person","en":{"lit":"have-a-staff-dinner","base":"have a staff dinner","past":"had a staff dinner"}}, ""]
+	[2246, "회식하다", "to have a staff dinner", "Action Verb", ["intransitive_general", "volitional_human"], "", "hada", "class2072", 3, "", "", {"domain":"action","req":"person","en":{"lit":"have-a-staff-dinner","base":"have a staff dinner","past":"had a staff dinner"}}, ""],
+	[2247, "걱정하다", "to worry", "Action Verb", ["intransitive_general", "emotion"], "", "hada", "class2081", 2, "", "", {"domain":"action","req":"person","en":{"lit":"worry","base":"worry","past":"worried"}}, ""],
+	[2248, "환영하다", "to welcome", "Action Verb", ["transitive_person", "social"], "", "hada", "class2081", 2, "", "", {"domain":"action","req":"person","prod":"welcomed","en":{"lit":"welcome","base":"welcome","past":"welcomed"}}, ""],
+	[2249, "와인", "wine", "Noun", ["drink"], "", "", "class2082", 2, "", "", {"domain":"food","en":{"lit":"wine","nat":"wine","count":"u"}}, ""],
+	[2250, "샴페인", "champagne", "Noun", ["drink"], "", "", "class2082", 2, "", "", {"domain":"food","en":{"lit":"champagne","nat":"champagne","count":"u"}}, ""],
+	[2251, "아내", "wife", "Noun", ["person", "family", "female"], "", "", "class2081", 2, "", "", {"domain":"person","en":{"lit":"wife","nat":"wife","count":"k"}}, ""],
+	[2252, "박수", "clapping, applause", "Noun", ["activity", "music"], "", "", "class2082", 2, "", "", {"domain":"activity","en":{"lit":"applause","nat":"applause","count":"u"}}, ""],
+	[2253, "모시다", "to take (an elder) along, accompany respectfully", "Action Verb", ["transitive_person", "honorific"], "", "regular", "class2081", 2, "", "", {"domain":"action","req":"person","en":{"lit":"accompany","base":"take along","past":"took along"}}, ""],
+	[2254, "빈손", "empty hands", "Noun", ["concept"], "", "", "class2082", 3, "", "", {"domain":"concept","en":{"lit":"empty-hands","nat":"empty hands","count":"u"}}, ""],
+	[2255, "생각나다", "to come to mind, remember", "Action Verb", ["intransitive_general", "cognition"], "", "regular", "class2082", 2, "", "", {"domain":"action","en":{"lit":"come-to-mind","base":"come to mind","past":"came to mind"}}, ""],
+	[2256, "이곳저곳", "here and there, various places", "Noun", ["place"], "", "", "class2081", 2, "", "", {"domain":"place","en":{"lit":"here-and-there","nat":"various places","count":"u"}}, ""],
+	[2257, "최근", "recently, these days", "Noun", ["time"], "", "", "class2081", 2, "", "", {"domain":"time","en":{"lit":"recent","nat":"recently","count":"u"}}, ""],
+	[2258, "문법", "grammar", "Noun", ["academic", "language"], "", "", "class2081", 2, "", "", {"domain":"academic","en":{"lit":"grammar","nat":"grammar","count":"u"}}, ""],
+	[2259, "승무원", "flight attendant", "Noun", ["person", "profession"], "", "", "class2081", 2, "", "", {"domain":"person","en":{"lit":"flight-attendant","nat":"flight attendant","count":"k"}}, ""],
+	[2260, "노트", "notebook, notes", "Noun", ["object", "stationery"], "", "", "class2081", 2, "", "", {"domain":"object","en":{"lit":"notebook","nat":"notebook","count":"c"}}, ""],
+	[2261, "졸업식", "graduation ceremony", "Noun", ["social", "event", "celebration"], "", "", "class2081", 2, "", "", {"domain":"social","en":{"lit":"graduation-ceremony","nat":"graduation ceremony","count":"k"}}, ""],
+	[2262, "단어", "word, vocabulary", "Noun", ["academic", "language"], "", "", "class2082", 2, "", "", {"domain":"academic","en":{"lit":"word","nat":"word","count":"c"}}, ""],
+	[2263, "주부", "homemaker", "Noun", ["person", "profession"], "", "", "class2082", 2, "", "", {"domain":"person","en":{"lit":"homemaker","nat":"homemaker","count":"k"}}, ""],
+	[2264, "편안하다", "to be comfortable, at ease", "Descriptive Verb", ["descriptive_general", "gradable"], "", "hada", "class2082", 2, "", "", {"domain":"state","polarity":1,"collocation_filter":{"allow":["분위기","마음","집","방","의자","소파","옷","신발"]},"en":{"lit":"comfortable","adj":"comfortable","copula":true}}, ""],
+	[2265, "셔츠", "shirt", "Noun", ["object", "clothing", "wearable"], "", "", "class2082", 2, "", "", {"domain":"object","en":{"lit":"shirt","nat":"shirt","count":"c"}}, ""],
+	[2266, "풍선", "balloon", "Noun", ["object", "celebration"], "", "", "class2082", 2, "", "", {"domain":"object","en":{"lit":"balloon","nat":"balloon","count":"c"}}, ""],
+	[2267, "붙이다", "to stick, attach", "Action Verb", ["transitive_general"], "", "regular", "class2082", 2, "", "", {"domain":"action","req":"object","collocation_filter":{"allow":["풍선","사진","종이","포스터","스티커","우표"]},"en":{"lit":"attach","base":"stick up","past":"stuck up"}}, ""],
+	[2268, "왼손", "left hand", "Noun", ["body"], "", "", "class2082", 2, "", "", {"domain":"body","en":{"lit":"left-hand","nat":"left hand","count":"c"}}, ""],
+	[2269, "디지털 카메라", "digital camera", "Noun", ["object", "electronics"], "", "", "class2082", 2, "", "", {"domain":"object","en":{"lit":"digital-camera","nat":"digital camera","count":"c"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

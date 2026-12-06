@@ -495,6 +495,12 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('예쁜데요.').includes('예쁜데요=예쁘다') && s3('목걸이네요.').includes('목걸이네요=목걸이') && s3('디자인이군요.').includes('디자인이군요=디자인') && s3('자네요.').includes('자네요=자다'), '-(으)ㄴ데요 after a vowel stem; noun + (이)네요 / 이군요 (a verb stem keeps the verb)');
 	assert.ok(s3('이걸 볼 때마다').includes('이걸=이거') && gids('별로 가고 싶지 않아요.').includes(274) && s3('시원하니까요.').includes('=시원하다'), '이걸 = 이거 + 를; -고 싶지 않다; -(으)니까요');
 	assert.ok(s3('값이 쌌어요.').includes('쌌어요=싸다') && s3('편지를 썼어요.').includes('썼어요=쓰다'), 'past 쌌 is 싸다 (the ㅡ-drop reading only when the plain verb does not exist)');
+	// chapter 8 (2026-12-06)
+	assert.ok(s3('밥을 많이 준비했네.').includes('준비했네=준비하다') && s3('정말 맛있었어.').includes('맛있었어=맛있다') && s3('모임 장소가 어디지?').includes('어디지=어디'), 'plain speech (반말) read as the polite form without 요');
+	assert.ok(s3('밥 좀 먼저 먹어야겠어.').includes('먹어야겠어=먹다') && gids('밥 좀 먼저 먹어야겠어.').includes(911), '-어야겠어 (#911, plain)');
+	assert.ok(s3('모임에 한 번 와 봐.').includes('=오다') && s3('선물은 안 가지고 와도 돼.').includes('=오다') && s3('와, 정말 멋있네요.').includes('와=와'), '와 opening a verb construction is 오다; alone it is the exclamation');
+	assert.ok(s3('나도 여행을 좋아해.').includes('나도=나') && s3('이번 주말에 나는 집에서 쉴까 해.').includes('나는=나') && s3('소리가 나는 곳').includes('나는=나다') && s3('열이 나도 가요.').includes('나도=나다'), '나 + particle unless a subject comes right before (then 나다)');
+	assert.ok(s3('길이 막히니까 가지 마.').includes('길이=길') && s3('길이가 길어요.').includes('길이가=길이'), 'noun + subject particle before a predicate (길이 막히니까) splits; 길이가 keeps the noun');
 });
 
 console.log("\n======================================================");

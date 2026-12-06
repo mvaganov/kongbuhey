@@ -318,7 +318,18 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 			const adn = matchAdnominalEnding(word, index);
 			if (adn && adn.lexical && adn.lexical.unit) return adn;
 		}
-		if (nonVerbs.length > 0) {
+		// A noun that is another noun + a subject particle (길이: length, or 길 + 이) before a predicate (길이 막히니까) is the split.
+		const hcN = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+		const nounStem = word.slice(0, -1);
+		if (nonVerbs.length > 0 && !sentenceContext.skipExactNoun && nextWord && nounStem && hcN.ANALYZER_SUBJECT_PARTICLES.includes(word.slice(-1))
+			&& nonVerbs.every(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN) && (vocabByKo.get(nounStem) || []).some(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN)) {
+			const nx = analyzeSingleToken(nextWord, word, '', {}, explicitIndex);
+			if (nx && nx.category === K.CONJUGATED_VERB) {
+				const split = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipExactNoun: true }, explicitIndex);
+				if (split && split.lexical && split.lexical.unit && split.lexical.text === nounStem) return split;
+			}
+		}
+		if (nonVerbs.length > 0 && !sentenceContext.skipExactNoun) {
 			const nextNounUnit = vocabByKo.has(nextWord) ? vocabByKo.get(nextWord)[0] : null;
 			const nextStem = nextWord ? (getStem(nextWord) || nextWord.slice(0, 1)) : "";
 			const nextIsVerb = Boolean(nextWord && (
@@ -420,18 +431,27 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 	// A verb reading whose verb is not a known unit (씨하고 -> "씨하다") yields to any later reading that finds a known unit
 	// (씨 + 하고); otherwise it stands, as before.
 	const verbRes = sentenceContext.skipVerbMatch ? null : matchVerbSuffix(word, prevWord, nextWord, index, evaluateSyntaxFrame);
-	if (verbRes && verbRes.lexical && verbRes.lexical.unit) return verbRes;
+	// A pronoun + particle beats a verb form spelled the same (나도: 나 + 도, not 나다 + -아도; 나는: 나 + 는) unless a subject comes
+	// right before it (열이 나도, 소리가 나는 곳): 나다 takes a subject, the pronoun does not follow one.
+	const hcS = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+	const prevClean = (prevWord || '').replace(/[.,!?;:'"~]+$/, '');
+	const afterSubject = prevClean.length > 1 && hcS.ANALYZER_SUBJECT_PARTICLES.some(x => prevClean.endsWith(x));
+	const pronounFirst = () => {
+		if (afterSubject) return null;
+		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true, skipAdnominal: true }, explicitIndex);
+		return alt && alt.lexical && alt.lexical.unit && alt.lexical.unit[DATA_SCHEMA.PartofSpeech] === K.PRONOUN ? alt : null;
+	};
+	if (verbRes && verbRes.lexical && verbRes.lexical.unit) return pronounFirst() || verbRes;
 	if (verbRes) {
 		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true }, explicitIndex);
 		return alt && alt.lexical && alt.lexical.unit ? alt : verbRes;
 	}
 	// 5. Adnominal Participles: ~한, ~은, ~는, ~(으)ㄴ, ~(으)ㄹ
 	const adnominalRes = sentenceContext.skipAdnominal ? null : matchAdnominalEnding(word, index);
-	// Sentence-initially a pronoun + particle beats a verb's adnominal form (나는 학생이다: 나 + 는, not 나다 + -는; 소리가 나는 곳
-	// keeps the verb, since a subject comes before it).
-	if (adnominalRes && adnominalRes.lexical && adnominalRes.lexical.unit && !prevWord) {
-		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true, skipAdnominal: true }, explicitIndex);
-		if (alt && alt.lexical && alt.lexical.unit && alt.lexical.unit[DATA_SCHEMA.PartofSpeech] === K.PRONOUN) return alt;
+	// A pronoun + particle beats a verb's adnominal form too (나는 학생이다), unless a subject comes before it (소리가 나는 곳).
+	if (adnominalRes && adnominalRes.lexical && adnominalRes.lexical.unit) {
+		const alt = pronounFirst();
+		if (alt) return alt;
 	}
 	if (adnominalRes) return adnominalRes;
 	// 5.5 Prefix Negative Adverb 안 (e.g. 안사먹었는데 -> 안 + 사먹었는데)
@@ -634,6 +654,21 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 					grammar: []
 				};
 			}
+		}
+	}
+
+	// 7.9 Plain speech (반말): a plain form is its polite form without 요 (준비했네 = 준비했네요, 먹어야겠어 = 먹어야겠어요, 어디지 = 어디지요).
+	// Read word + 요 once and swap each polite ending for its plain one where data has it (ANALYZER_PLAIN_FROM_POLITE: unit id -> unit id).
+	const hcP = (typeof require !== 'undefined') ? require('../../data/hangul_constants.js').HANGUL_CONSTANTS : window.HANGUL_CONSTANTS;
+	if (!sentenceContext.plainProbe && !word.endsWith(hcP.ANALYZER_POLITE_YO)) {
+		const a = analyzeSingleToken(word + hcP.ANALYZER_POLITE_YO, prevWord, nextWord, { ...sentenceContext, plainProbe: true }, index);
+		if (a && a.lexical && a.lexical.unit && !a.lexical.missing && a.category !== "unknown") {
+			const grammar = (a.grammar || []).map(g => {
+				const to = g.unit && hcP.ANALYZER_PLAIN_FROM_POLITE[g.unit[DATA_SCHEMA.Id]];
+				const u = to !== undefined ? unitById.get(to) : null;
+				return u ? { ...g, text: u[DATA_SCHEMA.Korean], unit: u, gloss: u[DATA_SCHEMA.English] } : g;
+			});
+			return { ...a, surface: word, grammar };
 		}
 	}
 
