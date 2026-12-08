@@ -55,7 +55,7 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   (read that slot as the unit; it must still realize the sentence), or fix the analyzer.
                                   Standing decisions: local/ingest_reads.json {"reads": {"<slot surface>": <unitId>}} settles a
                                   suspect whose slot is exactly that text (accept when the read matches, else use that unit).
-  ingest-undo <source> [--from N] [--dry-run]   remove the source's templates (from #N on) and their local/ overlay
+  ingest-undo <source> [--from N] [--dry-run]   remove the source's templates (from #N on: the N in [source #N], listed before removal) and their local/ overlay
                                   entries, so a chapter can be re-ingested after an analyzer fix. Their English and reads are
                                   saved to local/ingest_undo/<source>.json; the next ingest of the same Korean restores the
                                   English and prints a NOTE where its read differs (a hand fix to redo). Locks: lock-source.
@@ -1516,6 +1516,9 @@ function cmdIngestUndo(source, flags) {
 	try { delete require.cache[require.resolve(ta.LOCAL_ORIGINALS_PATH)]; overlay = { ...require(ta.LOCAL_ORIGINALS_PATH) }; } catch (_) {}
 	const gone = ids.filter(id => id in overlay);
 	console.log(`${source}: ${ids.length} template(s) ${ids[0]} .. ${ids[ids.length - 1]}; ${gone.length} overlay entr${gone.length === 1 ? 'y' : 'ies'}`);
+	// list what goes, so a wrong --from shows before anything is written (#N is the template id's number, as in [source #N])
+	const koOf = new Map(vg.getAllVerifiedSentences().map(t => [t.id, t.originalKo]));
+	for (const id of ids) console.log(`  #${id.split('_').pop()}  ${(overlay[id] && overlay[id].ko) || koOf.get(id) || ''}`);
 	if (flags['dry-run']) { console.log('(dry run: nothing written)'); return; }
 	// keep what took work (English frames, the reads) so a re-ingest of the same text restores it: local/ingest_undo/<source>.json
 	const byId = new Map(vg.getAllVerifiedSentences().map(t => [t.id, t]));

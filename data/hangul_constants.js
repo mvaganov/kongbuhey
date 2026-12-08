@@ -38,6 +38,8 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// plain speech is read as its polite form + 요 (token_analyzer 7.9); polite ending unit id -> plain ending unit id (49 -아요/어요 -> 459 -아/어)
 	ANALYZER_POLITE_YO: '요',
 	ANALYZER_PLAIN_FROM_POLITE: Object.freeze({ 49: 459 }),
+	// Plain imperative 먹어라 / 가라 / 해라: its polite form with 라 -> 요 (먹어요), polite informal 49 -> -어라 1182.
+	ANALYZER_PLAIN_IMPERATIVE: Object.freeze({ ending: '라', from: 49, to: 1182 }),
 	// subject particles: a word right after one is a predicate (소리가 나는 곳: 나다), not a pronoun + particle (token_analyzer)
 	ANALYZER_SUBJECT_PARTICLES: Object.freeze(['이', '가', '께서']),
 	ANALYZER_NOT_INFORMAL_ENDINGS: Object.freeze(['에서', '에게서', '께서']),

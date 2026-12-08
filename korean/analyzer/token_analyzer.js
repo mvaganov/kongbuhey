@@ -324,7 +324,9 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		if (nonVerbs.length > 0 && !sentenceContext.skipExactNoun && nextWord && nounStem && hcN.ANALYZER_SUBJECT_PARTICLES.includes(word.slice(-1))
 			&& nonVerbs.every(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN) && (vocabByKo.get(nounStem) || []).some(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN)) {
 			const nx = analyzeSingleToken(nextWord, word, '', {}, explicitIndex);
-			if (nx && nx.category === K.CONJUGATED_VERB) {
+			// or after a verb's adnominal form (가는 길이 무척 복잡하니까: the road, not the length)
+			const pv = !(nx && nx.category === K.CONJUGATED_VERB) && prevWord ? analyzeSingleToken(prevWord, '', word, {}, explicitIndex) : null;
+			if ((nx && nx.category === K.CONJUGATED_VERB) || (pv && pv.category === K.ADNOMINAL_MODIFIER)) {
 				const split = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipExactNoun: true }, explicitIndex);
 				if (split && split.lexical && split.lexical.unit && split.lexical.text === nounStem) return split;
 			}
@@ -669,6 +671,17 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 				return u ? { ...g, text: u[DATA_SCHEMA.Korean], unit: u, gloss: u[DATA_SCHEMA.English] } : g;
 			});
 			return { ...a, surface: word, grammar };
+		}
+		const imp = hcP.ANALYZER_PLAIN_IMPERATIVE;
+		if (word.length > 1 && word.endsWith(imp.ending)) {
+			const b = analyzeSingleToken(word.slice(0, -imp.ending.length) + hcP.ANALYZER_POLITE_YO, prevWord, nextWord, { ...sentenceContext, plainProbe: true }, index);
+			const gi = b && b.lexical && b.lexical.unit && !b.lexical.missing ? (b.grammar || []).findIndex(g => g.unit && g.unit[DATA_SCHEMA.Id] === imp.from) : -1;
+			const u = gi >= 0 ? unitById.get(imp.to) : null;
+			if (u) {
+				const grammar = b.grammar.slice();
+				grammar[gi] = { ...grammar[gi], text: u[DATA_SCHEMA.Korean], unit: u, gloss: u[DATA_SCHEMA.English] };
+				return { ...b, surface: word, grammar };
+			}
 		}
 	}
 

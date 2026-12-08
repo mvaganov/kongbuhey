@@ -501,6 +501,13 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('모임에 한 번 와 봐.').includes('=오다') && s3('선물은 안 가지고 와도 돼.').includes('=오다') && s3('와, 정말 멋있네요.').includes('와=와'), '와 opening a verb construction is 오다; alone it is the exclamation');
 	assert.ok(s3('나도 여행을 좋아해.').includes('나도=나') && s3('이번 주말에 나는 집에서 쉴까 해.').includes('나는=나') && s3('소리가 나는 곳').includes('나는=나다') && s3('열이 나도 가요.').includes('나도=나다'), '나 + particle unless a subject comes right before (then 나다)');
 	assert.ok(s3('길이 막히니까 가지 마.').includes('길이=길') && s3('길이가 길어요.').includes('길이가=길이'), 'noun + subject particle before a predicate (길이 막히니까) splits; 길이가 keeps the noun');
+	// chapter 9 (2026-12-08)
+	assert.ok(gids('내일 일찍 갈게요.').includes(484) && gids('제가 할게요.').includes(484) && gids('문을 닫을게.').includes(484) && s3('문을 닫을게.').includes('닫을게=닫다'), '-(으)ㄹ게(요) (#484)');
+	assert.ok(gids('벌써 가니?').includes(1157) && gids('숙제는 다 했니?').includes(1157) && s3('이 사람이 네 친구니?').includes('친구니=친구') && !s3('어머니가 와요.').includes('어머니=어머'), '-니? (#1157) after verbs, past and nouns');
+	assert.ok(gids('우리 사진을 찍자.').includes(51) && gids('많이 먹어라.').includes(1182) && gids('숙제는 날마다 해라.').includes(1182) && s3('나라가 커요.').includes('나라가=나라'), '-자 (#51), -어라 (#1182)');
+	assert.ok(gids('한국에 가게 됐어요.').includes(1181) && s3('한국에 가게 됐어요.').includes('=가다') && !gids('맛있게 먹었어요.').includes(1181), '-게 되다 (#1181) spans 2 words');
+	assert.ok(gids('날씨 참 좋겠다.').includes(1156) && gids('할아버지는 연세가 많으십니다.').includes(678), '-겠다 and -(으)십니다');
+	assert.ok(s3('가는 길이 무척 복잡해요.').includes('길이=길'), '길이 after an adnominal is 길 + 이');
 });
 
 console.log("\n======================================================");
