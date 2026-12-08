@@ -398,7 +398,7 @@ check("Connective-stem fallback: contracted 아/어 forms, ㅎ-irregular past an
 	const cases = [
 		['배워요', '배우다', []], ['다녀요', '다니다', []], ['가르쳐요', '가르치다', []], ['마셔요', '마시다', []],
 		['어땠어요', '어떻다', []], ['더워졌어요', '덥다', ['-어지다']], ['많아졌어요', '많다', ['-어지다']],
-		['좋아졌어요', '좋다', ['-어지다']], ['바빠졌어요', '바쁘다', ['-어지다']], ['익숙해지지', '익숙하다', ['-어지다']],
+		['좋아졌어요', '좋다', ['-어지다']], ['바빠졌어요', '바쁘다', ['-어지다']], ['조용해지지', '조용하다', ['-어지다']],
 		['먹어요', '먹다', []], ['갔어요', '가다', []]
 	];
 	for (const [w, lemma, must] of cases) {
@@ -508,6 +508,15 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(gids('한국에 가게 됐어요.').includes(1181) && s3('한국에 가게 됐어요.').includes('=가다') && !gids('맛있게 먹었어요.').includes(1181), '-게 되다 (#1181) spans 2 words');
 	assert.ok(gids('날씨 참 좋겠다.').includes(1156) && gids('할아버지는 연세가 많으십니다.').includes(678), '-겠다 and -(으)십니다');
 	assert.ok(s3('가는 길이 무척 복잡해요.').includes('길이=길'), '길이 after an adnominal is 길 + 이');
+	// chapter 10 (2026-12-08)
+	assert.ok(gids('뭘 먹을래요?').includes(1199) && gids('같이 갈래?').includes(1199) && gids('주말에 등산을 할래요?').includes(1199) && s3('무슨 차를 마실래요?').includes('마실래요=마시다'), '-(으)ㄹ래(요) (#1199)');
+	assert.ok(gids('왜 사람이 많은지 알아요?').includes(1211) && gids('뭐가 필요한지 알아요?').includes(1211) && s3('저 사람이 누구인지 알아요.').includes('누구인지=누구') && gids('언제 오시는지 아세요?').includes(678), '-는지/은지/ㄴ지/인지 (#1211)');
+	assert.ok(gids('음악을 좋아합니다만 자주 못 갑니다.').includes(1212) && s3('저는 학생입니다만 잘 못합니다.').includes('학생입니다만=학생'), '-습니다만 is its own unit (#1212)');
+	assert.ok(gids('이미 퇴근하셨습니다.').includes(678) && gids('필요한 서류는 준비하셨습니까?').includes(1855) && gids('회의가 있어서 나가셨는데').includes(620), 'honorific past forms -셨습니다/-셨습니까/-셨는데');
+	assert.ok(s3('서비스 센터에 갔다가 왔어요.').includes('서비스 센터에=서비스 센터') && gids('서비스 센터에 갔다가 왔어요.').includes(1198), 'spaced noun whose last part is no unit; -었다가 (#1198)');
+	assert.ok(s3('언제든지 말씀하세요.').includes('언제든지=언제든지') && gids('먹지 마세요.').includes(1737), '-지 마세요 frame does not take 말씀');
+	assert.ok(s3('회사일 때문에 시간이 없어요.').includes('때문에=때문') && gids('갈 때 전화해.').includes(855), 'noun ending in ㄹ before 때문에 is no -(으)ㄹ 때');
+	assert.ok(gids('토요일에 약속하지 마라.').includes(1141), '-지 마라 is the informal prohibitive (#1141)');
 });
 
 console.log("\n======================================================");

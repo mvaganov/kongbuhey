@@ -49,9 +49,10 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "하자마자", stemType: K.HADA, grammar: [{ text: "-자마자", pos: "Verb Ending", id: 1558, gloss: "as soon as (ID 1558)" }] },
 	{ suffix: "자마자", stemType: K.STEM_DA, grammar: [{ text: "-자마자", pos: "Verb Ending", id: 1558, gloss: "as soon as (ID 1558)" }] },
 	// Formal contrast endings (-습니다만 ID 50, 461)
-	{ suffix: "합니다만", stemType: K.HADA, grammar: [{ text: "-습니다", pos: "Verb Ending", id: 50, gloss: "formal declarative (ID 50)" }, { text: "~지만", pos: "Verb Ending", id: 461, gloss: "but/although (ID 461)" }] },
-	{ suffix: "습니다만", stemType: K.STEM_DA, grammar: [{ text: "-습니다", pos: "Verb Ending", id: 50, gloss: "formal declarative (ID 50)" }, { text: "~지만", pos: "Verb Ending", id: 461, gloss: "but/although (ID 461)" }] },
-	{ suffix: "ㅂ니다만", stemType: "stem_b_nida", grammar: [{ text: "-습니다", pos: "Verb Ending", id: 50, gloss: "formal declarative (ID 50)" }, { text: "~지만", pos: "Verb Ending", id: 461, gloss: "but/although (ID 461)" }] },
+	{ suffix: "합니다만", stemType: K.HADA, grammar: [{ text: "-습니다만", pos: "Verb Ending", id: 1212, gloss: "formal contrast '..., but' (ID 1212)" }] },
+	{ suffix: "습니다만", stemType: K.STEM_DA, grammar: [{ text: "-습니다만", pos: "Verb Ending", id: 1212, gloss: "formal contrast '..., but' (ID 1212)" }] },
+	{ suffix: "ㅂ니다만", stemType: "stem_b_nida", grammar: [{ text: "-습니다만", pos: "Verb Ending", id: 1212, gloss: "formal contrast '..., but' (ID 1212)" }] },
+	{ suffix: "입니다만", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-습니다만", pos: "Verb Ending", id: 1212, gloss: "formal contrast '..., but' (ID 1212)" }] },   // 사람입니다만
 	// Intention condition endings (-(으)려면 ID 1259)
 	{ suffix: "으시려면", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-으려면", pos: "Verb Ending", id: 1259, gloss: "intention condition (ID 1259)" }] },
 	{ suffix: "하시려면", stemType: K.HADA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-으려면", pos: "Verb Ending", id: 1259, gloss: "intention condition (ID 1259)" }] },
@@ -80,6 +81,18 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "어야", stemType: K.STEM_DA, grammar: [{ text: "-아/어야", pos: "Verb Ending", id: 1276, gloss: "prerequisite condition (ID 1276)" }] },
 	// Interrogative clause connective (-는지 ID 1211)
 	{ suffix: "하는지", stemType: K.HADA, grammar: [{ text: "-는지", pos: "Verb Ending", id: 1211, gloss: "interrogative connective (ID 1211)" }] },
+	// -는지/은지/ㄴ지 (ID 1211) on descriptive verbs, honorific and copula stems; honorific formal forms (ch10)
+	{ suffix: "시는지", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-는지", pos: "Verb Ending", id: 1211, gloss: "interrogative connective (ID 1211)" }] },   // 오시는지
+	{ suffix: "한지", stemType: K.HADA, grammar: [{ text: "-는지", pos: "Verb Ending", id: 1211, gloss: "interrogative connective (ID 1211)" }] },   // 필요한지
+	{ suffix: "은지", stemType: K.STEM_DA, grammar: [{ text: "-는지", pos: "Verb Ending", id: 1211, gloss: "interrogative connective (ID 1211)" }] },   // 많은지
+	{ suffix: "인지", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-는지", pos: "Verb Ending", id: 1211, gloss: "interrogative connective (ID 1211)" }] },   // 누구인지, 언제인지
+	{ suffix: "셨는데", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-는데", pos: "Verb Ending", id: 620, gloss: "background/contrastive (ID 620)" }] },   // 나가셨는데
+	{ suffix: "셨습니다", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-습니다", pos: "Verb Ending", id: 50, gloss: "formal declarative (ID 50)" }] },   // 퇴근하셨습니다
+	{ suffix: "셨습니까", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "~습니까 / ~ㅂ니까", pos: "Verb Ending", id: 1855, gloss: "formal interrogative (ID 1855)" }] },   // 준비하셨습니까
+	{ suffix: "시겠습니까", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-겠-", pos: "Pre-final Ending", id: 838, gloss: "volition/intention (ID 838)" }, { text: "~습니까 / ~ㅂ니까", pos: "Verb Ending", id: 1855, gloss: "formal interrogative (ID 1855)" }] },   // 오시겠습니까
+	{ suffix: "이십니까", stemType: "copula_inikka", grammar: [{ text: "이다", pos: "Copula", id: 56, gloss: "copula 'be' (ID 56)" }, { text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "~습니까 / ~ㅂ니까", pos: "Verb Ending", id: 1855, gloss: "formal interrogative (ID 1855)" }] },   // 일이십니까
+	{ suffix: "셔도", stemType: K.STEM_DA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-아/어도", pos: "Verb Ending", id: 572, gloss: "even if / permission (ID 572)" }] },   // 주셔도
+	{ suffix: "겠는데", stemType: K.STEM_DA, grammar: [{ text: "-겠-", pos: "Pre-final Ending", id: 838, gloss: "volition/intention (ID 838)" }, { text: "-는데", pos: "Verb Ending", id: 620, gloss: "background/contrastive (ID 620)" }] },   // 모르겠는데
 	{ suffix: "는지", stemType: K.STEM_DA, grammar: [{ text: "-는지", pos: "Verb Ending", id: 1211, gloss: "interrogative connective (ID 1211)" }] },
 	// Plain past declarative endings (-았다 / -었다 ID 335, 1156)
 	{ suffix: "다녀왔다", stemType: K.FIXED_BASE, baseVerb: "다녀오다", grammar: [{ text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-다", pos: "Verb Ending", id: 1156, gloss: "plain declarative (ID 1156)" }] },
@@ -159,6 +172,10 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "할래", stemType: K.HADA, grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
 	{ suffix: "을래", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
 	{ suffix: "ㄹ래", stemType: "stem_l_kkayo", grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
+	{ suffix: "할래요", stemType: K.HADA, grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
+	{ suffix: "을래요", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
+	{ suffix: "래요", stemType: "stem_l_kkayo", grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },   // 볼래요, 마실래요 (the "ㄹ래" jamo suffix above never matches a syllable)
+	{ suffix: "래", stemType: "stem_l_kkayo", grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
 	// Promise endings (-(으)ㄹ게요 ID 484): 갈게요, 할게, 닫을게
 	{ suffix: "할게요", stemType: K.HADA, grammar: [{ text: "-(으)ㄹ게요", pos: "Verb Ending", id: 484, gloss: "I will (promise) (ID 484)" }] },
 	{ suffix: "할게", stemType: K.HADA, grammar: [{ text: "-(으)ㄹ게요", pos: "Verb Ending", id: 484, gloss: "I will (promise) (ID 484)" }] },

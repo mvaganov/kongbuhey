@@ -1264,7 +1264,7 @@ const KR_EN_languageUnits = [
 		855, "-(으)ㄹ 때", "when, at the time of", G, ["time_clause", "temporal"], "", ["{DVst}으/ㄹ 때 {Clause}", "{VP_AVst}으/ㄹ 때 {Clause}"], "class2022", 3, "", "",
 		{"logic":"time_condition","domain":"time","en":{"kind":"connective","lit":"-when","frame":"When {C1}, {C2}"}},
 		({ cleanW2, isAdnominalL }) => {
-			return cleanW2.startsWith('때') && isAdnominalL
+			return cleanW2.startsWith('때') && !cleanW2.startsWith('때문') && isAdnominalL
 				? { span: 2, pattern: '-(으)ㄹ 때 (When doing / during)', grammar: [{ text: '-(으)ㄹ 때', pos: 'Grammar Pattern', gloss: 'when doing' }], parseTrailingParticle: '때' }
 				: null;
 		}
@@ -1553,7 +1553,7 @@ const KR_EN_languageUnits = [
 	[1103, "모으다", "to collect, save, gather", K.AV, [K.TRANSITIVE_GENERAL], "to collect, gather", K.EU_IRREGULAR, "class2081", 2, "", "", {"domain":"action","req":"object","prod":"collected","collocation_filter":{"allow":["돈","표","사진","정보","자료","사람","친구","학생","카드","물건","우표","책","쓰레기"],"notTags":["furniture","measureWord"]},"en":{"lit":"collect","base":"collect","past":"collected"}}, ""],
 	[1104, "모이다", "to gather, assemble, get together", AV, ["intransitive_person"], "to gather, assemble", REGULAR, "class2081", 2, "", "", {"domain":"action","req":"person","prod":"assembled","en":{"lit":"gather","base":"gather","past":"gathered"}}, ""],
 	[1105, "모임", "meeting, gathering, get-together", N, [K.EVENT, SOCIAL], "meeting, gathering", "", "class2081", 2, "", "", {"domain":"event","en":{"lit":"meeting","nat":"meeting","count":"c"}}, ""],
-	[1106, "송별회", "farewell party", N, [K.EVENT, SOCIAL], "", "", "class2081", 3, "", "", {"domain":"event","en":{"lit":"farewell-party","nat":"farewell party","count":"c"}}, ""],
+	[1106, "송별회", "farewell party", "Noun", ["event", "social"], "", "", "class2081", 3, "", "", {"domain":"event","en":{"lit":"farewell-party","nat":"farewell party","count":"c"}}, ""],
 	[1107, "시작하다", "to start, begin", AV, [TRANSITIVE_GENERAL], "to start, begin", HADA, "class2081", 2, "", "", {"domain":"action","req":"activity","prod":"started","en":{"lit":"start","base":"start","past":"started"}}, ""],
 	[1108, "초대장", "invitation card", N, [OBJECT, "document"], "", "", "class2081", 2, "", "", {"domain":"object","en":{"lit":"invitation-card","nat":"invitation card","count":"c"}}, ""],
 	[1109, "초대하다", "to invite", AV, ["transitive_person", SOCIAL], "", HADA, "class2081", 2, "", "", {"domain":"action","req":"person","prod":"invited","en":{"lit":"invite","base":"invite","past":"invited"}}, ""],
@@ -1608,7 +1608,7 @@ const KR_EN_languageUnits = [
 		1141, "-지 마", "don't (informal imperative prohibitive)", G, ["auxiliary_verb", K.PROHIBITION, K.INFORMAL, "speech_act"], "informal prohibitive", ["{Exclamation} {VP_AVst}지 마", "{Adv} {VP_AVst}지 마", "{VP_AVst}지 마", "{VP_AVst}지 마요"], CLASS2082, 2, "Informal/Intimate", "",
 		{"logic":"prohibition","mood":"imperative","speech_act":"prohibition","target_pos":"Action Verb","domain":"aspect","polarity":-1,"en":{"kind":"ending","lit":"-do-not(imp)","mood":"imperative","polarity":"negative","formality":"casual"}},
 		({ w1, cleanW2 }) => {
-			return w1.endsWith('지') && (cleanW2 === '마' || cleanW2 === '마요')
+			return w1.endsWith('지') && (cleanW2 === '마' || cleanW2 === '마요' || cleanW2 === '마라')
 				? { span: 2, pattern: '-지 마 (Don\'t)', lexicalType: 'stem_da', stemSuffix: '지', grammar: [{ text: '-지 마', pos: 'Grammar Pattern', gloss: "don't (informal imperative prohibitive)" }] }
 				: null;
 		}
@@ -1812,7 +1812,7 @@ const KR_EN_languageUnits = [
 	[1338, "고치다", "to fix, repair, correct", K.AV, [K.TRANSITIVE_GENERAL, "device", K.ACTIVITY], "to repair, fix", "", "class2141", 4, "", "", {"domain":"activity","polarity":1,"en":{"lit":"fix","base":"fix","past":"fixed"},"collocation_filter":{"anyTag":["device","vehicle"],"allow":["컴퓨터","시계","습관"],"notTags":["place","measureWord"]}}, ""],
 	[1339, "녹음하다", "to record (audio)", K.AV, [K.TRANSITIVE_GENERAL, "media", "technology"], "to record sound/audio", "", "class2141", 3, "", "", {"domain":"technology","en":{"lit":"record","base":"record","past":"recorded"},"collocation_filter":{"anyTag":["audio"],"allow":["목소리","대화"],"notTags":["measureWord"]}}, ""],
 	[1340, "동영상", "video, video clip", N, ["media", "internet", "technology"], "video clip", "", "class2141", 3, "", "", {"domain":"media","en":{"lit":"video","nat":"video","count":"c"}}, ""],
-	[1341, "서비스 센터", "service center, repair center", N, ["place_indoor", FACILITY, COMMERCE], "customer service/repair center", "", "class2141", 3, "", "", {"domain":"location","en":{"lit":"service-center","nat":"service center","count":"c"}}, ""],
+	[1341, "서비스 센터", "service center, repair center", "Noun", ["place_indoor", "facility", "commerce"], "customer service/repair center", "", "class2101", 3, "", "", {"domain":"location","en":{"lit":"service-center","nat":"service center","count":"c"}}, ""],
 	[1342, "속도", "speed", N, ["measurement", "dimension", ABSTRACT], "speed, velocity", "", "class2141", 4, "", "", {"domain":"dimension","en":{"lit":"speed","nat":"speed","count":"c"}}, ""],
 	[1343, "위치", "location, position", N, ["spatial", ABSTRACT, "geography"], "geographic location", "", "class2141", 4, "", "", {"domain":"spatial","en":{"lit":"location","nat":"location","count":"c"}}, ""],
 	[1344, "이전", "previous time, relocation, transfer", N, [TIME, "temporal_relation", "temporal_past", K.PAST, ABSTRACT], "before, previous time", "", "class2141", 3, "", "", {"domain":"time","tense":"past","en":{"lit":"previous-time","nat":"previous time","count":"u"}}, ""],
@@ -2252,7 +2252,7 @@ const KR_EN_languageUnits = [
 		1737, "-지 마세요", "please do not... (polite prohibitive imperative)", G, [K.GRAMMAR, K.IMPERATIVE, K.PROHIBITION, "polite", "speech_act"], "please do not (polite)", ["{VP_AVst}지 마세요", "{Adv} {VP_AVst}지 마세요"], CLASS2012, 2, "polite", "",
 		{"logic":"prohibition","mood":"imperative","speech_act":"prohibition","target_pos":"Action Verb","en":{"kind":"ending","lit":"-please-do-not","mood":"imperative","polarity":"negative","formality":"polite"}},
 		({ w1, cleanW2 }) => {
-			return (w1.endsWith('지') || w1.endsWith('지는') || w1.endsWith('지도')) && (cleanW2.startsWith('말') || cleanW2.startsWith('마'))
+			return (w1.endsWith('지') || w1.endsWith('지는') || w1.endsWith('지도')) && (cleanW2.startsWith('말') || cleanW2.startsWith('마')) && !cleanW2.startsWith('말씀')
 				? { span: 2, lexicalType: 'stem_da', stemSuffix: w1.endsWith('지는') ? '지는' : w1.endsWith('지도') ? '지도' : '지', pattern: '-지 마세요 (Prohibitive)', grammar: [{ text: '-지 마세요', pos: 'Grammar Pattern', gloss: 'please do not...' }], extraParticle: w1.endsWith('지는') ? { text: '는', unitId: 36, gloss: 'topic marker (ID 36)' } : w1.endsWith('지도') ? { text: '도', unitId: 366, gloss: 'also/too (ID 366)' } : null, parseW2Grammar: true }
 				: null;
 		}
@@ -2809,7 +2809,36 @@ const KR_EN_languageUnits = [
 	[2279, "모범택시", "deluxe taxi", "Noun", ["object", "transportation", "vehicle"], "", "", "class2091", 2, "", "", {"domain":"transport","en":{"lit":"deluxe-taxi","count":"c","nat":"deluxe taxi"}}, ""],
 	[2280, "뉴욕", "New York", "Noun", ["place", "proper_noun"], "", "", "class2091", 4, "", "", {"domain":"place","en":{"lit":"New-York","count":"u","nat":"New York"}}, ""],
 	[2281, "응", "yeah (casual yes)", "Exclamation", ["greeting"], "", "", "class2091", 2, "", "", {"logic":"affirmative","en":{"lit":"yeah","nat":"yeah"}}, ""],
-	[2282, "연락", "contact, word (from someone)", "Noun", ["communication"], "", "", "class2091", 2, "", "", {"domain":"communication","en":{"lit":"contact","nat":"word","count":"u"}}, ""]
+	[2282, "연락", "contact, word (from someone)", "Noun", ["communication"], "", "", "class2091", 2, "", "", {"domain":"communication","en":{"lit":"contact","nat":"word","count":"u"}}, ""],
+	[2283, "직원", "staff member, employee", "Noun", ["person", "profession"], "", "", "class2102", 2, "", "", {"domain":"person","en":{"lit":"staff-member","count":"c","nat":"staff member"}}, ""],
+	[2284, "잠깐", "for a moment, briefly", "Adverb", ["adverb_time", "time", "duration"], "", "", "class2101", 2, "", "", {"domain":"time","en":{"lit":"for-a-moment","nat":"for a moment"}}, ""],
+	[2285, "고장", "breakdown, being out of order", "Noun", ["state"], "", "", "class2101", 2, "", "", {"domain":"state","en":{"lit":"breakdown","count":"u"}}, ""],
+	[2286, "이상하다", "to be strange, odd", "Descriptive Verb", ["descriptive_general"], "", "hada", "class2101", 2, "", "", {"domain":"state","en":{"lit":"strange","adj":"strange","copula":true}}, ""],
+	[2287, "과장님", "section chief (honorific)", "Noun", ["person", "profession", "honorific", "elder_noun"], "", "", "class2102", 2, "", "", {"domain":"person","en":{"lit":"section-chief","count":"c","nat":"section chief"}}, ""],
+	[2288, "재학 증명서", "certificate of enrollment", "Noun", ["object", "document"], "", "", "class2101", 2, "", "", {"domain":"workplace","en":{"lit":"enrollment-certificate","count":"c","nat":"enrollment certificate"}}, ""],
+	[2289, "학용품", "school supplies", "Noun", ["object", "stationery"], "", "", "class2101", 2, "", "", {"domain":"object","en":{"lit":"school-supplies","count":"u","nat":"school supplies"}}, ""],
+	[2290, "간식", "snack", "Noun", ["food"], "", "", "class2101", 2, "", "", {"domain":"food","en":{"lit":"snack","count":"c"}}, ""],
+	[2291, "보관하다", "to keep, store", "Action Verb", ["transitive_general"], "", "hada", "class2102", 2, "", "", {"domain":"action","en":{"lit":"keep","base":"keep","past":"kept"},"req":"object","collocation_filter":{"allow":["서류","짐","돈","음식","물건","사진","여권","외국인등록증"]}}, ""],
+	[2292, "외국인등록증", "alien registration card", "Noun", ["object", "document"], "", "", "class2102", 2, "", "", {"domain":"workplace","en":{"lit":"alien-registration-card","count":"c","nat":"alien registration card"}}, ""],
+	[2293, "질문", "question", "Noun", ["communication"], "", "", "class2101", 2, "", "", {"domain":"communication","en":{"lit":"question","count":"c"}}, ""],
+	[2294, "사용", "use, usage", "Noun", ["activity"], "", "", "class2101", 2, "", "", {"domain":"activity","en":{"lit":"use","count":"u"}}, ""],
+	[2295, "돌려받다", "to get back, have returned", "Action Verb", ["transitive_general"], "", "regular", "class2101", 2, "", "", {"domain":"action","en":{"lit":"get-back","base":"get back","past":"got back"},"req":"object"}, ""],
+	[2296, "언제든지", "anytime, whenever", "Adverb", ["adverb_time", "time"], "", "", "class2101", 2, "", "", {"domain":"time","en":{"lit":"anytime","nat":"anytime"}}, ""],
+	[2297, "강릉", "Gangneung (city)", "Noun", ["place", "proper_noun"], "", "", "class2101", 4, "", "", {"domain":"place","en":{"lit":"Gangneung","count":"u"}}, ""],
+	[2298, "신청", "application, request", "Noun", ["activity", "document"], "", "", "class2101", 2, "", "", {"domain":"workplace","en":{"lit":"application","count":"c"}}, ""],
+	[2299, "부탁드리다", "to ask a favor (humble)", "Action Verb", ["transitive_general", "humbleVerb"], "", "regular", "class2102", 2, "", "", {"domain":"action","en":{"lit":"ask-a-favor","base":"ask a favor","past":"asked a favor"},"plain_counterpart":"부탁하다"}, ""],
+	[2300, "그대로", "as it is, unchanged", "Adverb", ["manner"], "", "", "class2101", 2, "", "", {"domain":"manner","en":{"lit":"as-it-is","nat":"as it is"}}, ""],
+	[2301, "연장하다", "to extend, prolong", "Action Verb", ["transitive_general"], "", "hada", "class2101", 2, "", "", {"domain":"action","en":{"lit":"extend","base":"extend","past":"extended"},"req":"object","collocation_filter":{"allow":["비자","기간","시간","계약","여행"]}}, ""],
+	[2302, "출입국관리사무소", "immigration office", "Noun", ["place", "facility"], "", "", "class2101", 2, "", "", {"domain":"place","en":{"lit":"immigration-office","count":"c","nat":"immigration office"}}, ""],
+	[2303, "발표", "presentation, announcement", "Noun", ["activity", "education"], "", "", "class2101", 2, "", "", {"domain":"task","en":{"lit":"presentation","count":"c"}}, ""],
+	[2304, "익숙해지다", "to get used to", "Action Verb", ["intransitive_general"], "", "regular", "class2101", 2, "", "", {"domain":"action","en":{"lit":"get-used","base":"get used to","past":"got used to"}}, ""],
+	[2305, "안부", "regards, news of well-being", "Noun", ["communication"], "", "", "class2102", 2, "", "", {"domain":"communication","en":{"lit":"regards","count":"u"}}, ""],
+	[2306, "점원", "store clerk", "Noun", ["person", "profession"], "", "", "class2101", 2, "", "", {"domain":"person","en":{"lit":"store-clerk","count":"c","nat":"store clerk"}}, ""],
+	[2307, "지하철역", "subway station", "Noun", ["place", "transportation"], "", "", "class2101", 2, "", "", {"domain":"place","en":{"lit":"subway-station","count":"c","nat":"subway station"}}, ""],
+	[2308, "서비스 센터", "duplicate of #1341 서비스 센터", "Alias", ["alias"], "", "", "class2101", 2, "", "", {"domain":"alias","logic":"alias","aliasOf":1341}, ""],
+	[2309, "송별회", "duplicate of #1106 송별회", "Alias", ["alias"], "", "", "class2102", 2, "", "", {"domain":"alias","logic":"alias","aliasOf":1106}, ""],
+	[2310, "약속하다", "to promise, make plans (with someone)", "Action Verb", ["intransitive_general", "social"], "", "hada", "class2101", 2, "", "", {"domain":"action","en":{"lit":"promise","base":"make plans","past":"made plans"}}, ""],
+	[2311, "회사일", "company work, work at the office", "Noun", ["activity", "task", "work"], "", "", "class2102", 2, "", "", {"domain":"task","en":{"lit":"company-work","nat":"work","count":"u"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

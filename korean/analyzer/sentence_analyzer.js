@@ -466,7 +466,8 @@ function tryMatchSpacedNoun(rawWords, i, sentenceContext, index) {
 		const relabel = (res, unit) => ({ consumed: n, token: { ...res, surface: words.join(' '),
 			lexical: { ...res.lexical, text: unit[DATA_SCHEMA.Korean], pos: unit[DATA_SCHEMA.PartofSpeech], unit, missing: false, gloss: unit[DATA_SCHEMA.English] } } });
 		const last = analyzeSingleToken(lastWord, heads[heads.length - 1], next, sentenceContext, index);
-		if (last && last.lexical && asNoun(last.lexical.unit)) {
+		// the last part may be no unit of its own (재학 + 증명서가: 증명서 is not in data.js) as long as it reads as a noun + particle
+		if (last && last.lexical && (asNoun(last.lexical.unit) || (last.lexical.missing && last.category !== K.CONJUGATED_VERB && last.category !== 'unknown'))) {
 			const unit = (vocab.get([...heads, last.lexical.text].join(' ')) || []).find(asNoun);
 			if (unit) return relabel(last, unit);
 		}
