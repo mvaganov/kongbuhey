@@ -112,6 +112,31 @@ try {
 		fs.rmSync(INS_TODO, { force: true });
 	}
 
+	// INSERT duplicate guard: a near-duplicate Korean (spacing, parentheticals) is held in the pending file, the rest of the
+	// batch is inserted with sequential Ids, and --force inserts the reviewed pending file
+	{
+		const PEND = path.join(os.tmpdir(), `select_test_pending_${process.pid}.txt`);
+		const DUP_TODO = path.join(os.tmpdir(), `select_test_dup_todo_${process.pid}.json`);
+		const base = load().KR_EN_languageUnits;
+		const taken = base.find(u => /\s/.test(u[D.Korean]) && u[D.PartofSpeech] === 'Noun');
+		const row = (ko, id) => ({ Id: id, Korean: ko, English: 'dup test', PartofSpeech: 'Noun', SemanticTags: ['object'], PriorityScore: 3, SemanticData: { domain: 'object' } });
+		fs.writeFileSync(REC, JSON.stringify([row(taken[D.Korean].replace(/\s+/g, ''), base.length), row('중복검사새말', base.length + 1), row('중복검사새말 (x)', base.length + 2)]));
+		const opts = { dataFile: TMP, pendingPath: PEND, expansionTodoPath: DUP_TODO };
+		const r = select.execute(`INSERT FROMFILE ${REC}`, opts);
+		const after = load().KR_EN_languageUnits;
+		const pend = JSON.parse(fs.readFileSync(PEND, 'utf8'));
+		assert(r.inserted === 1 && after.length === base.length + 1 && after[base.length][D.Korean] === '중복검사새말',
+			`INSERT inserts the non-duplicate with the next sequential Id (${r.inserted} inserted, ${after.length - base.length} rows added)`);
+		assert(pend.length === 2 && pend.every(p => p.Id === undefined && p._possibleDuplicateOf.length > 0),
+			`near duplicates (spacing; a parenthetical, same batch) go to the pending file without an Id (${pend.map(p => p.Korean).join(', ')})`);
+		const rf = select.execute(`INSERT FROMFILE ${PEND}`, { ...opts, force: true });
+		assert(rf.inserted === 2 && load().KR_EN_languageUnits.length === base.length + 3 && rf.pendingCleared && !fs.existsSync(PEND), 'INSERT --force inserts the reviewed pending rows and removes the pending file');
+		let threw = false;
+		try { select.execute(`INSERT FROMFILE ${REC}`, opts); } catch (e) { threw = /already exists/.test(e.message); }
+		assert(threw, 'INSERT with an Id that already exists is an error (never a silent UPDATE)');
+		for (const f of [PEND, DUP_TODO]) fs.rmSync(f, { force: true });
+	}
+
 	// --dry-run writes nothing
 	const snapshot = fs.readFileSync(TMP, 'utf8');
 	fs.writeFileSync(REC, JSON.stringify([{ Id: lineId, English: 'dry run' }]));

@@ -27,6 +27,8 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
     (`tools/checks.js` and the bench and tuning tools call it). `test/flags_test.js` fails on a hand-built `]` file elsewhere.
     `grep 'writeFlag' tools/*.js` lists the writers.
   - *Adding:* new flag-producing checks or actions need the owner's agreement; propose one when a rule keeps being forgotten.
+- `pending_confirmation.txt` (repo root, gitignored) holds units `select.js INSERT` refused as possible duplicates; it blocks commits
+  too, but unlike a flag file it is meant to be edited: delete the real duplicates, then `node select.js INSERT FROMFILE pending_confirmation.txt --force` (removes it).
 - `node test.js --only sweep,bench`: just the named slower checks (`tools/checks.js`: sweep, browser, bench, cli, sim); every run
   notes which are due from what changed (that is `]test_full.txt`).
 - `node test.js --full`: adds the every-unit generation sweep (~20 s), the jsdom browser load test (slow on some disks), the CLI `--help` check (~2 s) and the generation bench (~10 s); the fc2 UI playthrough already runs by default.

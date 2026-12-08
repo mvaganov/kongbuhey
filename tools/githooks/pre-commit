@@ -1,6 +1,6 @@
 #!/bin/sh
-# Kongbuhey pre-commit hook: refuses to commit while a flag file (a name starting with "]") exists in the repo root, or when one
-# is staged anywhere. Project tooling writes flags to say what must happen before the next commit; line 1 of each says why.
+# Kongbuhey pre-commit hook: refuses to commit while a flag file (a name starting with "]") or pending_confirmation.txt exists in
+# the repo root, or when a flag file is staged anywhere. Project tooling writes flags to say what must happen before the next commit; line 1 of each says why.
 # See and resolve them with: node tools/flags.js resolve      Never bypass this hook with --no-verify.
 # Enabled once per clone: git config core.hooksPath tools/githooks   (test/flags_test.js checks it)
 root=$(git rev-parse --show-toplevel) || exit 1
@@ -11,6 +11,14 @@ for f in "$root"/\]*; do
 	head -n 1 "$f" >&2
 	blocked=1
 done
+# select.js INSERT holds possible duplicate units here for review (agents may edit it): insert or delete them first
+pending_msg=""
+if [ -e "$root/pending_confirmation.txt" ]; then
+	echo "commit blocked by pending_confirmation.txt: select.js INSERT held back possible duplicate units." >&2
+	echo "Delete the real duplicates in it, then run node select.js INSERT FROMFILE pending_confirmation.txt --force (it removes the file)." >&2
+	pending_msg=1
+	blocked=1
+fi
 staged=$(git diff --cached --name-only | grep -E '(^|/)\]' || true)
 if [ -n "$staged" ]; then
 	echo "commit blocked: flag files are staged (never commit them):" >&2
@@ -18,7 +26,7 @@ if [ -n "$staged" ]; then
 	blocked=1
 fi
 if [ "$blocked" -ne 0 ]; then
-	echo "Resolve with: node tools/flags.js resolve" >&2
+	[ -n "$pending_msg" ] || echo "Resolve with: node tools/flags.js resolve" >&2
 	exit 1
 fi
 exit 0

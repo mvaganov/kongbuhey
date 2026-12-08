@@ -85,6 +85,10 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 		fs.writeFileSync(path.join(repo, 'b.txt'), 'b'); git(repo, 'add', 'b.txt');
 		const r = git(repo, 'commit', '-qm', 'b');
 		assert(r.status !== 0 && /blocked by flag file \]x\.txt/.test(r.stderr), 'a flag file in the root blocks the commit and the hook names it', r.stderr);
+		fs.rmSync(path.join(repo, ']x.txt'));
+		fs.writeFileSync(path.join(repo, 'pending_confirmation.txt'), '[]\n');
+		const rp = git(repo, 'commit', '-qm', 'b');
+		assert(rp.status !== 0 && /blocked by pending_confirmation\.txt/.test(rp.stderr), 'pending_confirmation.txt (select.js INSERT duplicates) in the root blocks the commit', rp.stderr);
 	} else console.log('  [SKIP] hook run (git or sh missing)');
 	fs.rmSync(repo, { recursive: true, force: true });
 	// The real checkout must use the hook (skipped in test copies without .git, e.g. /tmp/kb).

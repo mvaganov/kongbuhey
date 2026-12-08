@@ -27,7 +27,11 @@ COMMANDS:
   COUNT [WHERE <cond>]                      Count matching rows (returns single int)
   UPDATE [cols...] FROMFILE <file>          Update matching rows by Id (or Korean)
   UPDATE [KR_EN_languageUnits] SET <col>=<val> [WHERE <cond>]
-  INSERT FROMFILE <file> [--source <tag>]   Insert units (JSON/TSV). Provide explicit Id to avoid collisions!
+  INSERT FROMFILE <file> [--source <tag>] [--force]   Insert units (JSON/TSV); each gets the next free Id (a differing Id is reported). A unit whose
+                                            Korean nearly matches an existing one (parentheticals, spaces, ~/- ignored) is held
+                                            in pending_confirmation.txt (the rest are inserted; exit 1; commits are blocked while
+                                            it exists). Remove the real duplicates there, then INSERT FROMFILE that file --force
+                                            (skips the check and deletes the file).
   INSERT INTO KR_EN_languageUnits (<cols>) VALUES (<vals>)
   DELETE FROM KR_EN_languageUnits WHERE <cond>
   ADD <col> <defaultVal> (FIRST|LAST|AFTER <c>|BEFORE <c>)   Alter schema & rows
@@ -40,6 +44,7 @@ OPTIONS:
   --summary [n]        Truncate large results after n rows (default: 5) with a '... [{n} more rows truncated]' suffix
   --strict             Fail fast with error on semantic diversity warnings or unregistered tags
   --dry-run            Preview changes without modifying data.js
+  --force              INSERT: skip the near-duplicate check (for a reviewed pending_confirmation.txt)
   --no-samples         After INSERT, skip the 3 generated sample sentences per new unit (tools/new_unit_samples.js)
   -v, --verbose        Include detailed operation messages (quiet by default on mutations)
   --data <path>        Custom data file (default: ./data.js)
@@ -1440,6 +1445,29 @@ function writeDataFile(modifiedLines, filePath = DATA_FILE_PATH) {
 }
 
 // --- UPDATE Execution ---
+// --- INSERT duplicate guard ---
+// A new unit whose Korean matches an existing one (or another row of the same batch) after dropping parentheticals,
+// spaces and the ~ / - affix marks (서비스센터 = 서비스 센터, 에 (time) = 에, ~(으)ㄹ게요 = ㄹ게요) is held back for review
+// instead of inserted. Held rows go to pending_confirmation.txt in the repo root (JSON, the INSERT FROMFILE format, each with a
+// "_possibleDuplicateOf" note that INSERT ignores); delete the real duplicates there, then INSERT FROMFILE it with --force, which
+// deletes it (the pre-commit hook blocks commits while it exists).
+const PENDING_CONFIRMATION_PATH = path.join(__dirname, 'pending_confirmation.txt');   // repo root: visible, gitignored, blocks commits (pre-commit hook)
+function duplicateKey(korean) {
+	return String(korean || '').replace(/\([^)]*\)/g, '').replace(/[\s~\-·.]/g, '');
+}
+function makeDuplicateIndex(units, D) {
+	const byKey = new Map();
+	const add = (korean, label) => { const k = duplicateKey(korean); if (!k) return; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k).push(label); };
+	for (const u of units) add(u[D.Korean], `${u[D.Id]} ${u[D.Korean]} (${u[D.English]})`);
+	return { find: korean => byKey.get(duplicateKey(korean)) || [], add };
+}
+function writePendingConfirmation(pending, options) {
+	const file = options.pendingPath || PENDING_CONFIRMATION_PATH;
+	fs.mkdirSync(path.dirname(file), { recursive: true });
+	fs.writeFileSync(file, JSON.stringify(pending, null, 1) + '\n');
+	return file;
+}
+
 function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(options.dataFile || DATA_FILE_PATH);
 	const records = parseInputFile(inputFile, explicitCols);
@@ -1456,14 +1484,26 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 	let insertedCount = 0;
 	const insertedUnits = [];
 	const updatedIds = [];
+	// INSERT FROMFILE (options.insertMode) only inserts: an Id that exists is an error, a Korean match is a possible duplicate.
+	const dupIndex = options.insertMode && !options.force ? makeDuplicateIndex(KR_EN_languageUnits, DATA_SCHEMA) : null;
+	const pending = [];
+	const renumbered = [];
 
 	records.forEach(rec => {
-		// Find unit: primary key is Id, fallback is Korean
+		// Find unit: primary key is Id, fallback is Korean (UPDATE only)
 		let targetId = -1;
 		if (rec.Id !== undefined && rec.Id !== null && rec.Id !== "" && !isNaN(rec.Id)) {
 			targetId = parseInt(rec.Id, 10);
-		} else if (rec.Korean) {
+			if (options.insertMode && targetId >= 0 && targetId < unitIndices.length) {
+				throw new Error(`INSERT: Id ${targetId} already exists (${KR_EN_languageUnits[targetId][DATA_SCHEMA.Korean]}); use UPDATE to change it, or give the next free Id (${unitIndices.length})`);
+			}
+		} else if (rec.Korean && !options.insertMode) {
 			targetId = KR_EN_languageUnits.findIndex(u => u[DATA_SCHEMA.Korean] === rec.Korean);
+		}
+		if (dupIndex && rec.Korean && !(rec.comment || rec._comment || rec.Comment)) {
+			const matches = dupIndex.find(rec.Korean);
+			if (matches.length) { const { Id: _heldId, ...held } = rec; pending.push({ ...held, _possibleDuplicateOf: matches }); return; }   // its Id is reassigned on --force
+			dupIndex.add(rec.Korean, `${rec.Id !== undefined ? rec.Id : 'new'} ${rec.Korean} (${rec.English || ''}, same batch)`);
 		}
 
 		if (targetId >= 0 && targetId < unitIndices.length) {
@@ -1507,7 +1547,10 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 				? rec.Source.trim()
 				: (options.source || (rec.Source && rec.Source.trim()) || defaultSource);
 
-			const newUnit = buildUnitFromRecord(rec, resolvedSource, unitIndices.length + insertedCount, SCHEMA_COLUMNS);
+			// Ids stay sequential: an INSERT gives each row the next free Id, so a held-back duplicate leaves no gap
+			const nextId = unitIndices.length + insertedCount;
+			if (options.insertMode && rec.Id !== undefined && rec.Id !== null && rec.Id !== "" && Number(rec.Id) !== nextId) renumbered.push(`${rec.Korean} ${rec.Id}->${nextId}`);
+			const newUnit = buildUnitFromRecord(options.insertMode ? { ...rec, Id: nextId } : rec, resolvedSource, nextId, SCHEMA_COLUMNS);
 			validateLanguageUnitSemanticSelection(newUnit, KR_EN_languageUnits, DATA_SCHEMA, options);
 
 			// Find closing `];`
@@ -1544,8 +1587,18 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 		writeDataFile(lines, dataPath);
 	}
 	if (insertedUnits.length) require('./tools/only_expansion.js').afterInsert(insertedUnits, KR_EN_languageUnits, DATA_SCHEMA, options);
+	const pendingFile = pending.length && !options.dryRun ? writePendingConfirmation(pending, options) : null;
+	// The reviewed pending file, inserted with --force, has done its job: remove it so commits are no longer blocked
+	let pendingCleared = false;
+	if (options.insertMode && options.force && !options.dryRun && path.resolve(inputFile) === path.resolve(options.pendingPath || PENDING_CONFIRMATION_PATH)) {
+		try { fs.rmSync(inputFile); pendingCleared = true; } catch (_) { /* reported below: delete it by hand */ }
+	}
 
 	return {
+		pending,
+		pendingFile,
+		pendingCleared,
+		renumbered,
 		updated: updatedCount,
 		inserted: insertedCount,
 		updatedIds,
@@ -1656,7 +1709,7 @@ function executeInsert(insertStr, options = {}) {
 		const file = fromFileMatch[1];
 		let cols = q.substring(0, fromFileMatch.index).trim();
 		cols = cols.replace(/[()]/g, '').split(',').map(c => c.trim()).filter(Boolean);
-		return executeUpdateFromFile(file, cols, options);
+		return executeUpdateFromFile(file, cols, { ...options, insertMode: true });
 	}
 
 	// Parse (cols) VALUES (vals)
@@ -1708,6 +1761,14 @@ function executeInsert(insertStr, options = {}) {
 		? record.Source.trim()
 		: (options.source || (record.Source && record.Source.trim()) || defaultSource);
 
+	if (!options.force && record.Korean) {
+		const { KR_EN_languageUnits: units, DATA_SCHEMA: D } = loadData(dataPath);
+		const matches = makeDuplicateIndex(units, D).find(record.Korean);
+		if (matches.length) {
+			const pending = [{ ...record, _possibleDuplicateOf: matches }];
+			return { inserted: 0, insertedIds: [], pending, pendingFile: options.dryRun ? null : writePendingConfirmation(pending, options), dryRun: !!options.dryRun };
+		}
+	}
 	const newUnit = buildUnitFromRecord(record, resolvedSource, unitIndices.length, SCHEMA_COLUMNS);
 	validateLanguageUnitSemanticSelection(newUnit, null, SCHEMA_COLUMNS, options);
 
@@ -2047,6 +2108,7 @@ function runCli() {
 	// Extract options
 	let format = null;
 	let dryRun = false;
+	let force = false;
 	let dataFile = DATA_FILE_PATH;
 	let source = null;
 	let summary = null;
@@ -2082,6 +2144,8 @@ function runCli() {
 			format = rawArgs[++i];
 		} else if (arg === '--dry-run') {
 			dryRun = true;
+		} else if (arg === '--force') {
+			force = true;
 		} else if (arg === '--no-samples') {
 			samples = false;
 		} else if (arg === '--data' && i + 1 < rawArgs.length) {
@@ -2121,7 +2185,7 @@ function runCli() {
 	}
 
 	try {
-		const result = execute(commandStr, { format, dryRun, dataFile, source, summary, verbose, locate });
+		const result = execute(commandStr, { format, dryRun, dataFile, source, summary, verbose, locate, force });
 		if (result.results !== undefined) {
 			// SELECT output
 			console.log(formatResults(result.results, result.format, summary));
@@ -2148,6 +2212,17 @@ function runCli() {
 		const newIds = result.insertedIds || [];
 		if (samples && !result.dryRun && newIds.length && path.resolve(dataFile) === path.resolve(__dirname, 'data', 'data.js')) {
 			require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'tools', 'new_unit_samples.js'), ...newIds.map(String)], { stdio: 'inherit' });
+		}
+		if (result.pendingCleared) console.log('pending_confirmation.txt inserted and removed.');
+		else if (force && result.inserted !== undefined && /pending_confirmation\.txt$/.test(commandStr) && fs.existsSync(PENDING_CONFIRMATION_PATH)) console.error('Note: could not delete pending_confirmation.txt; delete it by hand (it blocks commits).');
+		if (result.renumbered && result.renumbered.length) console.error(`Note: Ids renumbered to stay sequential: ${result.renumbered.join(', ')}`);
+		if (result.pending && result.pending.length) {
+			// Possible duplicates were held back (the rest of the batch was inserted): exit non-zero so it is noticed.
+			const where = result.pendingFile ? path.relative(process.cwd(), result.pendingFile) || result.pendingFile : '(dry run: not written)';
+			console.error(`Error: ${result.pending.length} potential duplicate(s) were not added; they are in ${where}:`);
+			for (const p of result.pending) console.error(`  ${p.Id !== undefined ? '#' + p.Id + ' ' : ''}${p.Korean} (${p.English || ''})  ~  ${p._possibleDuplicateOf.join('; ')}`);
+			console.error(`Delete the real duplicates from that file, then: node select.js INSERT FROMFILE ${where} --force (it blocks commits until then)`);
+			process.exit(1);
 		}
 		if (result.deleted !== undefined) {
 			// DELETE output
