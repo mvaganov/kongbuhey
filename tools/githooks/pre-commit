@@ -1,6 +1,6 @@
 #!/bin/sh
 # Kongbuhey pre-commit hook: refuses to commit while a flag file (a name starting with "]") or pending_confirmation.txt exists in
-# the repo root, or when a flag file is staged anywhere. Project tooling writes flags to say what must happen before the next commit; line 1 of each says why.
+# the repo root, or when a flag file or unfinished_work.txt is staged. Project tooling writes flags to say what must happen before the next commit; line 1 of each says why.
 # See and resolve them with: node tools/flags.js resolve      Never bypass this hook with --no-verify.
 # Enabled once per clone: git config core.hooksPath tools/githooks   (test/flags_test.js checks it)
 root=$(git rev-parse --show-toplevel) || exit 1
@@ -16,6 +16,12 @@ pending_msg=""
 if [ -e "$root/pending_confirmation.txt" ]; then
 	echo "commit blocked by pending_confirmation.txt: select.js INSERT held back possible duplicate units." >&2
 	echo "Delete the real duplicates in it, then run node select.js INSERT FROMFILE pending_confirmation.txt --force (it removes the file)." >&2
+	pending_msg=1
+	blocked=1
+fi
+# unfinished_work.txt (tools/expeditor.js) stays untracked on purpose: visible in git status, never committed
+if git diff --cached --name-only | grep -qx 'unfinished_work.txt'; then
+	echo "commit blocked: unfinished_work.txt is staged; it is never committed (git restore --staged unfinished_work.txt)." >&2
 	pending_msg=1
 	blocked=1
 fi

@@ -137,6 +137,12 @@ function flagsWrittenLines() {
 	return Object.keys(now).filter(f => f !== Checks.FLAG && now[f] !== flagBefore[f]).map(f => `flag file written: review '${f}' before committing (${now[f].split('\n')[0].replace(/^\S+\s+/, '')})`);
 }
 
+// Soft tier (tools/expeditor.js): unfinished_work.txt in the repo root lists non-blocking work; refreshed at the end of every run.
+let lastLintWarnings;
+function expeditorLine() {
+	try { const E = require('./tools/expeditor.js'); return E.summaryLine(E.run({ repo: flagRepo, lintWarnings: lastLintWarnings })); } catch (err) { return `(expeditor failed: ${err.message})`; }
+}
+
 function failFast(stageName, errorDetail) {
 	console.error(`\n======================================================`);
 	console.error(`[FAIL FAST] Test Suite Failed at: ${stageName}`);
@@ -144,6 +150,7 @@ function failFast(stageName, errorDetail) {
 	console.error(`======================================================`);
 	console.error(errorDetail);
 	for (const l of flagsWrittenLines()) console.error(`\n>>> ${l}`);
+	console.error(`\n${expeditorLine()}`);
 	console.error(`\nExecution aborted immediately to prevent cascading issues.`);
 	process.exit(1);
 }
@@ -176,6 +183,7 @@ function runTests(options = {}) {
 	try {
 		// 1. ESLint: undefined globals, unused code, browser purity (no fs/path in korean/core + korean/analyzer), big-file warnings
 		const lint = runEslint();
+		if (!lint.skipped) lastLintWarnings = lint.warnings;
 
 		// 3. Foreign Key & Grammar Part-of-Speech Verification
 		delete require.cache[DATA_PATH];
@@ -614,6 +622,7 @@ function runTests(options = {}) {
 	console.log(`------------------------------------------------------`);
 	console.log(`OVERALL STATUS: ALL 7 STAGES PASSED${stampNote} (Duration: ${elapsedSec}s)${sweepNote}`);
 	for (const l of flagsWrittenLines()) console.log(`>>> ${l}`);
+	console.log(expeditorLine());
 	console.log(`======================================================\n`);
 	// Units added since the last commit: show how the generator uses them (report only, never fails the run).
 	if (options.samples !== false) {

@@ -89,6 +89,12 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 		fs.writeFileSync(path.join(repo, 'pending_confirmation.txt'), '[]\n');
 		const rp = git(repo, 'commit', '-qm', 'b');
 		assert(rp.status !== 0 && /blocked by pending_confirmation\.txt/.test(rp.stderr), 'pending_confirmation.txt (select.js INSERT duplicates) in the root blocks the commit', rp.stderr);
+		fs.rmSync(path.join(repo, 'pending_confirmation.txt'));
+		fs.writeFileSync(path.join(repo, 'unfinished_work.txt'), 'x\n');
+		assert(git(repo, 'commit', '-qm', 'b').status === 0, 'an untracked unfinished_work.txt does not block a commit');
+		git(repo, 'add', 'unfinished_work.txt');
+		const ru = git(repo, 'commit', '-qm', 'c');
+		assert(ru.status !== 0 && /unfinished_work\.txt is staged/.test(ru.stderr), 'a staged unfinished_work.txt (tools/expeditor.js) blocks the commit', ru.stderr);
 	} else console.log('  [SKIP] hook run (git or sh missing)');
 	fs.rmSync(repo, { recursive: true, force: true });
 	// The real checkout must use the hook (skipped in test copies without .git, e.g. /tmp/kb).
@@ -96,6 +102,24 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 		const v = git(ROOT, 'config', '--get', 'core.hooksPath');
 		assert(v.stdout.trim() === 'tools/githooks', 'this clone runs tools/githooks (run: git config core.hooksPath tools/githooks)', v.stdout.trim() || '(unset)');
 	}
+}
+
+// 3b. The soft tier (tools/expeditor.js): unfinished_work.txt lists the sources with work, as size buckets, and is rewritten
+// only when its text changes (so it does not churn); an empty repo has nothing unfinished.
+{
+	const E = require('../tools/expeditor.js');
+	const repo = tmp();
+	fs.mkdirSync(path.join(repo, 'test'));
+	fs.writeFileSync(path.join(repo, 'test', 'golden_sentences.json'), JSON.stringify({ fixtures: [{ status: 'open' }, { status: 'open', confidence: 'unsure' }, { status: 'fixed' }] }));
+	const a = E.run({ repo, lintWarnings: 150, today: '2026-01-01' });
+	const text = fs.readFileSync(path.join(repo, E.FILE_NAME), 'utf8');
+	assert(a.changed && /\[2-5\] golden fixtures with status "open"/.test(text) && /\[1\] slot fixtures marked "unsure"/.test(text) && /\[over 100\] ESLint/.test(text) && /since 2026-01-01/.test(text),
+		'expeditor lists each source with work as a size bucket and its first-seen date', text);
+	const b = E.run({ repo, lintWarnings: 160, today: '2026-02-01' });
+	assert(!b.changed && fs.readFileSync(path.join(repo, E.FILE_NAME), 'utf8') === text, 'a count change inside the same bucket leaves unfinished_work.txt untouched (first-seen date kept)');
+	const empty = tmp();
+	assert(/Nothing unfinished/.test(E.run({ repo: empty, lintWarnings: 0 }).text), 'with no work, unfinished_work.txt says nothing is unfinished');
+	for (const d of [repo, empty]) fs.rmSync(d, { recursive: true, force: true });
 }
 
 // 4. Only tools/flags.js builds flag files. A write call or a path built from a flag name (a `]x` literal, FLAG, BATCH_FLAG,

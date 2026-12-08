@@ -29,6 +29,9 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
   - *Adding:* new flag-producing checks or actions need the owner's agreement; propose one when a rule keeps being forgotten.
 - `pending_confirmation.txt` (repo root, gitignored) holds units `select.js INSERT` refused as possible duplicates; it blocks commits
   too, but unlike a flag file it is meant to be edited: delete the real duplicates, then `node select.js INSERT FROMFILE pending_confirmation.txt --force` (removes it).
+- `unfinished_work.txt` (repo root, written by `tools/expeditor.js` at the end of every `node test.js`): the soft tier, non-blocking work
+  (review queues, open fixtures, lint backlog). Never commit it (the hook refuses it staged) and never gitignore it: it stays visible
+  in `git status` on purpose. When finishing a task, read it and offer one quick item in the Workflow note.
 - `node test.js --only sweep,bench`: just the named slower checks (`tools/checks.js`: sweep, browser, bench, cli, sim); every run
   notes which are due from what changed (that is `]test_full.txt`).
 - `node test.js --full`: adds the every-unit generation sweep (~20 s), the jsdom browser load test (slow on some disks), the CLI `--help` check (~2 s) and the generation bench (~10 s); the fc2 UI playthrough already runs by default.
@@ -64,6 +67,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/tatoeba_prefilter.js`: deterministic Tatoeba candidate filter.
 - `tools/merge_units.js`: merge duplicate language units.
 - `tools/stamp.js`: fc2 build stamp.
+- `tools/expeditor.js`: refreshes `unfinished_work.txt` (`--lint` fresh warning count, `--print` writes nothing).
 - `local/how_to_*.md` (private, untracked): step-by-step guides for this project's untracked workflows (e.g. ingesting a book chapter); check there first.
 - `tools/new_unit_samples.js`: 3 sample sentences per new unit; printed by `select.js` INSERT and `test.js` (units not in HEAD), off with `--no-samples`.
 - `tools/save_inspect.js`: fc2 save file (Backup / restore text) questions; `gen` replays the game's sentence generation.
