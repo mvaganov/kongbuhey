@@ -97,7 +97,9 @@ can be used in the sentence quiz. Sonnet does the drafting. Then:
    yet, so tags/rule-add/fixture/done write the real files; its data invariants are checked in golden_sentences_test), `tools/text_analyzer.js`
    `--add-verified`), `tools/merge_units.js` (needs a data-file option first; it writes the real files today), `data/homonyms.js update`,
    `ingest.js`, `tools/triage_flags.js`. Same pattern: write the test, then make it fail on a known bug before trusting it.
-7. Stretch, paused 2026-11-15: Tatoeba sentences (structures differ too much from the class). Status in `docs/tatoeba_selection_plan.md`.
+7. Test-suite refactor (owner request 2026-12-09, not started): suites should run just by being in `test/` instead of being listed
+   in `test.js`. Design, risks and step-by-step migration with before/after checks: `docs/test_suite_refactor.md`.
+8. Stretch, paused 2026-11-15: Tatoeba sentences (structures differ too much from the class). Status in `docs/tatoeba_selection_plan.md`.
 
 ## Decisions
 - Keep the free AST generator (`korean/generation/unit_sentence_generator.js`); its large functions may be replaced, refactored or deleted

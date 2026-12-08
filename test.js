@@ -16,14 +16,9 @@ const { K } = (typeof require !== 'undefined') ? require('./data/constants.js') 
 /**
  * test.js - Unified Test Runner for Kongbuhey
  *
- * Executes the complete validation pipeline with FAIL-FAST behavior:
- *   [0/7] Code Quality & Static Hygiene (ESLint: undefined globals / unused code / browser purity; FK integrity, 0 magic IDs)
- *   [1/7] Schema & Data Integrity       (data.js: sequential IDs, column lengths, valid JSON vectors)
- *   [2/7] Schema Taxonomy Sync          (schema_analysis.js: taxonomy validity & cache freshness)
- *   [3/7] Homonym Dictionary Sync       (homonyms.js: 0 broken phonetic links, vocabulary coverage)
- *   [4/7] Generation smoke test         (exhaustive.js, fixed seed: sample by default, every unit with --full)
- *   [5/7] Text Analyzer Passage Check   (text_analyzer.js: 0 gaps on ingested study texts)
- *   [6/7] Semantic Rules & Honorifics   (collocation, particle concord, honorific suppletion suites)
+ * Executes the complete validation pipeline with FAIL-FAST behavior, in the stages listed in STAGES below; what each stage
+ * checks is in printHelp() (`node test.js --help`), the one place it is described. Stages 0-5 are inline checks of the data
+ * and generator; stages 6-8 run the test/ suites, each registered in the runSuiteStage() call of its stage.
  *
  * Usage:
  *   node test.js                 # Fast default (about a minute): lint + data + sampled generation + suites
@@ -45,14 +40,24 @@ function printHelp() {
 USAGE:
   node test.js [source] [options]
 
-VALIDATION STAGES (Fails fast on any error):
-  [0/7] Code Quality & Static Hygiene ESLint (no-undef, unused code, browser purity, big-file warnings), FK integrity, 0 magic IDs
-  [1/7] Schema & Data Integrity     Validates 12-col schema, sequential IDs (0..N-1), valid POS, priority scores (1-5), nouns have tags, JSON vectors
-  [2/7] Schema Taxonomy Sync        Verifies schema_summary.json freshness against data.js (auto-syncs if needed)
-  [3/7] Homonym Dictionary Sync     Verifies HOMONYMS token count and ensures 0 broken phonetic (_neighbor) links
-  [4/7] Exhaustive Generation Check Runs exhaustive.js in isolated subprocess: 100% unit coverage, 0 morphology/LUT errors
-  [5/7] Text Analyzer Passage Check Regression check on ingested study texts (studytext12, studytext21): 0 curriculum gaps
-  [6/7] Semantic & Honorific Concord Validates verb-noun collocations, case particle specialization, and honorific concord
+VALIDATION STAGES (fails fast on the first error):
+  [0/9] Code Quality & Static Hygiene  ESLint (errors fail, warnings are counted), particle/suffix foreign keys, no magic unit
+                                       ids or new Hangul literals in engine code, no trailing whitespace in data.js
+  [1/9] Schema & Data Integrity        data.js rows: sequential IDs (0..N-1), Korean and English present, valid POS and
+                                       PriorityScore, nouns have tags, SemanticData objects, merged aliases not referenced
+  [2/9] Schema Taxonomy & Tag Hygiene  schema_summary.json valid; no ghost tag specs, unregistered or mis-cased selection
+                                       tags, or starved candidate pools
+  [3/9] Homonym Dictionary Sync        homonyms.js loads, has > 2,000 tokens and 0 broken confusable links
+  [4/9] Generation Smoke               tools/exhaustive.js, seed 1, on fixed id ranges (--full: every unit, "Generation
+                                       Sweep"): 0 morphology/validation errors; a crash test, not a correctness oracle
+  [5/9] Text Analyzer Passage Check    every ingested study text (INGESTED_STUDY_TEXTS, local/studytexts.js): 0 curriculum gaps
+  [6/9] Language Engine Suites         concord F1-F11, semantic sets, pronunciation, English transliteration, analyzer
+                                       modules, golden sentence fixtures
+  [7/9] App & Page Suites              webapp/flashcards page load (jsdom with --full), fc2 rules/wiring/UI/trace/simulator,
+                                       flashcard decks, listen_practice, spreadsheet UI
+  [8/9] Repo Tooling Suites            flag files and pre-commit hook, content hygiene, select.js API; with --full also the
+                                       CLI --help check and the generation bench
+  Each suite in 6-8 must exit 0 and report its assertion count (test/suite_summary.js).
 
 OPTIONS:
   <source>             Target curriculum source (e.g. studytext21, class2012) for scoped validation
@@ -157,6 +162,55 @@ function failFast(stageName, errorDetail) {
 
 const { suiteAssertionCount } = require('./test/suite_summary.js');
 
+// Stage names, in run order: the progress lines, failure headers and the final "ALL N STAGES PASSED" come from this list.
+const STAGES = [
+	'Code Quality & Static Hygiene',
+	'Schema & Data Integrity',
+	'Schema Taxonomy & Tag Hygiene',
+	'Homonym Dictionary Sync',
+	'Generation Smoke',             // "Generation Sweep" with --full
+	'Text Analyzer Passage Check',
+	'Language Engine Suites',
+	'App & Page Suites',
+	'Repo Tooling Suites'
+];
+const stageLine = (n, name = STAGES[n]) => `[${n}/${STAGES.length}] ${name} `.padEnd(41, '.') + ' ';
+
+/**
+ * Stages 6-8: run each suite as a child process, in order, failing fast. A suite must exit 0, report its assertion count
+ * (test/suite_summary.js) and not print a non-zero "FAILED:" total. Prints the PASS line, then the suites that took >= 1 s.
+ */
+function runSuiteStage(n, suites) {
+	const stage = `Stage ${n} (${STAGES[n]})`;
+	process.stdout.write(stageLine(n));
+	const child_process = require('child_process');
+	let totalAssertions = 0;
+	const timings = [], echoed = [];
+	for (const s of suites) {
+		const t0 = Date.now();
+		let out;
+		try {
+			out = child_process.execFileSync(process.execPath, [s.path, ...(s.args || [])], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+		} catch (err) {
+			failFast(`${stage}: ${s.name}`, [err.stdout, err.stderr].filter(Boolean).join('\n') || err.message);   // both streams: suites print [FAIL] lines to stderr
+		}
+		timings.push({ name: s.name, ms: Date.now() - t0 });
+		if (s.echo) echoed.push(...out.split('\n').filter(l => s.echo.test(l)));   // e.g. the bench's timing table
+		// A suite must report its assertions: one that exits 0 without running them (vs_tune printed its help when a test
+		// required it, 2026-12-06, and 540 assertions silently stopped) fails here instead of passing.
+		const count = suiteAssertionCount(out);
+		if (!(count > 0)) failFast(`${stage}: ${s.name}`, `${path.relative(__dirname, s.path)} exited 0 but reported no assertions (it must print "TOTAL TESTS: N", "TOTAL: N", "RESULTS: x/N", "N passed" or [PASS] lines). Did it exit before its tests?\n--- output ---\n${out.slice(-1500)}`);
+		totalAssertions += count;
+		if (out.includes("FAILED:      ") && !out.includes("FAILED:      0")) failFast(`${stage}: ${s.name}`, out);
+	}
+	console.log(`[ PASS ] (${suites.length} suites, ${totalAssertions.toLocaleString()} assertions passed)`);
+	// Name the suites that cost real time (>= 1 s), slowest first, so a long run says where it went.
+	const slow = timings.filter(t => t.ms >= 1000).sort((a, b) => b.ms - a.ms), rest = timings.length - slow.length;
+	for (const t of slow) console.log(`        ${t.name.padEnd(46, '.')} ${(t.ms / 1000).toFixed(1)}s`);
+	if (slow.length && rest) console.log(`        (${rest} other suite${rest === 1 ? '' : 's'} under 1 s)`);
+	if (echoed.length) { console.log('        Generation bench (ms; "was" = tools/bench_generation.js baseline):'); for (const l of echoed.filter(l => !/\[PASS\]/.test(l))) console.log('      ' + l); }
+}
+
 function runTests(options = {}) {
 	const targetSource = options.targetSource || null;
 	const verbose = options.verbose || false;
@@ -177,9 +231,9 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [0/7] Code Quality & Static Hygiene
+	// [0/9] Code Quality & Static Hygiene
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[0/7] Code Quality & Static Hygiene ...... `);
+	process.stdout.write(stageLine(0));
 	try {
 		// 1. ESLint: undefined globals, unused code, browser purity (no fs/path in korean/core + korean/analyzer), big-file warnings
 		const lint = runEslint();
@@ -262,9 +316,9 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [1/7] Schema & Data Integrity
+	// [1/9] Schema & Data Integrity
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[1/7] Schema & Data Integrity ............ `);
+	process.stdout.write(stageLine(1));
 	try {
 		delete require.cache[DATA_PATH];
 		const { KR_EN_languageUnits, DATA_SCHEMA } = require(DATA_PATH);
@@ -367,9 +421,9 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [2/7] Schema Taxonomy & Tag Hygiene
+	// [2/9] Schema Taxonomy & Tag Hygiene
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[2/7] Schema Taxonomy & Tag Hygiene ...... `);
+	process.stdout.write(stageLine(2));
 	try {
 		delete require.cache[SCHEMA_ANALYSIS_PATH];
 		const schemaAnalysis = require(SCHEMA_ANALYSIS_PATH);
@@ -434,9 +488,9 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [3/7] Homonym Dictionary Sync
+	// [3/9] Homonym Dictionary Sync
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[3/7] Homonym Dictionary Sync ............ `);
+	process.stdout.write(stageLine(3));
 	try {
 		delete require.cache[HOMONYMS_PATH];
 		const { HOMONYMS } = require(HOMONYMS_PATH);
@@ -468,9 +522,9 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [4/7] Exhaustive Generation & Morphology Verification
+	// [4/9] Exhaustive Generation & Morphology Verification
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[4/7] Generation ${full ? 'Sweep (all units)' : 'Smoke (sample)'} ........ `);
+	process.stdout.write(stageLine(4, full ? 'Generation Sweep (all units)' : 'Generation Smoke (sample)'));
 	try {
 		const child_process = require('child_process');
 		// Fixed seed => deterministic runs. This is a crash/morphology smoke test, NOT a correctness oracle:
@@ -500,9 +554,9 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [5/7] Text Analyzer Study Text Check
+	// [5/9] Text Analyzer Study Text Check
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[5/7] Text Analyzer Passage Check ........ `);
+	process.stdout.write(stageLine(5));
 	if (!fs.existsSync(STUDYTEXTS_PATH)) {
 		console.log(`[ SKIP ] (studytexts.js not present: textbook-derived content is local-only and gitignored)`);
 	} else try {
@@ -540,73 +594,50 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [6/7] Semantic Rules, Particle & Honorific Concord Check
+	// [6-8] Test suites (test/*.js), one child process each, in list order. Each suite file is registered in exactly one
+	// stage below; a new suite goes into the stage that matches what it tests.
 	// -----------------------------------------------------------------------------
-	process.stdout.write(`[6/7] Semantic & Honorific Concord ....... `);
-	try {
-		const child_process = require('child_process');
-		const suiteScripts = [
-			{ name: "Collocations (F1, F2)", path: path.resolve(__dirname, 'test', 'collocation_test.js') },
-			{ name: "Case Particles (F3)", path: path.resolve(__dirname, 'test', 'particle_concord_test.js') },
-			{ name: "Honorifics (F4)", path: path.resolve(__dirname, 'test', 'honorific_concord_test.js') },
-			{ name: "Temporal Concord (F5)", path: path.resolve(__dirname, 'test', 'temporal_concord_test.js') },
-			{ name: "Classifier Concord (F6)", path: path.resolve(__dirname, 'test', 'counter_concord_test.js') },
-			{ name: "Spatial & Deictic Concord (F7)", path: path.resolve(__dirname, 'test', 'spatial_concord_test.js') },
-			{ name: "Mood & Negation Concord (F8)", path: path.resolve(__dirname, 'test', 'grammar_mood_test.js') },
-			{ name: "Adverbial Concord (F9)", path: path.resolve(__dirname, 'test', 'adverb_test.js') },
-			{ name: "Clausal Connective Concord (F11)", path: path.resolve(__dirname, 'test', 'clausal_connective_test.js') },
-			{ name: "Dynamic Semantic Sets", path: path.resolve(__dirname, 'test', 'dynamic_semantic_sets_test.js') },
-			{ name: "Pronunciation Exceptions", path: path.resolve(__dirname, 'test', 'pronunciation_exceptions_test.js') },
-			{ name: "English Phonemes Transliteration", path: path.resolve(__dirname, 'test', 'english_phonemes_test.js') },
-			{ name: "Text Analyzer Modular Subsystem", path: path.resolve(__dirname, 'test', 'analyzer_modular_test.js') },
-			{ name: "Browser Load (index.html)", path: path.resolve(__dirname, 'test', 'browser_load_test.js'), args: full ? [] : ['--static'] },
-			{ name: "fc2 Game Rules", path: path.resolve(__dirname, 'test', 'fc2_game_test.js') },
-			{ name: "fc2 Page Wiring", path: path.resolve(__dirname, 'test', 'fc2_pages_test.js') },
-			{ name: "fc2 UI (jsdom playthrough)", path: path.resolve(__dirname, 'test', 'fc2_ui_test.js') },
-			{ name: "fc2 effect trace (golden)", path: path.resolve(__dirname, 'test', 'fc2_trace_test.js') },
-			{ name: "fc2 headless simulator", path: path.resolve(__dirname, 'test', 'fc2_sim_test.js'), args: full ? ['--full'] : [] },
-			{ name: "Flag files, slower-check state, pre-commit hook", path: path.resolve(__dirname, 'test', 'flags_test.js') },
-			{ name: "Golden Sentences (flag + slot fixtures, tuning ledger)", path: path.resolve(__dirname, 'test', 'golden_sentences_test.js') },
-			{ name: "Content Hygiene (textbook text stays local)", path: path.resolve(__dirname, 'test', 'verified_originals_test.js') },
-			{ name: "Flashcard Deck Logic", path: path.resolve(__dirname, 'test', 'flashcard_deck_test.js') },
-			{ name: "listen_practice dictation grading", path: path.resolve(__dirname, 'test', 'listen_compare_test.js') },
-			{ name: "Spreadsheet UI & Database", path: path.resolve(__dirname, 'test', 'spreadsheet_ui_test.js') },
-			{ name: "select.js API (temp data copy)", path: path.resolve(__dirname, 'test', 'select_test.js') },
-			...(full ? [{ name: "CLI --help (fast, exit 0, no writes)", path: path.resolve(__dirname, 'test', 'cli_help_test.js') }] : []),
-			...(full ? [{ name: "Generation bench (speed + output unchanged)", path: path.resolve(__dirname, 'tools', 'bench_generation.js'), args: ['--repo', repoDir], echo: /^ {2}\S/ }] : [])
-		];
+	const suite = (name, file, extra) => Object.assign({ name, path: path.resolve(__dirname, 'test', file) }, extra);
 
-		let totalAssertions = 0;
-		const timings = [], echoed = [];
-		for (const suite of suiteScripts) {
-			const t0 = Date.now();
-			const out = child_process.execFileSync(process.execPath, [suite.path, ...(suite.args || [])], {
-				encoding: 'utf8',
-				stdio: ['pipe', 'pipe', 'pipe']
-			});
+	// [6/9] Language engine: generator concord rules, semantic sets, pronunciation, analyzer, sentence fixtures
+	runSuiteStage(6, [
+		suite("Collocations (F1, F2)", 'collocation_test.js'),
+		suite("Case Particles (F3)", 'particle_concord_test.js'),
+		suite("Honorifics (F4)", 'honorific_concord_test.js'),
+		suite("Temporal Concord (F5)", 'temporal_concord_test.js'),
+		suite("Classifier Concord (F6)", 'counter_concord_test.js'),
+		suite("Spatial & Deictic Concord (F7)", 'spatial_concord_test.js'),
+		suite("Mood & Negation Concord (F8)", 'grammar_mood_test.js'),
+		suite("Adverbial Concord (F9)", 'adverb_test.js'),
+		suite("Clausal Connective Concord (F11)", 'clausal_connective_test.js'),
+		suite("Dynamic Semantic Sets", 'dynamic_semantic_sets_test.js'),
+		suite("Pronunciation Exceptions", 'pronunciation_exceptions_test.js'),
+		suite("English Phonemes Transliteration", 'english_phonemes_test.js'),
+		suite("Text Analyzer Modular Subsystem", 'analyzer_modular_test.js'),
+		suite("Golden Sentences (flag + slot fixtures, tuning ledger)", 'golden_sentences_test.js')
+	]);
 
-			timings.push({ name: suite.name, ms: Date.now() - t0 });
-			if (suite.echo) echoed.push(...out.split('\n').filter(l => suite.echo.test(l)));   // e.g. the bench's timing table
-			// A suite must report its assertions: one that exits 0 without running them (vs_tune printed its help when a test
-			// required it, 2026-12-06, and 540 assertions silently stopped) fails here instead of passing.
-			const n = suiteAssertionCount(out);
-			if (!(n > 0)) failFast(`Stage 6 (${suite.name})`, `${path.relative(__dirname, suite.path)} exited 0 but reported no assertions (it must print "TOTAL TESTS: N", "TOTAL: N", "RESULTS: x/N", "N passed" or [PASS] lines). Did it exit before its tests?\n--- output ---\n${out.slice(-1500)}`);
-			totalAssertions += n;
+	// [7/9] Apps and pages: webapp/flashcards load, fc2 game, flashcard decks, listen_practice, spreadsheet UI
+	runSuiteStage(7, [
+		suite("Browser Load (index.html)", 'browser_load_test.js', { args: full ? [] : ['--static'] }),
+		suite("fc2 Game Rules", 'fc2_game_test.js'),
+		suite("fc2 Page Wiring", 'fc2_pages_test.js'),
+		suite("fc2 UI (jsdom playthrough)", 'fc2_ui_test.js'),
+		suite("fc2 effect trace (golden)", 'fc2_trace_test.js'),
+		suite("fc2 headless simulator", 'fc2_sim_test.js', { args: full ? ['--full'] : [] }),
+		suite("Flashcard Deck Logic", 'flashcard_deck_test.js'),
+		suite("listen_practice dictation grading", 'listen_compare_test.js'),
+		suite("Spreadsheet UI & Database", 'spreadsheet_ui_test.js')
+	]);
 
-			if (out.includes("FAILED:      ") && !out.includes("FAILED:      0")) {
-				failFast(`Stage 6 (${suite.name})`, out);
-			}
-		}
-
-		console.log(`[ PASS ] (${suiteScripts.length} suites, ${totalAssertions.toLocaleString()} assertions passed)`);
-		// Name the suites that cost real time (>= 1 s), slowest first, so a long run says where it went.
-		const slow = timings.filter(t => t.ms >= 1000).sort((a, b) => b.ms - a.ms), rest = timings.length - slow.length;
-		for (const t of slow) console.log(`        ${t.name.padEnd(46, '.')} ${(t.ms / 1000).toFixed(1)}s`);
-		if (slow.length) console.log(`        (${rest} other suites under 1 s)`);
-		if (echoed.length) { console.log('        Generation bench (ms; "was" = tools/bench_generation.js baseline):'); for (const l of echoed.filter(l => !/\[PASS\]/.test(l))) console.log('      ' + l); }
-	} catch (err) {
-		failFast("Stage 6 (Semantic & Honorific Concord)", [err.stdout, err.stderr].filter(Boolean).join('\n') || err.message);   // both streams: suites print [FAIL] lines to stderr
-	}
+	// [8/9] Repo tooling: flag files and hooks, content hygiene, select.js; with --full the CLI --help check and the bench
+	runSuiteStage(8, [
+		suite("Flag files, slower-check state, pre-commit hook", 'flags_test.js'),
+		suite("Content Hygiene (textbook text stays local)", 'verified_originals_test.js'),
+		suite("select.js API (temp data copy)", 'select_test.js'),
+		...(full ? [suite("CLI --help (fast, exit 0, no writes)", 'cli_help_test.js')] : []),
+		...(full ? [{ name: "Generation bench (speed + output unchanged)", path: path.resolve(__dirname, 'tools', 'bench_generation.js'), args: ['--repo', repoDir], echo: /^ {2}\S/ }] : [])
+	]);
 
 	// The stamp of approval: only a fully green run stamps the fc2 build (hash of everything the page loads, ?v= cache busting, version.js).
 	let stampNote = '';
@@ -621,7 +652,7 @@ function runTests(options = {}) {
 
 	const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
 	console.log(`------------------------------------------------------`);
-	console.log(`OVERALL STATUS: ALL 7 STAGES PASSED${stampNote} (Duration: ${elapsedSec}s)${sweepNote}`);
+	console.log(`OVERALL STATUS: ALL ${STAGES.length} STAGES PASSED${stampNote} (Duration: ${elapsedSec}s)${sweepNote}`);
 	for (const l of flagsWrittenLines()) console.log(`>>> ${l}`);
 	console.log(expeditorLine());
 	console.log(`======================================================\n`);

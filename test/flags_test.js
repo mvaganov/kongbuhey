@@ -144,11 +144,11 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	assert(!bad.length, 'flag files are written only through Flags.writeFlag in tools/flags.js (use it, or add a registered option to it)', '\n    ' + bad.join('\n    '));
 }
 
-{	// test.js Stage 6: a suite that reports no assertions fails (one that exits before its tests must not pass silently)
+{	// test.js stages 6-8: a suite that reports no assertions fails (one that exits before its tests must not pass silently)
 	const { suiteAssertionCount: n } = require('./suite_summary.js');
 	assert(n('TOTAL TESTS: 820') === 820 && n('TOTAL: 540  PASSED: 540') === 540 && n('RESULTS: 18/18 tests passed') === 18
 		&& n('fc2 trace: 4 passed, 0 failed') === 4 && n('  [PASS] a\n  [PASS] b') === 2, 'test.js reads every suite summary format');
-	assert(n('vs_tune.js - inspect and loosen ...\nREAD\n  list ...') === 0 && n('') === 0, 'output with no summary counts 0 assertions (Stage 6 fails it)');
+	assert(n('vs_tune.js - inspect and loosen ...\nREAD\n  list ...') === 0 && n('') === 0, 'output with no summary counts 0 assertions (test.js fails it)');
 }
 
 console.log(`flags: ${passed} passed, ${failed} failed`);

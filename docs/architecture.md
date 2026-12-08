@@ -268,7 +268,9 @@ Rules that keep them exact:
 ## 5. Quality loop and tests
 - Correctness of Korean comes from fixtures, not self-checks: "⚐ Bad sentence" flags -> `tools/triage_flags.js` -> `test/golden_sentences.json`
   (open = known bug), plus slot fixtures and gap classes from `tools/vs_tune.js`. A bug is fixed only with a fixture.
-- `node test.js` (~23 s): lint, data integrity, sampled generation, all suites (including the jsdom fc2 playthrough), then the stamp.
+- `node test.js` (~30-70 s by disk): stages 0-5 check lint, data, taxonomy, homonyms, sampled generation and passage gaps; stages 6-8
+  run the `test/` suites (language engine, apps and pages, repo tooling); then the stamp. `node test.js --help` describes each stage.
+  Suites are registered by hand in `test.js`; a refactor to discover them is planned in `docs/test_suite_refactor.md`.
   `node test.js --full` adds the every-unit sweep, the browser load test, the CLI `--help` check and the generation bench.
 - **Generation bench** (`tools/bench_generation.js`, ~10 s). Timings (module load, first use, cold/warm card, availability slices, fc2 quiz
   build in jsdom) are printed next to the baseline's and never fail: they vary by machine. What can fail is deterministic:

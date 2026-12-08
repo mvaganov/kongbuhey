@@ -1,8 +1,8 @@
 /**
- * test/suite_summary.js - read the assertion count a test suite prints (library; test.js Stage 6 fails a suite that reports 0).
+ * test/suite_summary.js - read the assertion count a test suite prints (library; test.js stages 6-8 fail a suite that reports 0).
  */
 'use strict';
-/** Assertions a Stage 6 suite reports in its output (0 when it reports none). Formats: TOTAL TESTS: N | TOTAL: N | RESULTS: x/N |
+/** Assertions a suite (test.js stages 6-8) reports in its output (0 when it reports none). Formats: TOTAL TESTS: N | TOTAL: N | RESULTS: x/N |
  * "N passed" | the count of [PASS] lines. */
 function suiteAssertionCount(out) {
 	const m = out.match(/TOTAL TESTS:\s*(\d+)/) || out.match(/TOTAL:\s*(\d+)/) || out.match(/RESULTS:\s*\d+\/(\d+)/) || out.match(/(\d+) passed/);

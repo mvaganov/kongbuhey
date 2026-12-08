@@ -1,0 +1,73 @@
+# Test-suite refactor: notes (not started)
+
+Owner request 2026-12-09: tests should run just by being in `test/`. This is a plan to review before doing it, not a decision.
+The risk is regressions in the test harness itself, which nothing else checks, so every step below has a before/after comparison.
+
+## How it works today (2026-12-09)
+- `test.js` (~720 lines) runs stages 0-8, fail-fast. Stages 0-5 are inline checks (lint, data, taxonomy, homonyms, generation
+  smoke, passage gaps). Stages 6-8 run the `test/*_test.js` suites as child processes from three hand-written lists in
+  `runSuiteStage()` calls: language engine (14 suites), apps and pages (9), repo tooling (3, plus 2 with `--full`). The stage
+  names and what each checks live in `STAGES` and `printHelp()`.
+- A suite passes when it exits 0, prints an assertion count `test/suite_summary.js` can read (five accepted formats: `TOTAL TESTS: N`,
+  `TOTAL: N`, `RESULTS: x/N`, `N passed`, `[PASS]` lines) and does not print a non-zero `FAILED:` total.
+- Some suites take mode arguments from the runner: `browser_load_test.js --static` (default run; jsdom only with `--full`),
+  `fc2_sim_test.js --full`, and the generation bench (`tools/bench_generation.js --repo <dir>`, which lives in `tools/`, not `test/`).
+- Separately, `tools/checks.js` defines the slower checks (sweep, browser, bench, cli, sim) with the files each watches; a changed
+  watched file makes the check due and writes `]test_full.txt`. Three of them (browser, cli, sim) are suites in a different mode,
+  so the same test is described in two places.
+- `test/` also holds non-suite files: `suite_summary.js`, `golden_lib.js`, `golden_sentences.json`, `fc2_trace_golden.json`,
+  `bench_baseline.json`, `hangul_literals_baseline.json`. Discovery must only take `*_test.js`.
+- Suites that write files (to a temp dir or fixtures): `fc2_sim_test.js`, `fc2_trace_test.js`, `flags_test.js`,
+  `golden_sentences_test.js`, `select_test.js`. Matters for running suites in parallel.
+
+## What goes wrong with hand-written lists
+- A new `*_test.js` that nobody registers never runs, silently. (All 27 are registered today; nothing enforces it.)
+- Descriptions drift: until 2026-12-09 stage 6 was called "Semantic & Honorific Concord" while running fc2, flags and select.js
+  suites, and `--help` claimed a 12-column schema and 2 study texts.
+
+## Proposed design: discovery with a required stage tag
+Each suite declares its stage in its header comment, and the runner globs `test/*_test.js`:
+
+    /**
+     * @stage engine            (engine | apps | tooling)
+     * @order 40                (optional; default 50; ties sort by file name)
+     * @args-default --static   (optional; mode arguments, today hard-coded in test.js)
+     * @args-full               (optional)
+     * @slow browser            (optional; names the tools/checks.js check this suite implements in --full)
+     */
+
+- A `*_test.js` without `@stage` fails Stage 0 (error, not a warning: CLAUDE.md "a check that only warns is not enforcement").
+  A file that is deliberately manual says `@stage manual`.
+- The bench stays in `tools/`; the tooling stage appends it with `--full` as today, or `test/bench_test.js` becomes a two-line wrapper.
+- `tools/checks.js` reads `@slow` tags instead of repeating which suite a check runs; its `watch` lists stay there (they are about
+  what triggers a check, not what it runs).
+
+Alternatives considered:
+- A manifest (`test/suites.json`): explicit and easy to diff, but adding a test still means editing a second file, which is the
+  thing the owner wants gone. A Stage 0 check "every `*_test.js` is in the manifest" gets most of the safety for a fraction of the
+  work; it is the cheap option if the full refactor keeps waiting.
+- Stage from the file name (`fc2_*` -> apps): no tags to write, but names like `golden_sentences_test.js` or `flags_test.js` do not say
+  their stage, and renaming files to fit is churn.
+
+## Migration steps (each one keeps the run identical; the oracle is the PASS lines)
+1. **Report only.** Add discovery next to the lists and print a diff (discovered vs registered, stage by stage). No behavior change.
+2. **Tag every suite** (27 files, one comment block each) until the diff is empty, including order and args.
+3. **Switch** the runner to discovery and delete the lists. Check: each stage prints the same suite count and the same assertion
+   total as before on the same commit (save both outputs; `node test.js` and `node test.js --full`).
+4. **Make the tag mandatory** (Stage 0 error for an untagged `*_test.js`), and point `tools/checks.js` at the `@slow` tags.
+5. Optional, later: one shared tiny harness (`t(name, fn)` + a final `N passed` line) for new suites, so `suite_summary.js` can
+   eventually accept one format. Existing suites keep their own output; no mass rewrite.
+6. Optional, later: run suites of a stage in parallel (child processes already), reporting results in list order so fail-fast output
+   stays deterministic. Stage 7 would gain most (fc2 sim ~22 s, fc2 UI ~13 s run back to back today). First audit the five suites
+   that write files for shared paths.
+
+## What must not change
+- Fail-fast and the stage order (cheap static checks first; the suites last).
+- The assertion-count contract (a suite that exits 0 without testing fails), and the `FAILED:` scan.
+- `--repo`, `--only`, `--full` semantics, the `]test_full.txt` flag, the stamp running only after every stage passed, and the
+  per-suite timing lines.
+
+## Open questions for the owner
+- Tags in the file header (proposed) or a manifest with a completeness check (cheaper, less magic)?
+- Is parallel execution wanted, given the logs then interleave unless buffered?
+- Should the bench move into `test/` as a wrapper so every suite is discoverable from one folder?
