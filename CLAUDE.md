@@ -67,6 +67,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/tatoeba_prefilter.js`: deterministic Tatoeba candidate filter.
 - `tools/merge_units.js`: merge duplicate language units.
 - `tools/stamp.js`: fc2 build stamp.
+- `tools/listen_build.js`: `listen_practice/` data: `index` scrapes the publisher's mp3 list, `transcripts` builds the private dictation answers in `local/`.
 - `tools/expeditor.js`: refreshes `unfinished_work.txt` (`--lint` fresh warning count, `--print` writes nothing).
 - `local/how_to_*.md` (private, untracked): step-by-step guides for this project's untracked workflows (e.g. ingesting a book chapter); check there first.
 - `tools/new_unit_samples.js`: 3 sample sentences per new unit; printed by `select.js` INSERT and `test.js` (units not in HEAD), off with `--no-samples`.

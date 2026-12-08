@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Listen practice</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+	<select id="track" aria-label="Audio file"></select>
+</header>
+
+<section class="player" id="player">
+	<div class="times"><span id="cur">0:00</span><span id="status"></span><span id="dur">0:00</span></div>
+	<input type="range" id="scrub" class="scrub" min="0" max="1000" step="1" value="0" aria-label="Position">
+	<div class="buttons">
+		<button id="back10" class="btn small" aria-label="Back 10 seconds">−10</button>
+		<button id="back3" class="btn" aria-label="Back 3 seconds and play">↺ 3s</button>
+		<button id="play" class="btn play" aria-label="Play">▶</button>
+		<button id="fwd3" class="btn small" aria-label="Forward 3 seconds">+3</button>
+	</div>
+	<div class="speed">
+		<button id="slower" class="btn small" aria-label="Slower">−</button>
+		<div class="chips" id="chips"></div>
+		<button id="faster" class="btn small" aria-label="Faster">+</button>
+		<span id="rate" class="rate">1.00×</span>
+	</div>
+</section>
+
+<main id="lines" class="lines"></main>
+
+<footer class="foot">
+	<p id="tstatus"></p>
+	<label class="btn small file">Import transcripts<input type="file" id="import" accept=".json,.js,application/json"></label>
+	<button id="forget" class="btn small" hidden>Forget imported transcripts</button>
+</footer>
+
+<audio id="audio" preload="metadata"></audio>
+
+<script src="audio_index.js"></script>
+<!-- Private transcripts (gitignored): present only when the page is opened from the repo on this computer. -->
+<script src="../local/listen_transcripts.js"></script>
+<script src="compare.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

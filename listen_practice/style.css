@@ -1,0 +1,62 @@
+:root {
+	--bg: #14161c; --panel: #1e2129; --panel2: #272b35; --text: #e8eaf0; --dim: #9aa0ad; --accent: #5b9cff;
+	--ok: #3fb950; --near: #d4a72c; --bad: #f85149; --miss: #8b5cf6;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.45 system-ui, "Noto Sans KR", sans-serif; }
+body { padding-bottom: 40vh; }   /* room to scroll the last line above the on-screen keyboard */
+button, select, textarea, input { font: inherit; color: inherit; }
+
+.top { padding: 10px 12px 0; }
+.top select { width: 100%; padding: 12px; background: var(--panel); border: 1px solid #333846; border-radius: 10px; font-size: 18px; }
+
+/* The player stays on screen while typing. */
+.player { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 8px 12px 10px; border-bottom: 1px solid #2a2e38; }
+.times { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 15px; }
+#status { color: var(--near); }
+
+.scrub { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; background: transparent; margin: 4px 0; touch-action: none; }
+.scrub::-webkit-slider-runnable-track { height: 14px; border-radius: 7px; background: linear-gradient(to right, var(--accent) var(--p, 0%), #394050 var(--p, 0%)); }
+.scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 34px; height: 34px; margin-top: -10px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+.scrub::-moz-range-track { height: 14px; border-radius: 7px; background: #394050; }
+.scrub::-moz-range-progress { height: 14px; border-radius: 7px; background: var(--accent); }
+.scrub::-moz-range-thumb { width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 3px solid var(--accent); }
+
+.buttons { display: flex; gap: 10px; align-items: center; justify-content: center; }
+.btn { background: var(--panel2); border: 1px solid #3a3f4c; border-radius: 12px; padding: 12px 16px; min-height: 48px; min-width: 56px; touch-action: manipulation; }
+.btn:active { background: #343a47; }
+.btn.small { padding: 8px 12px; min-height: 40px; min-width: 44px; font-size: 15px; }
+.btn.play { min-width: 88px; min-height: 60px; font-size: 26px; background: var(--accent); border-color: var(--accent); color: #fff; }
+#back3 { min-width: 84px; font-weight: 600; }
+
+/* Speed: preset chips on their own row, then − rate + */
+.speed { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin-top: 8px; }
+.chips { display: flex; gap: 4px; flex: 1 1 100%; order: -1; }
+.chip { flex: 1; padding: 6px 0; min-width: 0; border-radius: 16px; background: var(--panel); border: 1px solid #333846; font-size: 14px; }
+.chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.rate { min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; font-size: 15px; }
+#rate { order: 1; }
+#faster { order: 2; }
+
+.lines { padding: 8px 12px; }
+.note { color: var(--dim); font-size: 15px; padding: 8px 2px; }
+.line { background: var(--panel); border-radius: 12px; padding: 10px; margin: 10px 0; }
+.line h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--dim); display: flex; justify-content: space-between; }
+.line h3 .score { color: var(--text); }
+.line textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--bg); border: 1px solid #333846; border-radius: 8px; padding: 8px; font-size: 19px; }
+.line .row { display: flex; gap: 8px; margin-top: 6px; }
+.line .row .btn { flex: 1; }
+.result { margin-top: 8px; font-size: 19px; line-height: 1.7; word-break: keep-all; }
+.result .lbl { display: block; font-size: 13px; color: var(--dim); }
+.result .en { font-size: 15px; color: var(--dim); margin-top: 4px; }
+.ok { color: var(--ok); }
+.near { color: var(--near); text-decoration: underline wavy; }
+.wrong { color: var(--bad); text-decoration: underline; }
+.miss { color: var(--miss); background: rgba(139, 92, 246, .18); border-radius: 3px; }
+.extra { color: var(--bad); text-decoration: line-through; }
+.legend { font-size: 13px; color: var(--dim); }
+.legend span { margin-right: 10px; }
+
+.foot { padding: 12px; color: var(--dim); font-size: 14px; }
+.foot .file input { display: none; }
+.foot .btn { margin: 4px 8px 4px 0; }

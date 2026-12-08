@@ -1,0 +1,237 @@
+/**
+ * listen_practice/app.js - mp3 player with big scrubber, 3-second rewind and speed control, plus per-line dictation checked
+ * against the private transcripts.
+ *
+ * Data: window.LISTEN_INDEX (audio_index.js, committed; tools/listen_build.js index) and the transcripts, either
+ * window.LISTEN_TRANSCRIPTS (../local/listen_transcripts.js, only on this computer) or a copy imported on the phone from
+ * local/listen_transcripts.json and kept in localStorage. Never put transcript text in this folder: it is published.
+ * localStorage keys: kb.listen.*  (track, rate, pos.<url>, ans.<section key>, transcripts).
+ */
+(function () {
+	'use strict';
+	const $ = id => document.getElementById(id);
+	const PREFIX = 'kb.listen.';
+	const store = {
+		get(k, fallback) { try { const v = localStorage.getItem(PREFIX + k); return v === null ? fallback : JSON.parse(v); } catch (_) { return fallback; } },
+		set(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); return true; } catch (_) { return false; } },
+		del(k) { try { localStorage.removeItem(PREFIX + k); } catch (_) { /* storage unavailable */ } }
+	};
+
+	const RATES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.2];
+	const MIN_RATE = 0.3, MAX_RATE = 2;
+	const audio = $('audio');
+	const index = Array.isArray(window.LISTEN_INDEX) ? window.LISTEN_INDEX : [];
+	const tracks = [];   // flat: { page, track, key }
+
+	// ---------------------------------------------------------------- transcripts
+	let transcripts = null, transcriptSource = '';
+	function loadTranscripts() {
+		if (window.LISTEN_TRANSCRIPTS && window.LISTEN_TRANSCRIPTS.sections) {
+			transcripts = window.LISTEN_TRANSCRIPTS.sections; transcriptSource = 'local file (this computer)';
+		} else {
+			const saved = store.get('transcripts', null);
+			transcripts = saved && saved.sections ? saved.sections : null;
+			transcriptSource = transcripts ? `imported ${String(saved.built || '').slice(0, 10)}` : '';
+		}
+		const n = transcripts ? Object.keys(transcripts).length : 0;
+		$('tstatus').textContent = transcripts ? `Transcripts: ${n} sections, ${transcriptSource}.` :
+			'No transcripts loaded. On the computer run "node tools/listen_build.js transcripts", copy local/listen_transcripts.json to the phone and import it here.';
+		$('forget').hidden = !store.get('transcripts', null);
+	}
+	function parseTranscriptFile(text) {
+		const json = text.trim().replace(/^[\s\S]*?window\.LISTEN_TRANSCRIPTS\s*=\s*/, '').replace(/;\s*$/, '');
+		const data = JSON.parse(json);
+		if (!data || typeof data.sections !== 'object') throw new Error('not a transcripts file (no "sections")');
+		return data;
+	}
+	$('import').addEventListener('change', e => {
+		const file = e.target.files && e.target.files[0];
+		if (!file) return;
+		file.text().then(text => {
+			const data = parseTranscriptFile(text);
+			if (!store.set('transcripts', data)) throw new Error('the browser refused to store it (storage full or disabled)');
+			loadTranscripts(); labelOptions(); renderLines();
+		}).catch(err => { $('tstatus').textContent = 'Import failed: ' + err.message; });
+		e.target.value = '';
+	});
+	$('forget').addEventListener('click', () => {
+		if (!confirm('Remove the imported transcripts from this browser? Your typed answers stay.')) return;
+		store.del('transcripts'); loadTranscripts(); labelOptions(); renderLines();
+	});
+
+	// ---------------------------------------------------------------- track list
+	function buildSelect() {
+		const sel = $('track');
+		sel.innerHTML = '';
+		index.forEach(page => {
+			const group = document.createElement('optgroup');
+			group.label = page.title;
+			page.tracks.forEach(track => {
+				const key = `${page.lesson}|${track.section}`;
+				const opt = document.createElement('option');
+				opt.value = String(tracks.length);
+				group.appendChild(opt);
+				tracks.push({ page, track, key });
+			});
+			sel.appendChild(group);
+		});
+		labelOptions();
+		if (!tracks.length) { $('lines').innerHTML = '<p class="note">audio_index.js is missing or empty: run node tools/listen_build.js index.</p>'; return; }
+		const last = tracks.findIndex(t => t.track.url === store.get('track', ''));
+		sel.value = String(last >= 0 ? last : 0);
+		sel.addEventListener('change', () => selectTrack(true));
+		selectTrack(false);
+	}
+	/** Option text; ✎ marks tracks that have a transcript to write against. */
+	function labelOptions() {
+		Array.from($('track').options).forEach(opt => {
+			const t = tracks[Number(opt.value)];
+			if (t) opt.textContent = `${t.page.title} · ${t.track.label}` + (transcripts && transcripts[t.key] ? '  ✎' : '');
+		});
+	}
+	const current = () => tracks[Number($('track').value)] || null;
+
+	function selectTrack(autoplay) {
+		const t = current();
+		if (!t) return;
+		store.set('track', t.track.url);
+		audio.src = t.track.url;
+		audio.playbackRate = rate;
+		const resumeAt = store.get('pos.' + t.track.url, 0);
+		audio.addEventListener('loadedmetadata', () => {
+			if (resumeAt > 0 && resumeAt < audio.duration - 1) audio.currentTime = resumeAt;
+			audio.playbackRate = rate;   // some browsers reset the rate on a new source
+			if (autoplay) play();
+		}, { once: true });
+		setStatus('loading…');
+		if ('mediaSession' in navigator) {
+			navigator.mediaSession.metadata = new window.MediaMetadata({ title: t.track.label, artist: t.page.title, album: 'Listen practice' });
+		}
+		renderLines();
+	}
+
+	// ---------------------------------------------------------------- player
+	const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+	const setStatus = text => { $('status').textContent = text; };
+	let dragging = false;
+
+	function play() { audio.play().catch(err => setStatus(err.name === 'NotAllowedError' ? 'tap ▶ to start' : 'cannot play: ' + err.message)); }
+	function seekBy(sec) { if (isFinite(audio.duration)) audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + sec)); }
+	function showPosition() {
+		const d = audio.duration, c = audio.currentTime;
+		$('cur').textContent = fmt(c);
+		$('dur').textContent = isFinite(d) ? fmt(d) : '0:00';
+		if (!dragging && isFinite(d) && d > 0) $('scrub').value = String(Math.round(c / d * 1000));
+		$('scrub').style.setProperty('--p', ($('scrub').value / 10) + '%');
+	}
+
+	$('play').addEventListener('click', () => (audio.paused ? play() : audio.pause()));
+	$('back3').addEventListener('click', () => { seekBy(-3); play(); });   // "again from 3 seconds ago": always resumes
+	$('back10').addEventListener('click', () => seekBy(-10));
+	$('fwd3').addEventListener('click', () => seekBy(3));
+
+	const scrub = $('scrub');
+	const scrubTo = () => { if (isFinite(audio.duration)) audio.currentTime = scrub.value / 1000 * audio.duration; showPosition(); };
+	scrub.addEventListener('pointerdown', () => { dragging = true; });
+	scrub.addEventListener('input', () => { dragging = true; scrubTo(); });
+	scrub.addEventListener('change', () => { dragging = false; scrubTo(); });
+	scrub.addEventListener('pointerup', () => { dragging = false; });
+
+	let lastSaved = 0;
+	audio.addEventListener('timeupdate', () => {
+		showPosition();
+		const t = current();
+		if (t && Math.abs(audio.currentTime - lastSaved) > 2) { lastSaved = audio.currentTime; store.set('pos.' + t.track.url, Math.floor(audio.currentTime)); }
+	});
+	audio.addEventListener('loadedmetadata', () => { setStatus(''); showPosition(); });
+	audio.addEventListener('play', () => { $('play').textContent = '❚❚'; $('play').setAttribute('aria-label', 'Pause'); });
+	audio.addEventListener('pause', () => { $('play').textContent = '▶'; $('play').setAttribute('aria-label', 'Play'); });
+	audio.addEventListener('ended', () => { const t = current(); if (t) store.set('pos.' + t.track.url, 0); });
+	audio.addEventListener('waiting', () => setStatus('loading…'));
+	audio.addEventListener('playing', () => setStatus(''));
+	audio.addEventListener('error', () => setStatus('could not load this mp3 (offline, or the publisher moved it)'));
+
+	if ('mediaSession' in navigator) {   // lock-screen and headset controls
+		const ms = navigator.mediaSession;
+		const on = (action, fn) => { try { ms.setActionHandler(action, fn); } catch (_) { /* action unsupported */ } };
+		on('play', play);
+		on('pause', () => audio.pause());
+		on('seekbackward', () => { seekBy(-3); play(); });
+		on('seekforward', () => seekBy(3));
+		on('seekto', d => { audio.currentTime = d.seekTime; });
+	}
+
+	// ---------------------------------------------------------------- speed
+	let rate = Number(store.get('rate', 1)) || 1;
+	function setRate(r) {
+		rate = Math.round(Math.min(MAX_RATE, Math.max(MIN_RATE, r)) * 100) / 100;
+		audio.playbackRate = rate;
+		audio.preservesPitch = true;
+		store.set('rate', rate);
+		$('rate').textContent = rate.toFixed(2) + '×';
+		document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', Number(c.dataset.rate) === rate));
+	}
+	RATES.forEach(r => {
+		const b = document.createElement('button');
+		b.className = 'chip'; b.dataset.rate = String(r); b.textContent = String(r);
+		b.addEventListener('click', () => setRate(r));
+		$('chips').appendChild(b);
+	});
+	$('slower').addEventListener('click', () => setRate(rate - 0.05));
+	$('faster').addEventListener('click', () => setRate(rate + 0.05));
+
+	// ---------------------------------------------------------------- dictation
+	const escapeHtml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+	const spans = parts => parts.map(p => (p.cls ? `<span class="${p.cls}">${escapeHtml(p.ch)}</span>` : escapeHtml(p.ch))).join('');
+	const LEGEND = '<div class="legend"><span class="ok">right</span><span class="near">1 jamo off</span><span class="wrong">wrong</span><span class="miss">missed</span><span class="extra">extra</span></div>';
+
+	function renderLines() {
+		const box = $('lines');
+		const t = current();
+		box.innerHTML = '';
+		if (!t) return;
+		const lines = transcripts && transcripts[t.key];
+		if (!lines) {
+			const why = !transcripts ? 'No transcripts loaded (see the bottom of the page).' :
+				t.track.section === 'repeat' ? 'Repeat-after-me track: no transcript.' : 'No transcript for this track yet.';
+			box.innerHTML = `<p class="note">${why} You can still listen, and write freely below.</p>`;
+			box.appendChild(lineCard(t.key, 0, null));
+			return;
+		}
+		box.insertAdjacentHTML('beforeend', `<p class="note">${lines.length} lines. Write what you hear for each, then Check.</p>`);
+		lines.forEach((line, i) => box.appendChild(lineCard(t.key, i, line)));
+	}
+
+	function lineCard(key, i, line) {
+		const answers = store.get('ans.' + key, {});
+		const card = document.createElement('div');
+		card.className = 'line';
+		const who = line && line.speaker ? ` · ${escapeHtml(line.speaker)}` : '';
+		card.innerHTML = `<h3><span>${line ? `Line ${i + 1}${who}` : 'Notes'}</span><span class="score"></span></h3>
+			<textarea lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${line ? '들은 대로 써 보세요' : ''}"></textarea>
+			${line ? '<div class="row"><button class="btn small check">Check</button><button class="btn small show">Show answer</button></div>' : ''}
+			<div class="result"></div>`;
+		const ta = card.querySelector('textarea');
+		ta.value = answers[i] || '';
+		ta.addEventListener('input', () => { const a = store.get('ans.' + key, {}); a[i] = ta.value; store.set('ans.' + key, a); });
+		if (!line) return card;
+		const result = card.querySelector('.result'), score = card.querySelector('.score');
+		card.querySelector('.check').addEventListener('click', () => {
+			if (!ta.value.trim()) { result.innerHTML = '<span class="note">Write something first (or use Show answer).</span>'; return; }
+			const r = window.ListenCompare.compare(line.ko, ta.value);
+			score.textContent = Math.round(r.score * 100) + '%';
+			result.innerHTML = `<span class="lbl">Transcript</span>${spans(r.expected)}
+				<span class="lbl">You wrote</span>${spans(r.typed)}${LEGEND}
+				${line.en ? `<div class="en">${escapeHtml(line.en)}</div>` : ''}`;
+		});
+		card.querySelector('.show').addEventListener('click', () => {
+			result.innerHTML = `<span class="lbl">Transcript</span>${escapeHtml(line.ko)}${line.en ? `<div class="en">${escapeHtml(line.en)}</div>` : ''}`;
+		});
+		return card;
+	}
+
+	// ---------------------------------------------------------------- start
+	loadTranscripts();
+	setRate(rate);
+	buildSelect();
+})();
