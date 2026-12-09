@@ -185,6 +185,14 @@
 	const spans = parts => parts.map(p => (p.cls ? `<span class="${p.cls}">${escapeHtml(p.ch)}</span>` : escapeHtml(p.ch))).join('');
 	const LEGEND = '<div class="legend"><span class="ok">right</span><span class="near">1 jamo off</span><span class="wrong">wrong</span><span class="miss">missed</span><span class="extra">extra</span></div>';
 
+	/** Line-card buttons: "↺ 3s" while paused (play from 3 s back), "❚❚" while playing (pause). */
+	function showReplayState(btn) {
+		btn.textContent = audio.paused ? '↺ 3s' : '❚❚';
+		btn.setAttribute('aria-label', audio.paused ? 'Play from 3 seconds ago' : 'Pause');
+	}
+	const showAllReplayStates = () => document.querySelectorAll('.line .replay').forEach(showReplayState);
+	['play', 'pause', 'ended', 'emptied'].forEach(ev => audio.addEventListener(ev, showAllReplayStates));
+
 	function renderLines() {
 		const box = $('lines');
 		const t = current();
@@ -209,9 +217,16 @@
 		const who = line && line.speaker ? ` · ${escapeHtml(line.speaker)}` : '';
 		card.innerHTML = `<h3><span>${line ? `Line ${i + 1}${who}` : 'Notes'}</span><span class="score"></span></h3>
 			<textarea lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${line ? '들은 대로 써 보세요' : ''}"></textarea>
-			${line ? '<div class="row"><button class="btn small check">Check</button><button class="btn small show">Show answer</button></div>' : ''}
+			<div class="row"><button class="btn small replay"></button>${line ? '<button class="btn small check">Check</button><button class="btn small show">Show answer</button>' : ''}</div>
 			<div class="result"></div>`;
 		const ta = card.querySelector('textarea');
+		const replay = card.querySelector('.replay');
+		showReplayState(replay);
+		// The player scrolls away under the phone keyboard: this button repeats ↺ 3s / pause next to the text box.
+		// preventDefault on press keeps focus in the text box, so the keyboard stays open.
+		replay.addEventListener('pointerdown', e => e.preventDefault());
+		replay.addEventListener('mousedown', e => e.preventDefault());
+		replay.addEventListener('click', () => { if (audio.paused) { seekBy(-3); play(); } else audio.pause(); });
 		ta.value = answers[i] || '';
 		ta.addEventListener('input', () => { const a = store.get('ans.' + key, {}); a[i] = ta.value; store.set('ans.' + key, a); });
 		if (!line) return card;

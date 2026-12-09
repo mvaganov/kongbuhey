@@ -46,6 +46,7 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .line textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--bg); border: 1px solid #333846; border-radius: 8px; padding: 8px; font-size: 19px; }
 .line .row { display: flex; gap: 8px; margin-top: 6px; }
 .line .row .btn { flex: 1; }
+.line .row .replay { flex: 0 0 auto; min-width: 64px; font-weight: 600; }
 .result { margin-top: 8px; font-size: 19px; line-height: 1.7; word-break: keep-all; }
 .result .lbl { display: block; font-size: 13px; color: var(--dim); }
 .result .en { font-size: 15px; color: var(--dim); margin-top: 4px; }
