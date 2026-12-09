@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161c">
 <title>Listen practice</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3e998b7c">
 </head>
 <body>
 <header class="top">
@@ -33,16 +33,18 @@
 
 <footer class="foot">
 	<p id="tstatus"></p>
+	<p id="build" class="build"></p>
 	<label class="btn small file">Import transcripts<input type="file" id="import" accept=".json,.js,application/json"></label>
 	<button id="forget" class="btn small" hidden>Forget imported transcripts</button>
 </footer>
 
 <audio id="audio" preload="metadata"></audio>
 
-<script src="audio_index.js"></script>
+<script src="version.js?v=3e998b7c"></script>
+<script src="audio_index.js?v=3e998b7c"></script>
 <!-- Private transcripts (gitignored): present only when the page is opened from the repo on this computer. -->
-<script src="../local/listen_transcripts.js"></script>
-<script src="compare.js"></script>
-<script src="app.js"></script>
+<script src="../local/listen_transcripts.js?v=3e998b7c"></script>
+<script src="compare.js?v=3e998b7c"></script>
+<script src="app.js?v=3e998b7c"></script>
 </body>
 </html>

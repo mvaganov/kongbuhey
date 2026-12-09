@@ -639,9 +639,9 @@ function runTests(options = {}) {
 		...(full ? [{ name: "Generation bench (speed + output unchanged)", path: path.resolve(__dirname, 'tools', 'bench_generation.js'), args: ['--repo', repoDir], echo: /^ {2}\S/ }] : [])
 	]);
 
-	// The stamp of approval: only a fully green run stamps the fc2 build (hash of everything the page loads, ?v= cache busting, version.js).
+	// The stamp of approval: only a fully green run stamps the phone pages' builds (fc2, listen_practice: hash of everything the page loads, ?v= cache busting, version.js).
 	let stampNote = '';
-	try { const st = require('./tools/stamp.js').stamp(true); stampNote = ` | fc2 build ${st.hash}${st.stale ? ' (re-stamped)' : ''}`; } catch (err) { stampNote = ` | fc2 stamp FAILED: ${err.message}`; }
+	try { stampNote = ' | builds ' + require('./tools/stamp.js').stamp(true).map(st => `${st.dir} ${st.hash}${st.stale ? ' (re-stamped)' : ''}`).join(', '); } catch (err) { stampNote = ` | build stamp FAILED: ${err.message}`; }
 
 	let sweepNote = '';
 	if (full) {

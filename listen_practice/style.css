@@ -60,4 +60,5 @@ button, select, textarea, input { font: inherit; color: inherit; }
 
 .foot { padding: 12px; color: var(--dim); font-size: 14px; }
 .foot .file input { display: none; }
+.foot .build { font-size: 12px; opacity: 0.7; }
 .foot .btn { margin: 4px 8px 4px 0; }

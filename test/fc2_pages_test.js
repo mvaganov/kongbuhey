@@ -5,6 +5,7 @@
  *  - every <script src> in fc2/index.html points at a file that exists, with no duplicates;
  *  - every fc2/*.js file is loaded by index.html (a new module that was never added);
  *  - every FC2-prefixed window global that fc2 scripts read is assigned (window.X = ...) by some script index.html loads.
+ * Also listen_practice/index.html, the other page tools/stamp.js stamps: consistent ?v= hash, own scripts exist (local/ is private, may be absent).
  */
 'use strict';
 
@@ -46,6 +47,17 @@ for (const f of files.filter(f => f.startsWith(PAGE_DIR + path.sep))) {
 	for (const name of used) if (!assigned.has(name)) problems.push(`${path.basename(f)} uses window.${name}, which no loaded script assigns`);
 }
 assert(problems.length === 0, `every FC2-prefixed window global that fc2 scripts use is defined by a loaded script${problems.length ? '\n    ' + problems.join('\n    ') : ''}`);
+
+// listen_practice: stamp consistency and existing own scripts (../local/listen_transcripts.js is private and optional).
+const LP = path.join(ROOT, 'listen_practice');
+const lpHtml = fs.readFileSync(path.join(LP, 'index.html'), 'utf8');
+const lpVersion = path.join(LP, 'version.js');
+const lpHash = ((fs.existsSync(lpVersion) ? fs.readFileSync(lpVersion, 'utf8') : '').match(/hash: '([0-9a-f]+)'/) || [])[1];
+const lpVers = [...lpHtml.matchAll(/(?:src|href)="(?!https?:)[^"]*\?v=([0-9a-f]+)"/g)].map(m => m[1]);
+assert(Boolean(lpHash) && lpVers.length > 0 && lpVers.every(v => v === lpHash), `listen_practice: every stamped tag carries the build hash in version.js (${lpHash}, ${lpVers.length} tags)`);
+const lpMissing = [...lpHtml.matchAll(/<script[^>]*\ssrc="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1])
+	.filter(s => !s.includes('local/') && !fs.existsSync(path.resolve(LP, s)));
+assert(lpMissing.length === 0, `listen_practice: every non-private script tag points at an existing file${lpMissing.length ? ' (missing: ' + lpMissing.join(', ') + ')' : ''}`);
 
 console.log(`\nfc2 pages: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

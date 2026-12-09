@@ -246,6 +246,13 @@
 	}
 
 	// ---------------------------------------------------------------- start
+	/** "build 15c20d95 · 2026-11-19 19:51" from version.js (written by tools/stamp.js), local time: tells a stale phone cache apart. */
+	(function showBuild() {
+		const v = window.ListenVersion, p = n => String(n).padStart(2, '0');
+		if (!v) { $('build').textContent = 'build unknown (version.js did not load)'; return; }
+		const t = new Date(v.built);
+		$('build').textContent = `build ${v.hash} · ${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;
+	})();
 	loadTranscripts();
 	setRate(rate);
 	buildSelect();
