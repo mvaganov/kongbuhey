@@ -519,6 +519,38 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(gids('토요일에 약속하지 마라.').includes(1141), '-지 마라 is the informal prohibitive (#1141)');
 });
 
+check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {
+	const idx = analyzer.getIndex();
+	const toks = s => analyzer.analyzeSentence(s, 1, idx).tokens;
+	// a word's last ending: the one a template slot teaches
+	const ending = (s, word) => {
+		const t = toks(s).find(x => String(x.surface).replace(/[.?!]+$/, '') === word);
+		const g = (t && t.grammar) || [];
+		return g.length ? g[g.length - 1].unit && g[g.length - 1].unit[0] : null;
+	};
+	const ids = s => toks(s).flatMap(t => (t.grammar || []).map(g => g.unit && g.unit[0]));
+	assert.strictEqual(ending('시간 있어?', '있어'), 1113, '시간 있어?');
+	assert.strictEqual(ending('그거 알고 있어.', '있어'), 1113, '알고 있어.');
+	assert.strictEqual(ending('물 좀 마셔.', '마셔'), 1113, '마셔 (contracted stem)');
+	assert.strictEqual(ending('나 지금 바빠', '바빠'), 1113, 'no final punctuation: the last word still ends the sentence');
+	assert.strictEqual(ending('어제 영화를 봤어.', '봤어'), 1113, 'past informal 봤어');
+	assert.strictEqual(ending('밥 먹었어? 응, 먹었어.', '먹었어'), 1113, 'each sentence of a multi-sentence line');
+	assert.ok(ids('시간 있으면 설명 좀 해 줄 수 있어?').includes(1113) && !ids('시간 있으면 설명 좀 해 줄 수 있어?').includes(459), '해 줄 수 있어?: the auxiliary chain ends in #1113');
+	assert.strictEqual(ending('의자에 앉아 있어요.', '앉아'), 459, 'mid-sentence connective 앉아 (before 있어요) stays #459');
+	assert.strictEqual(ending('배가 아파서 못 가.', '아파서'), 459, '-아/어서 stays #459');
+	assert.strictEqual(ending('왜 안 왔어? 배가 아파서.', '아파서'), 459, 'sentence-final -아/어서 (elliptical) stays #459');
+	assert.ok(ids('책 읽어 줄래?').includes(1199) && !ids('책 읽어 줄래?').includes(1113), '읽어 줄래?: only the last ending is final');
+	assert.ok(ids('저는 학생이에요.').every(id => id !== 1113), 'polite endings never read as #1113');
+	// templates follow the same rule (90 slots were repaired 2026-12-10): a slot ending a sentence with the bare -아/어 teaches #1113
+	const { VERIFIED_SENTENCES } = require('../data/verified_sentences.js');
+	const bare = t => String(t || '').replace(/[~\-\s]/g, '');
+	const wrong = VERIFIED_SENTENCES.flatMap(v => (v[5] || []).filter((s, i, sl) => {
+		const g = s[6] || [], l = g[g.length - 1];
+		return (i === sl.length - 1 || /[.?!]/.test(s[8] || '')) && l && l[0] === 459 && bare(l[1]) === bare('-아/어');
+	}).map(s => `${v[0]} ${s[1]}`));
+	assert.deepStrictEqual(wrong, [], 'template slots ending a sentence with -아/어 tagged #459');
+});
+
 console.log("\n======================================================");
 console.log(`RESULTS: ${passedTests}/${totalTests} tests passed, ${failedTests} failed.`);
 console.log("======================================================");

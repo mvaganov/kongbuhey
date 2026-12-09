@@ -490,6 +490,27 @@ function tryMatchSpacedNoun(rawWords, i, sentenceContext, index) {
  * @param {Object} explicitIndex Optional pre-built index
  * @returns {Object} { sentenceIndex, text: sentText, tokens }
  */
+/** A headword or ending reduced to its letters: ~/- markers, spaces and a trailing "(english note)" dropped. */
+const bareForm = t => String(t || '').replace(/\s*\([^)]*[a-zA-Z][^)]*\)\s*$/, '').replace(/[~\-\s]/g, '');
+
+/**
+ * A word that ends a sentence (the last word, or a word ending in . ? ! …) and whose last ending is the bare form of a unit that
+ * declares SemanticData.sentence_final_unit takes that unit instead: the bare -아/어 that the rules tag as the connective
+ * (#459, 있어 / 먹었어) ends a sentence as the informal ending (#1113). "Bare form" = the ending's text spells the final unit's
+ * headword, so -아/어서 (elliptical "배가 아파서.") and a connective -아/어 earlier in the word's chain (읽어 줄래?) are kept.
+ */
+function markSentenceFinalEndings(tokens, lastWord, rawWords, index) {
+	for (let k = 0; k < tokens.length; k++) {
+		const w = rawWords[lastWord[k]];
+		if (!(lastWord[k] === rawWords.length - 1 || /[.?!…]["'”’)]*$/.test(w))) continue;
+		const g = tokens[k].grammar, last = g && g[g.length - 1];
+		const sd = last && last.unit && last.unit[DATA_SCHEMA.SemanticData];
+		const fin = sd && sd.sentence_final_unit != null && index.unitById && index.unitById.get(sd.sentence_final_unit);
+		if (!fin || bareForm(last.text) !== bareForm(fin[DATA_SCHEMA.Korean])) continue;
+		g[g.length - 1] = { ...last, unit: fin, missing: false, gloss: fin[DATA_SCHEMA.English] };
+	}
+}
+
 function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 	const index = explicitIndex || getIndex();
 	const vocabByKo = index.vocabByKo;
@@ -511,7 +532,7 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 	}
 
 	const sentenceContext = { clausePredicate };
-	const tokens = [];
+	const tokens = [], lastWord = [];   // lastWord[k]: index in rawWords of token k's last word
 	let i = 0;
 
 	while (i < rawWords.length) {
@@ -523,12 +544,14 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 		const nounMatch = tryMatchSpacedNoun(rawWords, i, sentenceContext, index);
 		if (nounMatch) {
 			tokens.push(nounMatch.token);
+			lastWord.push(i + nounMatch.consumed - 1);
 			i += nounMatch.consumed;
 			continue;
 		}
 		const mweMatch = tryMatchMultiWord(rawWords, i, sentenceContext, index);
 		if (mweMatch) {
 			tokens.push(mweMatch.token);
+			lastWord.push(i + mweMatch.consumed - 1);
 			i += mweMatch.consumed;
 			continue;
 		}
@@ -537,9 +560,10 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 		const prev = i > 0 ? rawWords[i - 1] : "";
 		const next = i < rawWords.length - 1 ? rawWords[i + 1] : "";
 		const res = single;   // same word, neighbours and context as computed above
-		if (res) tokens.push(res);
+		if (res) { tokens.push(res); lastWord.push(i); }
 		i++;
 	}
+	markSentenceFinalEndings(tokens, lastWord, rawWords, index);
 
 	return {
 		sentenceIndex,

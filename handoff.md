@@ -60,6 +60,4 @@ working toward this semester's exams. Both are in use: changes to them need the 
   intransitive tag (open pools offer 뭘 넘어질); two slots of one template can draw the same word (불고기나 불고기); glosses 확인하다
   "confirm" (check), 동창회 "alumni association" (reunion), 아침 "morning" where it is the meal, 현재 "present", 이번 "this time";
   보다 976 and 149 render identically.
-- The analyzer reads a sentence-final informal -아/어 (있어?, 알고 있어?) as 459 (-아/어서) at token level; correct templates use 1113.
-  Seen 2026-12-10 while fixing three templates that had lost -(으)ㄹ 수 있다; not fixed (it may change other reads: needs fixtures first).
 - Proposed, not agreed: a default-suite assertion that every template has an English frame, so new templates can't ship without one.
