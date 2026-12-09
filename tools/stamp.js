@@ -2,7 +2,8 @@
 if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('./exit_log.js').watch('tools/stamp.js'); // failed runs -> test.js report
 /**
  * Build stamp for the phone pages (no build step needed, just run it): `node tools/stamp.js` (test.js runs it last, once all passed).
- * Pages: fc2/ (window.FC2Version) and listen_practice/ (window.ListenVersion); add one to PAGES below. For each page:
+ * Pages: fc2/ (window.FC2Version) and listen_practice/ (window.ListenVersion); add one to PAGES below. Every top-level folder with an
+ * index.html must be in PAGES or UNSTAMPED (test/fc2_pages_test.js fails otherwise), so a new phone page gets cache busting. For each page:
  * 1. Hashes every file its index.html loads (plus index.html itself, ignoring the ?v= values). Files under local/ (private,
  *    gitignored) are not hashed, so the hash is the same on every machine and only changes with committed code.
  * 2. Rewrites every local <script src> / stylesheet href in index.html to `?v=<hash>`, so a phone that cached an old index.html still
@@ -22,6 +23,11 @@ const PAGES = [
 	{ dir: 'fc2', global: 'FC2Version' },
 	{ dir: 'listen_practice', global: 'ListenVersion' },
 ];
+/** Page folders deliberately left unstamped, with the reason. A new page goes in PAGES unless it has a reason to be here. */
+const UNSTAMPED = {
+	webapp: 'desktop test/admin tool, opened from file://, no phone cache',
+	flashcards: 'first prototype, superseded by fc2',
+};
 const PRIVATE = path.join(ROOT, 'local') + path.sep;
 const TAG = /(<script[^>]*\ssrc="|<link[^>]*\shref=")([^"?]+)(\?v=[^"]*)?"/g;
 const local = ref => !/^(https?:)?\/\//.test(ref) && !ref.startsWith('data:');
@@ -55,4 +61,4 @@ if (require.main === module) {
 	for (const r of rs) console.log(`${r.dir}: ${check ? (r.stale ? 'STALE' : 'current') : (r.stale ? 'stamped' : 'unchanged')}: ${r.hash} (built ${r.built})`);
 	process.exit(check && rs.some(r => r.stale) ? 1 : 0);
 }
-module.exports = { stamp, PAGES };
+module.exports = { stamp, PAGES, UNSTAMPED };

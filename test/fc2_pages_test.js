@@ -5,7 +5,8 @@
  *  - every <script src> in fc2/index.html points at a file that exists, with no duplicates;
  *  - every fc2/*.js file is loaded by index.html (a new module that was never added);
  *  - every FC2-prefixed window global that fc2 scripts read is assigned (window.X = ...) by some script index.html loads.
- * Also listen_practice/index.html, the other page tools/stamp.js stamps: consistent ?v= hash, own scripts exist (local/ is private, may be absent).
+ * Also listen_practice/index.html, the other page tools/stamp.js stamps: consistent ?v= hash, own scripts exist (local/ is private, may be absent),
+ * and every top-level folder with an index.html is either stamped (stamp.js PAGES) or exempt with a reason (UNSTAMPED).
  */
 'use strict';
 
@@ -58,6 +59,16 @@ assert(Boolean(lpHash) && lpVers.length > 0 && lpVers.every(v => v === lpHash), 
 const lpMissing = [...lpHtml.matchAll(/<script[^>]*\ssrc="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1])
 	.filter(s => !s.includes('local/') && !fs.existsSync(path.resolve(LP, s)));
 assert(lpMissing.length === 0, `listen_practice: every non-private script tag points at an existing file${lpMissing.length ? ' (missing: ' + lpMissing.join(', ') + ')' : ''}`);
+
+// Every page folder decides on the stamp: a new phone page without it would let the phone mix stale and fresh files.
+const { PAGES, UNSTAMPED } = require('../tools/stamp.js');
+const pageDirs = fs.readdirSync(ROOT, { withFileTypes: true })
+	.filter(d => d.isDirectory() && !d.name.startsWith('.') && d.name !== 'node_modules' && d.name !== 'local' && fs.existsSync(path.join(ROOT, d.name, 'index.html')))
+	.map(d => d.name);
+const undecided = pageDirs.filter(d => !PAGES.some(p => p.dir === d) && !(d in UNSTAMPED));
+assert(undecided.length === 0, `every page folder is stamped or exempt in tools/stamp.js${undecided.length ? ' (add to PAGES, or to UNSTAMPED with a reason: ' + undecided.join(', ') + ')' : ''}`);
+const gone = Object.keys(UNSTAMPED).filter(d => !pageDirs.includes(d));
+assert(gone.length === 0, `every UNSTAMPED entry is an existing page folder${gone.length ? ' (remove: ' + gone.join(', ') + ')' : ''}`);
 
 console.log(`\nfc2 pages: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
