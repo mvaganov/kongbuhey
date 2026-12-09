@@ -634,7 +634,7 @@ const KR_EN_languageUnits = [
 			if (!isInformal) return null;
 			const w4 = i < rawWords.length - 3 ? rawWords[i + 3].replace(/[^\w가-힣]+/g, '') : '';
 			if ((cleanW2 === '줄' || cleanW2.startsWith('줄')) && cleanW3 === '수' && (w4.startsWith('있') || w4.startsWith('없'))) {
-				return { span: 4, pattern: '-아/어 줄 수 있다 (Can do for someone)', lexicalType: 'stem_informal_or_da', grammar: [{ text: '-아/어 주다', pos: 'Auxiliary Verb', id: 322, gloss: 'to give/do for (ID 322)' }, { text: w4.startsWith('없') ? '-(으)ㄹ 수 없다' : '-(으)ㄹ 수 있다', pos: 'Grammar Pattern', id: w4.startsWith('없') ? 523 : 522, gloss: 'can/cannot do' }], parseW2Grammar: false };
+				return { span: 4, pattern: '-아/어 줄 수 있다 (Can do for someone)', lexicalType: 'stem_informal_or_da', grammar: [{ text: '-아/어 주다', pos: 'Auxiliary Verb', unitId: 322, gloss: 'to give/do for (ID 322)' }, { text: w4.startsWith('없') ? '-(으)ㄹ 수 없다' : '-(으)ㄹ 수 있다', pos: 'Grammar Pattern', unitId: w4.startsWith('없') ? 523 : 522, gloss: 'can/cannot do' }], parseW2Grammar: false, auxEndingTokenIndex: 4 };
 			}
 			if (cleanW2.startsWith('주') || cleanW2.startsWith('줘') || cleanW2.startsWith('줄') || cleanW2.startsWith('준') || cleanW2.startsWith('줬')) {
 				return { span: 2, pattern: '-아/어 주다 (Do for someone)', grammar: [{ text: '-아/어 주다', pos: 'Auxiliary Verb', gloss: 'to give/do for' }], parseW2Grammar: true };

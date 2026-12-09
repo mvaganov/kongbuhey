@@ -116,7 +116,7 @@ TAGS: a slot's tags are ANDed (a word needs every tag). The slot's own word is a
   rule; noTags excludes; allow {ids} admits words regardless of tags; only {ids} replaces the whole filter with a list;
   deny {ids} removes any word, the original included.
 
-LOOSENING LOOP: see "Verified-sentence tuning workflow" in handoff.md. In short, per variable slot:
+LOOSENING LOOP: see "Verified-sentence tuning" in docs/architecture.md. In short, per variable slot:
   show -> tags <id> <i> -X --dry-run -> read every OK sentence -> keep (rerun without --dry-run) or try another tag.
   The game varies ONE slot at a time with the rest fixed, so judge each slot against the fixed original context.
   No tag split works -> a rule; no rule kind can express it -> a gap rule with a class.
@@ -695,7 +695,7 @@ function printBatch(b, l) {
 		const needs = b.english ? `  needs ${[needsTags(t, l) ? 'tags' : '', t.english ? 'english-check' : 'english'].filter(Boolean).join('+')}` : '';
 		console.log(`  ${id.padEnd(16)} pools ${(pools || '-').padEnd(14)} [${g ? g[D.Korean] : '-'}]  ${sentenceOf(t)}${needs}`);
 	}
-	if (!left.length) console.log('  complete: run `batch status`, then hand off (see handoff.md)');
+	if (!left.length) console.log('  complete: run `batch status`, then hand off (see docs/architecture.md, "Verified-sentence tuning")');
 }
 
 // ]vs_batch.txt (tools/flags.js): an open batch blocks commits; `done` writes progress milestones; the last `done` removes it.
@@ -705,7 +705,7 @@ function batchFlag(b, l, milestone = null) {
 	const done = b.ids.filter(id => l.reviewed[id] && l.reviewed[id].batch === b.n).length;
 	if (done >= b.ids.length) { Flags.removeFlag(ROOT, BATCH_FLAG); return; }
 	Flags.writeFlag(ROOT, BATCH_FLAG, {
-		head: `blocks commits: verified-sentence batch ${b.n} is open (${done}/${b.ids.length} reviewed). Continue: node tools/vs_tune.js batch (handoff.md, "Verified-sentence tuning workflow"); \`done\` on the last template removes this file.`,
+		head: `blocks commits: verified-sentence batch ${b.n} is open (${done}/${b.ids.length} reviewed). Continue: node tools/vs_tune.js batch (docs/architecture.md, "Verified-sentence tuning"); \`done\` on the last template removes this file.`,
 		action: 'vs_batch', args: { batch: b.n },
 		details: [`opened ${b.opened}${b.order ? `, order: ${b.order}` : ''}${b.lowYield ? ', low-yield slots' : ''}`,
 			`left: ${b.ids.filter(id => !(l.reviewed[id] && l.reviewed[id].batch === b.n)).join(' ')}`],
@@ -1394,6 +1394,9 @@ function printSuspects(list, dryRun) {
 		+ ' (read the slot as that unit), or fix the analyzer and rerun. Keys stay the same while the input and earlier lines do.');
 }
 
+/** A sentence's letters only (spaces and punctuation dropped), to check that a template's slots spell its sentence. */
+const spellingKey = t => String(t || '').replace(/[\s.,!?~"'“”‘’…·:;()-]/g, '');
+
 function pairsToTemplates(rows, { source, existing, analyzer, index, names, resolve = {}, restore = null }) {
 	const knownKo = new Map(existing.filter(t => t.originalKo).map(t => [t.originalKo, t.id]));
 	const usedIds = new Set(existing.map(t => t.id));
@@ -1411,6 +1414,10 @@ function pairsToTemplates(rows, { source, existing, analyzer, index, names, reso
 			const ex = extractWithHomographs(analyzed, source, seq);
 			const tpl = ex.tpl;
 			if (!tpl) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   ${rejectReason(analyzed)}   [${ref}]`); return; }
+			// The slots must spell the whole sentence: the analyzer once dropped words and the template still realized ("TV", "30%",
+			// 빌려 줄 수 있어요 -> 빌려 줄; 2026-12-10). test/verified_originals_test.js checks the same over every template.
+			const spelled = tpl.slots.map(s => s.originalSurface).join(' ');
+			if (spellingKey(spelled) !== spellingKey(text)) { seq--; out.rejected++; out.log.push(`REJECT     ${text}   slots spell only "${spelled}" (words lost in analysis)   [${ref}]`); return; }
 			const key = `${id.replace(/^vs_/, '')}`;
 			const sus = resolveSuspects(tpl, key, text, resolve);
 			// a bad --accept/--use stops the run (numbering must not shift under the other keys)
@@ -1620,6 +1627,13 @@ function cmdIngest(file, flags) {
 			seq--;
 			rejected++;
 			console.log(`REJECT     ${text}   ${rejectReason(analyzed)}`);
+			continue;
+		}
+		const spelled = tpl.slots.map(s => s.originalSurface).join(' ');
+		if (spellingKey(spelled) !== spellingKey(text)) {   // words lost in analysis (see pairsToTemplates)
+			seq--;
+			rejected++;
+			console.log(`REJECT     ${text}   slots spell only "${spelled}" (words lost in analysis)`);
 			continue;
 		}
 		tpl.id = id;

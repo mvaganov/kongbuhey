@@ -77,7 +77,7 @@ function VERIFIED_VALID_COUNT(t) { return t.length; }
 // Leak guard (only possible where the author has studytexts.js): no tracked file may contain a study-text sentence.
 // Known leaks with a ceiling: the count may shrink, never grow.
 const KNOWN_LEAKS = {
-	'korean/generation/verified_sentence_generator.js': 99, // one textbook phrase in a literal; see handoff.md
+	'korean/generation/verified_sentence_generator.js': 99, // one textbook phrase in a literal; see handoff.md "Known gaps"
 	'data/verified_sentences.js': 1 // vs_231 slot Surface holds one multi-word clause fragment
 };
 const studyPath = path.join(ROOT, 'local/studytexts.js');
@@ -149,6 +149,12 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	const bad = vsTune.pairsToTemplates(susRows, { source: 'testbook', existing, analyzer, index: analyzer.getIndex(), resolve: { accept: new Set(), use: { [sk]: 316 } } });
 	// a verb another verb spells in this sentence is found through data/homonyms.js prefixes (사 -> 사다/살다) and confirmed by
 	// realizing the sentence with it; a same-meaning duplicate unit is not reported
+	// words lost in analysis: a sentence whose slots do not spell it is rejected; a span-4 frame keeps every word and its grammar ids
+	const lost = vsTune.pairsToTemplates(vsTune.parsePairsTsv('1\t1-1\tlisten\t1\t\t저는 TV 프로그램을 자주 봐요.\tx\n1\t1-1\tlisten\t2\t\t친구에게 우산을 빌려 줄 수 있어요?\tx\n'),
+		{ source: 'testbook', existing, analyzer, index: analyzer.getIndex() });
+	const lend = lost.rows.length === 1 && lost.rows[0][5].find(s => String(s[1]).startsWith('빌려'));
+	assert(lost.rejected === 1 && /words lost/.test(lost.log.join('\n')) && lend && lend[1] === '빌려 줄 수 있어요' && lend[6].map(g => g[0]).join() === '322,522,49',
+		`ingest rejects a sentence its slots do not spell (TV dropped) and reads 빌려 줄 수 있어요 whole (${lend ? lend[1] + ' ' + lend[6].map(g => g[0]) : 'no row'})`);
 	const live = vsTune.pairsToTemplates(vsTune.parsePairsTsv('1\t1-1\tlisten\t1\t\t혼자 사니까 심심해요.\tx\n'), { source: 'testbook', existing, analyzer, index: analyzer.getIndex() });
 	assert(live.suspects.length === 1 && /also spells/.test(live.suspects[0].why), `사니까 (사다/살다) is a suspect read (${live.suspects.map(x => x.why).join('; ')})`);
 	assert(vsTune.rowText(['vs_x_1', '[x #1]', 'x', '', '.', [], null, 'Hello.'], {}).endsWith(',null,"Hello."]'),
@@ -157,6 +163,29 @@ if (!fs.existsSync(studyPath) || !tracked) {
 	assert(standing.suspects.length === 0 && standing.rows[0][5][slot][0] === 147, 'a standing read (local/ingest_reads.json, keyed by the slot surface) settles the suspect');
 	assert(used.suspects.length === 0 && used.rows[0][5][slot][0] === 147 && acc.suspects.length === 0 && bad.fatal.length === 1 && bad.rows.length === 0 && other > 0,
 		'--use <key>:<unitId> sets the slot (a unit that does not realize the sentence stops the run); --accept clears the stop');
+}
+
+// Every template's slots spell its private original (spaces and punctuation ignored; book names may be swapped for project names, and
+// the overlay holds either form). Ingest once lost words and still realized: 빌려 줄 수 있어요 -> "빌려 줄" (-(으)ㄹ 수 있다 read as 주다),
+// "TV" and "30%" dropped (2026-12-10). Needs the private overlay; a fresh clone skips it.
+{
+	const overlayPath = path.join(ROOT, 'local/verified_originals.js'), namesPath = path.join(ROOT, 'local/name_substitutions.json');
+	if (!fs.existsSync(overlayPath)) console.log('  [SKIP] slot coverage of the book originals (no local/verified_originals.js)');
+	else {
+		const vsTune = require('../tools/vs_tune.js'), S = require('../data/verified_sentences.js').VERIFIED_SLOT_SCHEMA;
+		const overlay = require(overlayPath), names = fs.existsSync(namesPath) ? JSON.parse(fs.readFileSync(namesPath, 'utf8')).map : {};
+		const norm = t => String(t || '').replace(/[\s.,!?~"'“”‘’…·:;()-]/g, '');
+		let checked = 0;
+		const short = [];
+		for (const r of VERIFIED_SENTENCES) {
+			const o = overlay[r[T.Id]];
+			if (!o || !o.ko) continue;
+			checked++;
+			const got = norm(r[T.Slots].map(s => s[S.Surface]).join(''));
+			if (got !== norm(o.ko) && got !== norm(vsTune.substituteNames(o.ko, names))) short.push(r[T.Id]);
+		}
+		assert(checked > 0 && short.length === 0, `every template's slots spell its book original (${checked} checked)${short.length ? ': ' + short.join(', ') + ' (compare `node tools/vs_tune.js show <id>` with the original; fix the slots or re-ingest)' : ''}`);
+	}
 }
 
 console.log(`\nTOTAL: ${passed + failed}  PASSED: ${passed}  FAILED: ${failed}`);

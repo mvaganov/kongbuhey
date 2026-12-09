@@ -4,7 +4,7 @@
   "korean/analyzer/indexer.js": 71,
   "korean/analyzer/particles.js": 12,
   "korean/analyzer/passage_analyzer.js": 3,
-  "korean/analyzer/sentence_analyzer.js": 61,
+  "korean/analyzer/sentence_analyzer.js": 60,
   "korean/analyzer/syntax_frame.js": 11,
   "korean/analyzer/token_analyzer.js": 94,
   "korean/analyzer/verb_morphology.js": 159,

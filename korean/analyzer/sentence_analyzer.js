@@ -99,15 +99,17 @@ function isInformalConnective(word, index = null) {
 function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 	const unitById = index.unitById;
 	const vocabByKo = index.vocabByKo;
+	const clean = w => (w ? String(w).replace(/[^\w가-힣]+/g, '') : "");   // letters only: punctuation dropped
 	const w1 = rawWords[i];
 	const w2 = i < rawWords.length - 1 ? rawWords[i + 1] : "";
-	const cleanW2 = w2 ? w2.replace(/[^\w가-힣]+/g, '') : "";
+	const cleanW2 = clean(w2);
 	const w3 = i < rawWords.length - 2 ? rawWords[i + 2] : "";
-	const cleanW3 = w3 ? w3.replace(/[^\w가-힣]+/g, '') : "";
+	const cleanW3 = clean(w3);
 	const prevW1 = i > 0 ? rawWords[i - 1] : "";
 
 	const span = match.span || 2;
-	const surface = match.surfaceOverride || (span === 3 ? `${w1} ${w2} ${w3}` : `${w1} ${w2}`);
+	// every word the frame consumed (a span-4 frame once kept two: 빌려 줄 수 있어요 -> "빌려 줄")
+	const surface = match.surfaceOverride || rawWords.slice(i, i + span).join(' ');
 
 	// 1. Resolve Lexical Verb
 	let lexical = null;
@@ -365,7 +367,7 @@ function buildMweToken(unit, match, rawWords, i, sentenceContext, index) {
 	}
 
 	if (match.auxEndingTokenIndex) {
-		const targetWord = match.auxEndingTokenIndex === 3 ? cleanW3 : cleanW2;
+		const k = match.auxEndingTokenIndex, targetWord = k === 3 ? cleanW3 : k === 2 ? cleanW2 : clean(rawWords[i + k - 1]);
 		const endObjs = resolveAuxiliaryEnding(targetWord, index);
 		if (endObjs && endObjs.length > 0) {
 			grammarList.push(...endObjs);
