@@ -22,7 +22,10 @@
  * With changed data, a changed sample is explained when its unit is new, it now uses a new unit, or replaying it without the
  * templates added since the baseline (saved ids, no text) gives the old output; when every change is explained (a chapter
  * ingest) the baseline is re-saved and no flag is written. The flag lists only the unexplained samples.
- * --repo <dir>: the real repo when running from a test copy (the baseline and the flag are read and written there).
+ * Review text: the tracked baseline holds no sentences (realized book templates are textbook text), so the sample sentences live in
+ * gitignored local/bench_samples.json, refreshed whenever the baseline is saved or a run matches it. When output differs, the flag
+ * names local/bench_review.txt: every changed sample's sentences before ("was", when that file still matches the baseline) and now.
+ * --repo <dir>: the real repo when running from a test copy (the baseline, the flag and the local/ files are read and written there).
  */
 'use strict';
 if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('./exit_log.js').watch('tools/bench_generation.js'); // failed runs -> test.js report
@@ -34,6 +37,7 @@ const args = process.argv.slice(2), SAVE = args.includes('--save'), QUIZ = !args
 const REPO = args.includes('--repo') ? path.resolve(args[args.indexOf('--repo') + 1] || '.') : ROOT;
 const BASELINE = path.join(REPO, 'test', 'bench_baseline.json');
 const FLAG = ']bench_baseline.txt';
+const SAMPLES = path.join(REPO, 'local', 'bench_samples.json'), REVIEW = path.join(REPO, 'local', 'bench_review.txt');
 const Flags = require('./flags.js');
 const OWNED_MAX = 700;   // "owned" = units 0..699: an early-curriculum unlock set
 const hash = s => crypto.createHash('sha1').update(s).digest('hex').slice(0, 12);
@@ -88,7 +92,7 @@ async function main() {
 		state.setRandomSeed(id + 1);
 		const r = V.generateVerifiedSentencesForUnit(id, 3, { seedOffset: id % 13, ...(mode === 'owned' ? { onlyFromSet: true, allowedUnitIds: owned } : {}), ...extra });
 		const line = s => `${s.verifiedTemplateId || 'ast'}|${s.ko}|${s.enLiteral}|${s.enNatural}`;
-		return { text: r.sentences.map(x => x.ko), hash: hash(r.sentences.map(line).join('\n')), vhash: hash(r.sentences.filter(s => s.verifiedTemplateId).map(line).join('\n')),
+		return { text: r.sentences.map(x => `[${x.verifiedTemplateId || 'ast'}] ${x.ko} | ${x.enNatural || x.en || ''}`), hash: hash(r.sentences.map(line).join('\n')), vhash: hash(r.sentences.filter(s => s.verifiedTemplateId).map(line).join('\n')),
 			units: r.sentences.flatMap(s => (s.eojeols || []).flatMap(e => (e.segments || []).map(g => g.unitId))) };
 	};
 	for (let id = 0; id < units.length; id += 5) {
@@ -141,21 +145,24 @@ async function main() {
 	if (SAVE || autoSave) {
 		fs.writeFileSync(BASELINE, JSON.stringify({ savedAt: new Date().toISOString(), dataHash, timings, work: work.cold, unitCount: units.length, templates: templateIds, lines, vlines }, null, 1) + '\n');
 		Flags.removeFlag(REPO, FLAG);
+		saveSamples(lines, sampleText);
 		if (autoSave) console.log(`  all ${changed.length} changed samples are explained by ${newTemplateIds.size} new templates or new units: baseline re-saved, nothing to review`);
 		console.log(`Saved baseline: ${Object.keys(lines).length} output hashes -> ${path.relative(REPO, BASELINE)} (${FLAG} removed)`);
 		check(true, 'baseline saved');
 	} else if (changed.length) {
+		const review = writeReview(changed, unexplained, base, sampleText, sampleName);
 		Flags.writeFlag(REPO, FLAG, {
 			head: `blocks commits: generation output differs from the saved bench baseline in ${changed.length} of ${Object.keys(lines).length} samples, ${unexplained.length} not explained by new templates or units (data files changed: ${dataChanged ? 'yes' : 'no'}). Review those, then: node tools/flags.js resolve --reviewed "${FLAG}"`,
 			action: 'bench_save',
-			details: ['What to check: the uncommitted change (git diff --stat) should explain every changed sample: a fix, a new rule, tuned',
+			details: [`Sentences before and after, every changed sample: ${review}`,
+				'What to check: the uncommitted change (git diff --stat) should explain every changed sample: a fix, a new rule, tuned',
 				'templates or edited units. Samples for units the change cannot touch mean an unintended side effect: find it instead of resolving.',
 				`Changed samples not explained by the ${newTemplateIds.size} new templates or new units (unit, mode: all units / owned = units 0..699):`, ...unexplained.slice(0, 40).flatMap(k => ['  ' + sampleName(k), ...(unexplained.length <= 15 ? (sampleText[k] || []).map(t => `      now: ${t}`) : [])]), ...(unexplained.length > 40 ? [`  ... ${unexplained.length - 40} more`] : []),
 				`Explained (the unit is new, uses a new unit, or only the new templates changed it): ${changed.length - unexplained.length}`],
 			milestone: `${changed.length} samples differ (data changed: ${dataChanged ? 'yes' : 'no'})`,
 		});
 		console.log(`  output differs in ${changed.length} samples: ${FLAG} written (review, then node tools/flags.js resolve --reviewed "${FLAG}")`);
-	} else Flags.removeFlag(REPO, FLAG);
+	} else { Flags.removeFlag(REPO, FLAG); if (base) saveSamples(lines, sampleText); }
 	if (SAVE) { /* saved above */ } else if (!base) {
 		check(false, `no baseline at ${path.relative(REPO, BASELINE)}: run node tools/bench_generation.js --save`);
 	} else if (dataChanged) {
@@ -173,6 +180,34 @@ async function main() {
 	}
 	console.log(`\nTOTAL TESTS: ${passed + failed}\nPASSED:      ${passed}\nFAILED:      ${failed}`);
 	process.exit(failed ? 1 : 0);
+}
+
+/** local/bench_samples.json: each sample's hash and sentences, so a later changed run can show what it used to say. */
+function saveSamples(lines, sampleText) {
+	try {
+		fs.mkdirSync(path.dirname(SAMPLES), { recursive: true });
+		const out = {};
+		for (const k of Object.keys(sampleText)) out[k] = { hash: lines[k], text: sampleText[k] };
+		fs.writeFileSync(SAMPLES, JSON.stringify({ savedAt: new Date().toISOString(), samples: out }) + '\n');
+	} catch (_) { /* review text is a convenience: a read-only checkout still runs the bench */ }
+}
+/** local/bench_review.txt: every changed sample (unexplained first); "was" from local/bench_samples.json when it matches the baseline. */
+function writeReview(changed, unexplained, base, sampleText, sampleName) {
+	let old = {};
+	try { old = JSON.parse(fs.readFileSync(SAMPLES, 'utf8')).samples || {}; } catch (_) { /* none yet */ }
+	const un = new Set(unexplained), order = [...unexplained, ...changed.filter(k => !un.has(k))];
+	const out = [`Bench review ${new Date().toISOString()}: ${changed.length} changed samples (${unexplained.length} not explained by new templates or units, listed first).`,
+		'Lines: "-" only before, "+" only now, " " unchanged. "was" is missing where local/bench_samples.json does not match the baseline.', ''];
+	let withWas = 0;
+	for (const k of order) {
+		const o = old[k] && base && old[k].hash === base.lines[k] ? old[k].text : null, now = sampleText[k] || [];
+		if (o) withWas++;
+		out.push(`## ${sampleName(k)}${un.has(k) ? '' : '   (explained)'}`);
+		if (o) for (const t of o) out.push(`  ${now.includes(t) ? ' ' : '-'} was: ${t}`);
+		for (const t of now) out.push(`  ${o && o.includes(t) ? ' ' : '+'} now: ${t}`);
+	}
+	try { fs.mkdirSync(path.dirname(REVIEW), { recursive: true }); fs.writeFileSync(REVIEW, out.join('\n') + '\n'); } catch (_) { return `(could not write ${path.relative(REPO, REVIEW)})`; }
+	return `${path.relative(REPO, REVIEW)} (${withWas} of ${order.length} with the old sentences)`;
 }
 
 /** Load fc2/index.html in jsdom (as the UI test does) and time buildSentenceTest on a spread of cards. */
