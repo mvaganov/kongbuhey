@@ -27,7 +27,7 @@ const CHECKS = {
 		cmd: ['tools/bench_generation.js'], repoArg: true },   // writes test/bench_baseline.json and ]bench_baseline.txt in the repo
 	cli: { desc: 'every CLI answers --help fast and writes nothing (test/cli_help_test.js), ~2 s', watch: ['tools', '*.js'],
 		cmd: ['test/cli_help_test.js'] },
-	sim: { desc: '200-card simulator runs for every policy (test/fc2_sim_test.js --full), ~7 s', watch: ['fc2/controller.js', 'fc2/game.js', 'fc2/queue.js', 'fc2/store.js', 'tools/fc2_sim.js'],
+	sim: { desc: '200-card simulator runs for every policy (test/fc2_sim_test.js --full), ~9 s', watch: ['fc2/controller.js', 'fc2/game.js', 'fc2/queue.js', 'fc2/store.js', 'tools/fc2_sim.js'],
 		cmd: ['test/fc2_sim_test.js', '--full'] },
 };
 const NAMES = Object.keys(CHECKS);

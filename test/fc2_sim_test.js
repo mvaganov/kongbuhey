@@ -2,8 +2,8 @@
 'use strict';
 /**
  * test/fc2_sim_test.js - the headless fc2 simulator (tools/fc2_sim.js) as a regression harness for game flow.
- * Default (~2 s): determinism by seed, a scripted session, backup round trip through fc2/store.js, policy sanity, the checks catch faults.
- * --full: 200-card, 3-day runs with every policy, fresh and from the bundled fresh state, with zero check failures.
+ * Default (~6 s, 2026-12-10): determinism by seed, a scripted session, backup round trip through fc2/store.js, policy sanity, the checks catch faults.
+ * --full (~9 s, default included): 200-card, 3-day runs with every policy, fresh and from the bundled fresh state, with zero check failures.
  * Usage: node test/fc2_sim_test.js [--full]
  */
 const assert = require('assert');
@@ -87,6 +87,26 @@ test('the checks catch faults', () => {
 	assert.deepStrictEqual(sim.sentenceChecks({ ko: '내일 학교에 갈 거예요.', unitsUsed: [] }), []);
 });
 
+// Quiz wrong answers generate without the queue. The generator once retried one fixed template per sentence through its whole match
+// list (~217 template attempts per call for ~아요/을/를, quiz builds of 0.5-2.5 s) whenever that template could not be built (2026-12-10).
+test('a sentence quiz build stays cheap with a big unlocked set (template attempts per generate call)', () => {
+	const vg = require('../korean/generation/verified_sentence_generator.js');
+	const { s } = play({ cards: 10, days: 1, quiz: 0 });   // the newest study group is unlocked: hundreds of units
+	const core = s.core, gen = core.env.generate;
+	let calls = 0, worst = 0;
+	core.env.generate = (...a) => { const a0 = vg.getWorkStats().templateAttempts, r = gen(...a); calls++; worst = Math.max(worst, vg.getWorkStats().templateAttempts - a0); return r; };
+	let built = 0;
+	for (let i = 0; i < 4; i++) {
+		core.pickCard();
+		const card = core.card, sen = card && core.generateFor(card.id).sentences.find(x => core.glossOk(x));
+		if (sen && core.buildSentenceTest(sen, false, card.id)) built++;
+		core.card = null; core.session.n++;
+	}
+	core.env.generate = gen;
+	assert.ok(core.g.owned.length > 100 && built > 0 && calls > 0, `owned ${core.g.owned.length}, quizzes built ${built}, generate calls ${calls}`);
+	assert.ok(worst <= 60, `worst generate call made ${worst} template attempts (was ~1,200 for ~아요 before the fixed-pick cap)`);
+});
+
 test('Examples Critical Path: monotone, beats course order, pulls through the Shop option', () => {
 	const vg = require('../korean/generation/verified_sentence_generator.js');
 	const s = sim.createSim({ seed: 2, opts: { study: 'off' } });   // no Study tab unlocks: this measures pulls from the core grammar
@@ -137,7 +157,11 @@ test('study group (Study tab): the newest by default, unlocked without a pull, n
 	core.prog.set(rid, { ...core.unitOf(rid), score: T.ESTABLISHED });
 	assert.ok(core.studyStatus().find(r => r.id === rid).done, 'review: established = done');
 	const api = sim.makeRunner(s, null);
-	assert.match(sim.runCommand(api, 'study'), /^study \S+: core \d+\/\d+ done, review \d+\/\d+ done/);
+	assert.match(sim.runCommand(api, 'study'), /^study \S+: core \d+\/\d+ done, review \d+\/\d+ done\nreadiness \d+%: \d+\/\d+ established, \d+ passed a trial, \d+ not started; weakest /);
+	const before = JSON.stringify([...core.prog]), rd = core.readiness();
+	assert.ok(rd.n > 0 && rd.unseen < rd.n && rd.weakest.every(x => f.units.has(x)), 'readiness counts the started units; weakest are units of the group');
+	assert.strictEqual(JSON.stringify([...core.prog]), before, 'readiness never changes progress');
+	assert.strictEqual(rd.n, [...f.units].filter(x => core.units.has(x) && !names.has(x)).length, "readiness counts the group's practisable units (names excepted)");
 	assert.strictEqual(sim.runCommand(api, 'study off'), 'study off');
 	assert.strictEqual(core.studyUnits(), null, "opts.study 'off' turns the study group off");
 	assert.match(sim.runCommand(api, 'study newest'), /^study \S+: 0 units unlocked/, 'turning it back on: already unlocked');

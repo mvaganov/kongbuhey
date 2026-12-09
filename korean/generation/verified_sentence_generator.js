@@ -3925,6 +3925,9 @@ function generateVerifiedSentenceForUnit(unitOrId, options = {}) {
 	return fallback;
 }
 
+/** Attempts on the fixed easiest/challenging template for one sentence before Pass 1 rotates (generateVerifiedSentencesForUnit). */
+const FIXED_PICK_TRIES = 2;
+
 function getTierForIndex(i, totalCount) {
 	if (i === 0) return 'easiest';
 	if (totalCount >= 3 && i === totalCount - 1) return 'challenging';
@@ -4002,16 +4005,24 @@ function generateVerifiedSentencesForUnit(unitOrId, count = 3, options = {}) {
 
 	if (scoredMatches.length > 0) {
 		// Pass 1: Try distinct matching templates with tiered difficulty progression
+		// The easiest and challenging tiers pick one fixed template; it may not be buildable from the allowed set, and retrying it with
+		// another seed rarely helps. After FIXED_PICK_TRIES failures for one sentence the pick rotates through the matches instead.
+		// Without the cap a grammar unit (~아요: 1,232 matches) spent its whole budget on one template: ~217 attempts per call and fc2
+		// quiz builds of 0.5-2.5 s (2026-12-10).
+		const fixedTries = new Map();   // sentence index -> failed attempts on its fixed pick
 		for (let attempt = 0; attempt < scoredMatches.length && sentences.length < numSentences; attempt++) {
 			const targetIdx = sentences.length;
 			const tier = getTierForIndex(targetIdx, numSentences);
+			const fixedOk = (fixedTries.get(targetIdx) || 0) < FIXED_PICK_TRIES;
 
 			let matchItem;
 			if (queueMode) {
 				matchItem = scoredMatches[attempt];
-			} else if (tier === 'easiest') {
+			} else if (tier === 'easiest' && fixedOk) {
+				fixedTries.set(targetIdx, (fixedTries.get(targetIdx) || 0) + 1);
 				matchItem = scoredMatches[seedOff % Math.min(3, scoredMatches.length)];
-			} else if (tier === 'challenging' && scoredMatches.length > 2) {
+			} else if (tier === 'challenging' && scoredMatches.length > 2 && fixedOk) {
+				fixedTries.set(targetIdx, (fixedTries.get(targetIdx) || 0) + 1);
 				matchItem = scoredMatches[scoredMatches.length - 1 - (seedOff % Math.min(3, scoredMatches.length))];
 			} else {
 				matchItem = scoredMatches[(attempt + seedOff) % scoredMatches.length];
