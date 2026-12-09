@@ -77,6 +77,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
   Sentence quality pass: `--sentences out.tsv` (V verified / G generator) and the brief in docs/architecture.md "Simulator sentence QA".
 - `tools/bench_generation.js`: generation speed and output-unchanged check (baseline `test/bench_baseline.json`).
 - `tools/hangul_literals.js`: Hangul literals and magic unit ids in engine code (list, `--summary`, `--by-file`, `--by-function`, `--compare`, `--tables`); `--check` is a Stage 0 ratchet. New Hangul goes in `data/hangul_constants.js`.
+- `tools/unit_lookup.js` (library): units by headword or grammar as written ("-(으)ㄹ 수 있다"), for `--locate` in select.js and verify_sentences_cli.js.
 - `tools/only_expansion.js` (library): INSERT queues words that may fit `only`-list slots (`vs_tune.js expansions`).
 - `tools/exit_log.js` (library): logs every CLI's non-zero exit; `node test.js` prints them (a new CLI copies the `watch()` line).
 - External APIs (OpenAI-compatible, keys in gitignored `local/keys.env`): `https://api.exaone.ai/v1` model `k-exaone_v2.5`

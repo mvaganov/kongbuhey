@@ -66,7 +66,8 @@ LINE LOCATION (--locate, ON by default):
   Every SELECT result gets a trailing virtual "Line" column: the 1-based line RANGE of that unit in data.js
   (e.g. "578-578", or "578-583" if the entry is split across lines). LLM AGENTS: use it with your normal
   read-file-by-line-number / edit-by-line-range tools instead of the SQL-like UPDATE interface.
-  Example to look up line numbers only: \`node select.js --locate 125 먹다\` (ids or Korean headwords)
+  Example to look up line numbers only: \`node select.js --locate 125 먹다 "-(으)ㄹ 수 있다"\` (ids, headwords, or grammar
+  as written anywhere: ~/- and spaces ignored, each "/" alternative tried, else headwords containing it, e.g. "수 있다")
   Turn the column off: --locate=false | --locate false | --locoff | --noloc | --no-locate
   Line numbers go stale after any edit that adds/removes lines; re-run select.js before the next edit.
   After hand-editing data.js, run node test.js. UPDATE/DELETE via select.js collapse a split entry to one line.
@@ -95,6 +96,7 @@ Examples:
 
 const fs = require('fs');
 const path = require('path');
+const { findUnitsByText, isOptionArg } = require('./tools/unit_lookup.js');
 
 const {
 	ACTION_VERB_SPECS,
@@ -2135,7 +2137,8 @@ function runCli() {
 				i++;
 			} else {
 				// Bare --locate keeps the (default-on) column; trailing ids / Korean words form a lookup.
-				while (i + 1 < rawArgs.length && !rawArgs[i + 1].startsWith('-') && !SQL_START.test(rawArgs[i + 1])) {
+				// grammar text may start with - or ~ ("-(으)ㄹ 수 있다"): only --x / -x options end the list
+				while (i + 1 < rawArgs.length && !isOptionArg(rawArgs[i + 1]) && !SQL_START.test(rawArgs[i + 1])) {
 					locateTargets.push(rawArgs[++i]);
 				}
 				locate = true;
@@ -2174,7 +2177,14 @@ function runCli() {
 	}
 
 	if (locateTargets.length > 0) {
-		const conds = locateTargets.map(t => /^\d+$/.test(t) ? `Id = ${t}` : `Korean = '${t.replace(/'/g, "")}'`);
+		// ids, or headword text: exact Korean, or grammar as written anywhere (tools/unit_lookup.js: ~/- and spaces ignored)
+		const units = loadData(dataFile || DATA_FILE_PATH).KR_EN_languageUnits, ids = [];
+		for (const t of locateTargets) {
+			const found = /^\d+$/.test(t) ? [Number(t)] : findUnitsByText(units, t);
+			if (!found.length) console.error(`--locate: no unit matches "${t}"`);
+			ids.push(...found);
+		}
+		const conds = ids.length ? [...new Set(ids)].map(id => `Id = ${id}`) : ['Id = -1'];
 		filteredArgs.push(`SELECT Id, Korean, English, PartofSpeech WHERE ${conds.join(' OR ')}`);
 	}
 

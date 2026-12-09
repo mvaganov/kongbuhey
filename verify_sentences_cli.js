@@ -15,6 +15,7 @@ const { KR_EN_languageUnits, DATA_SCHEMA } = require('./data/data.js');
 const state = require('./korean/state.js');
 const { generateVerifiedSentencesForUnit } = require('./korean/generation/verified_sentence_generator.js');
 const { VERIFIED_SENTENCES, getTemplateLineRanges } = require('./data/verified_sentences.js');
+const { findUnitsByText, isOptionArg } = require('./tools/unit_lookup.js');
 
 function printHelp() {
 	console.log(`verify_sentences_cli.js - Verified Sentences: browse, locate, regenerate, verify
@@ -26,8 +27,10 @@ USAGE:
 TEMPLATES (data/verified_sentences.js)
   --list [N]          List verified sentence templates (default: 20)
   --find <query>      Search templates by Korean text, id or source
-  --locate [ids]      Line ranges in data/verified_sentences.js (default ON in --list/--find); with ids, print where each is
-                      defined (vs_id -> its lines; unit id -> every template using that unit). Off: --locate=false, --locoff
+  --locate [targets]  Line ranges in data/verified_sentences.js (default ON in --list/--find); with targets, print where each is:
+                      vs_id -> its lines; unit id, headword or grammar text ("-(으)ㄹ 수 있다", ~/- and spaces ignored) ->
+                      every template using that unit as a word or in its grammar (first 40; --all for every one).
+                      Off: --locate=false, --locoff
   --status            Template counts, and the verification progress below
 
 SENTENCES AND VERIFICATION
@@ -49,6 +52,7 @@ re-run --locate before the next edit. For a bad sentence from a template, see to
 EXAMPLES:
   node verify_sentences_cli.js --locate vs_34          # where template vs_34 is defined
   node verify_sentences_cli.js --locate 2087           # every template that uses unit 2087 (북쪽)
+  node verify_sentences_cli.js --locate "-(으)ㄹ 수 있다"  # every template whose grammar uses ~(으)ㄹ 수 있다 (522)
   node verify_sentences_cli.js --find "속초"            # templates whose Korean, id or source matches
   node verify_sentences_cli.js --list 10
   node verify_sentences_cli.js 0 1007                  # unit 0's sentence for seed 1007
@@ -85,7 +89,7 @@ function runTemplateCommands(args) {
 		else if (a.startsWith('--locate=')) locate = !isOff(a.substring(9));
 		else if (a === '--locate') {
 			if (args[i + 1] !== undefined && isOff(args[i + 1])) { locate = false; i++; }
-			else while (i + 1 < args.length && !args[i + 1].startsWith('-')) locateTargets.push(args[++i]);
+			else while (i + 1 < args.length && !isOptionArg(args[i + 1])) locateTargets.push(args[++i]);   // grammar may start with - or ~
 		}
 	}
 	const needRanges = locateTargets.length > 0 || (locate && (args.includes('--list') || args.includes('--find')));
@@ -93,17 +97,30 @@ function runTemplateCommands(args) {
 	const lineTag = id => { const r = lineRanges.get(id); return locate && r ? ` L${r.start}-${r.end}` : ''; };
 
 	if (locateTargets.length > 0) {
+		// a vs_ id -> its lines; a unit id, headword or grammar text ("-(으)ㄹ 수 있다", tools/unit_lookup.js) -> every template
+		// using that unit as a word or in a slot's grammar. Long lists stop at LOCATE_MAX unless --all.
+		const LOCATE_MAX = 40, all = args.includes('--all');
+		const usesUnit = (v, id) => (v[5] || []).some(slot => slot[0] === id || (slot[6] || []).some(g => g[0] === id));
 		let found = 0;
 		for (const t of locateTargets) {
-			const matches = /^\d+$/.test(t)
-				? VERIFIED_SENTENCES.filter(v => (v[5] || []).some(slot => slot[0] === parseInt(t, 10)))
-				: VERIFIED_SENTENCES.filter(v => v[0] === t);
-			for (const v of matches) {
-				const r = lineRanges.get(v[0]);
-				console.log(`${v[0]}\t${r ? `L${r.start}-${r.end}` : '?'}\t${templateKo(v)}`);
+			if (!/^\d+$/.test(t) && VERIFIED_SENTENCES.some(v => v[0] === t)) {
+				const r = lineRanges.get(t), v = VERIFIED_SENTENCES.find(x => x[0] === t);
+				console.log(`${t}\t${r ? `L${r.start}-${r.end}` : '?'}\t${templateKo(v)}`);
 				found++;
+				continue;
 			}
-			if (matches.length === 0) console.log(`${t}\tnot found`);
+			const ids = /^\d+$/.test(t) ? [parseInt(t, 10)] : findUnitsByText(KR_EN_languageUnits, t, u => u[DATA_SCHEMA.Korean]);
+			if (!ids.length) { console.log(`${t}\tnot found (no template id or unit matches)`); continue; }
+			for (const id of ids) {
+				const u = KR_EN_languageUnits[id], matches = VERIFIED_SENTENCES.filter(v => usesUnit(v, id));
+				console.log(`# unit ${id} ${u ? u[DATA_SCHEMA.Korean] : '?'}: ${matches.length} template(s)`);
+				for (const v of (all ? matches : matches.slice(0, LOCATE_MAX))) {
+					const r = lineRanges.get(v[0]);
+					console.log(`${v[0]}\t${r ? `L${r.start}-${r.end}` : '?'}\t${templateKo(v)}`);
+				}
+				if (!all && matches.length > LOCATE_MAX) console.log(`... ${matches.length - LOCATE_MAX} more (--all lists every one)`);
+				found += matches.length;
+			}
 		}
 		process.exitCode = found > 0 ? 0 : 1;
 		return true;
