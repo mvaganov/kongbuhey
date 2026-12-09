@@ -191,6 +191,15 @@ class FC2Core {
 		return r;
 	}
 	/**
+	 * Exam readiness (G.readiness) of a study group or merged set ({ core, units }; default: the ticked groups), over its practisable
+	 * units: people's names excepted, retired units included (they count as known). Read-only. null when nothing is ticked.
+	 */
+	readiness(g = this.studyInfo()) {
+		if (!g) return null;
+		const names = this.nameIds(), ids = [...g.units].filter(id => this.units.has(id) && !names.has(id));
+		return G.readiness(ids, g.core, this.prog, this.clock.sec(), G.retiredIds(this.g));
+	}
+	/**
 	 * The units Play picks from: classify(), or with opts.studyOnly (Study tab, default off) only the study group's units, so cards
 	 * outside the group never come up, even when ripe.
 	 */

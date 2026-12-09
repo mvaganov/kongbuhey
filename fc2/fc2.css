@@ -285,3 +285,10 @@ code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; }
 .study-groups { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .study-groups label.row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .study-groups small { flex-basis: 100%; padding-left: 26px; }
+/* Study tab: exam readiness of the ticked groups (percentage, what it is made of, weakest units as chips: tap = review next) */
+.readiness h2 { display: flex; align-items: baseline; gap: 8px; }
+.readiness .ready-pct { margin-left: auto; font-size: 22px; color: var(--accent); }
+.readiness .bar { flex: none; margin: 6px 0 8px; }
+.readiness .weakest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.readiness .chip { padding: 6px 10px; min-height: 32px; border: 0; border-radius: 99px; background: var(--panel2); color: inherit; font-size: 15px; cursor: pointer; }
+.readiness .small, .study-groups .ready-pct { font-size: 11px; }

@@ -12,13 +12,13 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *            --pull-from course|examples|book|<Source> (course): what auto-pulls unlock (examples = the Examples Critical Path,
  *            book = the study group (Study tab, opts.study): its units not unlocked yet)
  *            --sentences file.tsv: every distinct example sentence (count, V verified / G generator, template, cards, ko, en),
- *            generator ones first: the file to read in a sentence quality pass (docs: handoff.md "Simulator sentence QA")
+ *            generator ones first: the file to read in a sentence quality pass (docs: docs/architecture.md "Simulator sentence QA")
  *   step     play by commands: --do "card; answer 1; trial right; status" (or commands from piped stdin, one per line;
  *            an interactive fc2> prompt when stdin is a terminal). --state keeps the game between calls, not the open card.
  *            commands: card | answer <-2..2> | trial right|wrong|<i> | quiz right|wrong [i] | next | pull [pack] | collect |
  *                      upgrade <key> | claim <i|-1> | ascend | buy-numbers | wait <hours> | status | units [text] | save <file>
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
- *                      study [newest|off|<id>[,<id>...]] (no argument: the selected groups' units and their state; setting unlocks them)
+ *                      study [newest|off|<id>[,<id>...]] (no argument: the selected groups' units, their state and exam readiness; setting unlocks them)
  *                      study-only on|off (Study tab "Study cards only": Play shows the group's units and nothing else)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
@@ -296,7 +296,9 @@ function makeRunner(sim, logPath) {
 				const rows = core.studyStatus();
 				if (!rows) return 'study: off';
 				const n = rows.filter(r => r.core), d = list => list.filter(r => r.done).length;
+				const rd = core.readiness();
 				return `study ${core.studyInfo().id}: core ${d(n)}/${n.length} done, review ${d(rows) - d(n)}/${rows.length - n.length} done\n`
+					+ `readiness ${rd.pct}%: ${rd.established}/${rd.n} established, ${rd.tested} passed a trial, ${rd.unseen} not started; weakest ${rd.weakest.map(ko).join(' ') || '-'}\n`
 					+ rows.map(r => `  ${r.done ? '✓' : ' '} ${r.core ? 'core  ' : 'review'} ${ko(r.id)} ${r.st} score ${r.score} tier ${r.tier}`).join('\n');
 			}
 			const r = core.setStudy(v === 'newest' ? '' : v === 'off' ? 'off' : v.split(','));

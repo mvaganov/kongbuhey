@@ -122,6 +122,9 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(f && [...f.units].filter(id => app.units.has(id) && !names.has(id)).every(id => app.g.owned.includes(id)), 'a ticked group has all its units unlocked (no pull)');
 		const lists = d.querySelectorAll('.study-units'), rows = d.querySelectorAll('.study-units .su');
 		assert(lists.length === 2 && rows.length === app.core.studyStatus().length, 'the tab lists the new units and the review units');
+		const rdEl = d.querySelector('.readiness .ready-pct'), rd = app.core.readiness();
+		assert(rdEl && rdEl.textContent === `${rd.pct}%` && app.core.studySelectedIds().every(gid => d.querySelector(`input[data-study-id="${gid}"]`).closest('li').querySelector('.ready-pct')),
+			'the Study tab shows exam readiness for the ticked groups, and per ticked group');
 		const only = d.querySelector('input[data-opt="studyOnly"]');
 		assert(only && !only.checked && app.opts.studyOnly === false, 'the Study tab has "Study cards only", off by default');
 		only.checked = true; only.dispatchEvent(new w.Event('change', { bubbles: true }));

@@ -925,6 +925,22 @@ class FC2App {
 	}
 
 	/**
+	 * Exam readiness of the ticked groups (FC2Core.readiness, G.readiness): one percentage, what it is made of, and the weakest started
+	 * units as chips (tap = review next). Read-only: it never changes progress.
+	 */
+	readinessHtml(f) {
+		const rd = this.core.readiness(f);
+		if (!rd || !rd.n) return '';
+		const chip = id => { const u = this.units.get(id); return u ? `<button type="button" class="chip" data-act="study-review" data-id="${id}" title="Review this unit next">${escapeHtml(G.shownKo(u[C.Korean]))}</button>` : ''; };
+		const how = `Each unit counts up to ${Math.round(100 * T.READY_LEARN_MAX)}% while it is being learned, ${Math.round(100 * T.READY_BASE)}% once established, and 100% after all ${T.TIERS.length - 1} trials (meaning, listening, recall). Recognition that has faded while waiting counts as learning again. The groups' new units make up ${Math.round(100 * T.READY_CORE_SHARE)}% of the score and their review units the rest.`;
+		return `<section class="panel readiness"><h2>🎓 Exam readiness <span class="ready-pct">${rd.pct}%</span></h2>
+			<div class="bar"><i style="width:${rd.pct}%"></i></div>
+			<p class="muted">${rd.established} of ${rd.n} units established · ${rd.tested} passed a trial · ${rd.unseen} not started</p>
+			${rd.weakest.length ? `<p class="weakest">Weakest: ${rd.weakest.map(chip).join(' ')}</p>` : ''}
+			<p class="muted small">${how}</p></section>`;
+	}
+
+	/**
 	 * Study tab: tick any number of study groups (data/study_groups.js, or book chapters), e.g. several chapters before an exam. Ticking
 	 * unlocks every unit at once. New (core) units of the ticked groups come first in Play until ★★ or score 5; then review units until
 	 * established. With nothing ticked, Play goes by the usual order.
@@ -933,9 +949,9 @@ class FC2App {
 		const groups = this.core.studyGroups(), f = this.core.studyInfo(), sel = new Set(this.core.studySelectedIds()), st = this.core.classify();
 		const prog = (n, of) => `${n}/${of}`;
 		const pick = '<ul class="study-groups">' + groups.map(g => {
-			const on = sel.has(g.id), p = this.core.studyGroupProgress(g, st);
+			const on = sel.has(g.id), p = this.core.studyGroupProgress(g, st), rd = on || p.core + p.review ? this.core.readiness(g) : null;
 			return `<li><label class="row"><input type="checkbox" data-study-id="${escapeHtml(g.id)}" ${on ? 'checked' : ''}> <b>${escapeHtml(g.title)}</b>
-				<small class="muted">${on || p.core + p.review ? `New ${prog(p.coreDone, p.core)} · Review ${prog(p.reviewDone, p.review)}` : 'not unlocked yet'}</small></label></li>`;
+				<small class="muted">${rd ? `New ${prog(p.coreDone, p.core)} · Review ${prog(p.reviewDone, p.review)} · <span class="ready-pct">Ready ${rd.pct}%</span>` : 'not unlocked yet'}</small></label></li>`;
 		}).join('') + '</ul>';
 		const only = `<label class="row" title="Cards outside the ticked groups (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>`;
 		const rules = `<p class="muted">Tick one or more groups (several chapters before an exam). Their units are unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the groups use that you should know already) until they are established (score ${T.ESTABLISHED}). Every ${T.REVIEW_EVERY} cards a due review of anything else comes up too, unless Study cards only is on.</p>`;
@@ -949,7 +965,7 @@ class FC2App {
 				<span class="pill">${r.done ? '✓ done' : STATUS_LABEL[r.st] || r.st}</span><span class="pill">${STARS[r.tier]} · ${r.score}</span></li>`;
 		};
 		const core = rows.filter(r => r.core), review = rows.filter(r => !r.core);
-		return `<section class="panel"><h2>📖 Study${f.groups.length > 1 ? ` · ${f.groups.length} groups` : ''}</h2>${pick}${only}${bar('New', core)}${bar('Review', review)}
+		return `${this.readinessHtml(f)}<section class="panel"><h2>📖 Study${f.groups.length > 1 ? ` · ${f.groups.length} groups` : ''}</h2>${pick}${only}${bar('New', core)}${bar('Review', review)}
 			<div class="btn-row"><button type="button" class="btn primary wide" data-act="tab" data-tab="play">▶ Study${fc && fc.due ? ` (${fc.due} waiting)` : ''}</button></div>${rules}</section>
 			${core.length ? `<section class="panel"><h2>New in ${f.groups.length > 1 ? 'these groups' : 'this group'}</h2><ul class="study-units">${core.map(item).join('')}</ul></section>` : ''}
 			${review.length ? `<section class="panel"><h2>Review</h2><ul class="study-units">${review.map(item).join('')}</ul></section>` : ''}`;

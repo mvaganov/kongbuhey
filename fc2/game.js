@@ -66,6 +66,10 @@ const T = {
 		victory: { icon: '🏆', name: 'Victory card', desc: 'A message (HTML allowed) shown when you have cleared every due card.' },
 		freeze: { icon: '🧊', name: 'Streak freeze', desc: 'Covers one missed day of your streak, then recharges for a week.' }
 	},
+	// Exam readiness (Study tab; G.readiness): a unit below ESTABLISHED (after decay) counts up to READY_LEARN_MAX, an established one
+	// READY_BASE plus the rest by tier (each tier is a passed objective trial). New (core) units make READY_CORE_SHARE of the score and
+	// review units the rest, however many of each (chapter 10: 56 new, 398 review), so the chapter's own material always counts.
+	READY_LEARN_MAX: 0.3, READY_BASE: 0.5, READY_CORE_SHARE: 0.5, READY_WEAKEST: 5,
 	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, REVIEW_EVERY: 4, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
 };
 
@@ -504,6 +508,41 @@ function studyDone(u, core = true) {
 }
 
 /**
+ * Exam readiness of one unit, 0..1, from its progress alone (it never changes progress). Recognition that waiting has worn below
+ * ESTABLISHED (effectiveScore) counts as learning: 0..READY_LEARN_MAX. Established: READY_BASE, plus the rest in equal steps per tier,
+ * since every tier is a passed objective trial (meaning, listening, recall); the top tier is 1. A retired unit (shelf) does not decay.
+ */
+function unitReadiness(u, now, retired = false) {
+	if (!u || (!u.lastSeen && !u.lastCorrect && !u.score)) return 0;
+	const s = retired ? clamp(u.score) : effectiveScore(u, now);
+	if (s < T.ESTABLISHED) return T.READY_LEARN_MAX * Math.max(0, s) / T.ESTABLISHED;
+	return T.READY_BASE + (1 - T.READY_BASE) * Math.min(u.tier || 0, T.TIERS.length - 1) / (T.TIERS.length - 1);
+}
+/**
+ * Exam readiness of a set of units (the Study tab's ticked groups, or one group). ids: the units to count; core: Set of core ids;
+ * units: Map id -> progress; retired: Set of retired ids. Returns { pct (0..100: the mean unitReadiness of the core units weighted
+ * READY_CORE_SHARE, of the review units the rest; one kind alone when the other is empty), n, established, tested (passed a trial: tier >= 1), unseen, weakest: up to READY_WEAKEST started ids, least ready
+ * first }. Unseen units are counted (they lower pct) but are not "weakest": the Study list already shows them as new.
+ */
+function readiness(ids, core, units, now, retired = new Set()) {
+	const r = { pct: 0, n: 0, established: 0, tested: 0, unseen: 0, weakest: [] };
+	const sum = [0, 0], cnt = [0, 0];   // [review, core]
+	const started = [];
+	for (const id of ids) {
+		const u = units.get(id), x = unitReadiness(u, now, retired.has(id)), k = core && core.has(id) ? 1 : 0;
+		r.n++; sum[k] += x; cnt[k]++;
+		if (!u || (!u.lastSeen && !u.lastCorrect && !u.score)) { r.unseen++; continue; }
+		if (x >= T.READY_BASE) r.established++;
+		if ((u.tier || 0) >= 1) r.tested++;
+		started.push([id, x]);
+	}
+	const mean = k => sum[k] / cnt[k], share = !cnt[1] ? 0 : !cnt[0] ? 1 : T.READY_CORE_SHARE;
+	r.pct = r.n ? Math.round(100 * (share ? share * mean(1) : 0) + 100 * (share < 1 ? (1 - share) * mean(0) : 0)) : 0;
+	r.weakest = started.filter(([, x]) => x < 1).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, T.READY_WEAKEST).map(([id]) => id);
+	return r;
+}
+
+/**
  * Next card for the session. st: Map id -> status (classify). s = { n: cards answered, due: Map id -> n at which a learning
  * card returns, last: id just shown, front: [ids queued by the player] }. Returns { id, mode } or null.
  */
@@ -631,7 +670,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

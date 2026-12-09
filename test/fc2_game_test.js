@@ -128,6 +128,22 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 		`core done: ★★ or score ${T.STUDY_DONE_SCORE}`);
 	assert(G.studyDone({ tier: 0, score: T.ESTABLISHED }, false) && G.studyDone({ tier: 1, score: 0 }, false) && !G.studyDone({ tier: 0, score: 2 }, false),
 		'review done: established or ★ (moved along quickly)');
+	// exam readiness: learning counts up to READY_LEARN_MAX, established READY_BASE, each passed trial (tier) the rest; decay counts
+	const top = T.TIERS.length - 1, near = (a, b) => Math.abs(a - b) < 1e-9;
+	assert(G.unitReadiness(undefined, NOW) === 0 && G.unitReadiness(G.blankUnit(), NOW) === 0, 'readiness: an unseen unit is 0');
+	assert(near(G.unitReadiness(unit({ score: 1, lastSeen: NOW }), NOW), T.READY_LEARN_MAX / T.ESTABLISHED) && G.unitReadiness(unit({ score: -2, lastSeen: NOW }), NOW) === 0,
+		'readiness: a learning unit counts in proportion to its score, never below 0');
+	assert(G.unitReadiness(est(0, HOUR), NOW) === T.READY_BASE && G.unitReadiness(est(top, HOUR), NOW) === 1
+		&& near(G.unitReadiness(est(1, HOUR), NOW), T.READY_BASE + (1 - T.READY_BASE) / top), 'readiness: established = READY_BASE, the top tier = 1, equal steps between');
+	const faded = est(1, 10 * T.INTERVAL[1]);
+	assert(G.unitReadiness(faded, NOW) < T.READY_LEARN_MAX + 1e-9 && G.unitReadiness(faded, NOW, true) > T.READY_BASE, 'readiness: recognition worn below established counts as learning; a retired unit does not decay');
+	const rm = new Map([[1, est(top, HOUR)], [2, unit({ score: 1, lastSeen: NOW })], [3, est(0, HOUR)]]);
+	const r = G.readiness([1, 2, 3, 4], new Set([2]), rm, NOW);
+	const want = Math.round(100 * T.READY_CORE_SHARE * T.READY_LEARN_MAX / T.ESTABLISHED + 100 * (1 - T.READY_CORE_SHARE) * (1 + T.READY_BASE + 0) / 3);
+	assert(r.n === 4 && r.unseen === 1 && r.established === 2 && r.tested === 1 && r.pct === want, `readiness of a set: core mean x${T.READY_CORE_SHARE} + review mean x the rest, counts (${JSON.stringify(r)})`);
+	assert(r.weakest.join() === '2,3', 'readiness: weakest = started units below 1, least ready first (unseen and fully ready ones left out)');
+	assert(G.readiness([], new Set(), rm, NOW).pct === 0, 'readiness of nothing is 0');
+	assert(G.readiness([1, 3], new Set(), rm, NOW).pct === Math.round(100 * (1 + T.READY_BASE) / 2) && G.readiness([1], new Set([1]), rm, NOW).pct === 100, 'readiness: with only review or only core units, that kind alone');
 }
 { // shownKo: the Korean a player sees and hears has no English sense label (it gives the meaning away)
 	assert(G.shownKo('에 (location)') === '에' && G.shownKo('-겠다 (intention)') === '-겠다' && G.shownKo('-아/어 (informal intimate)') === '-아/어', 'shownKo drops an English parenthetical');
