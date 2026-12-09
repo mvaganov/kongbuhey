@@ -1,7 +1,8 @@
 # Kongbuhey architecture review
 
 How the system is built, why, and the invariants that keep it correct. Read before changing generation, fc2 storage or the test
-harness. `CLAUDE.md` has the rules and commands, `handoff.md` the current state and priorities. Where a check enforces something,
+harness, and the agent briefs for the tuning and simulator QA workflows (section 5). `CLAUDE.md` has the rules and commands,
+`handoff.md` the current state and priorities. Where a check enforces something,
 it is named: trust the check over this prose. `docs/translation_architecture.md` is an older proposal (dual English output, engine
 consolidation), not a description of the current code.
 
@@ -80,6 +81,9 @@ Last reviewed 2026-11-22.
 - `data/data.js`: one array of unit rows, columns named by `DATA_SCHEMA`. **A unit id is its array position**, and progress everywhere is
   keyed by id, so units are never deleted or reordered. Duplicates become alias rows (`PartofSpeech` `Alias`, `SemanticData.aliasOf`);
   readers resolve them (`resolveAliasUnit`, `FC2Store.foldAliases`). Enforced: Stage 1 (sequential ids, no references to aliases).
+  Merging (`tools/merge_units.js`, 2026-11-20): the canonical keeps its own tags, gains missing SemanticData keys and takes the earliest
+  pack Source. Sense splits the analyzer cannot tell apart were merged into the unit it emits (는데 893/894/956/957/1044/1045 -> 620;
+  거예요 1019/1020 -> 460). Kept separate as true homonyms: 내다 1216/1281, 찾다 554/1306, 보다 149/976, 겠다 837/838, 는데요 1292/1293.
 - Tags are stored as `Set`s (`hasTag`). **Unit rows are not mutated at runtime** by any page; the generation caches below rely on that and
   key on the units array's identity, so a full data reload is safe but an in-place row edit would need a cache reset.
 - Rule tables that are data, not logic, live in `data/` beside the units, loaded by the pages as classic scripts and kept browser-safe
@@ -164,6 +168,20 @@ Entry point: `shared/sentence_adapter.js generateSentencesForUnit(unitId, count,
 - **Availability.** A template is buildable from the unlocked units when every grammar unit is unlocked and every other word slot has ANY
   unlocked unit that fits (fixed slots need their own unit). Generation relaxes slots whose textbook word is locked but another unlocked
   word fits (`slotsToRelax`).
+- **English frames** (2026-11-24). `VERIFIED_TEMPLATE_SCHEMA.English` (index 7, null Rules before it) holds a frame that
+  `renderEnglishFrame` fills per generation: `{3}` plain gloss, `{3:past}` a form (`base past part s ing adj pl a the`), `{3|wording}`
+  used while slot 3 holds its original word. Before frames, `enNatural` was the slot glosses joined with ` · `, so quiz answers gave
+  themselves away. A sentence without a frame has `glossOk: false` (`shared/sentence_adapter.js`): fc2 hides its 🎯 and never offers it
+  as a wrong answer. Tools: `vs_tune.js en-set <id> "<frame>"` (validates, shows variants), `en-check` (run by `test/collocation_test.js`),
+  `en-status`, `en-batch`. Style: natural English that keeps the Korean structure visible (connectives translated faithfully, relative
+  clauses as "the X that...", dropped subjects chosen from context, no words for politeness levels or -(으)시-).
+  Frames cannot express yet: counter plurals ("{n} hour(s)"), `{n:is}` agreement, country adjectives ("songs from {0|Korea}"), a
+  verb's or time noun's own preposition (`getVerbEnForms` has an unused `prep` field). Two natural words were denied for English
+  reasons before the brief forbade it (얼마나 in vs_119 slot 2, 재미없다 in vs_235 slot 1); remove those denies once frames handle them.
+- **Two generators, decided 2026-11-20.** Keep the free AST generator (`unit_sentence_generator.js`) as the fallback; its large functions
+  may be replaced, refactored or deleted once verified-sentence generation is strong. Do not refactor it before then. Upgrading its AST
+  English realizer (`korean/translation/natural_realizer.js`: relative clauses, quotes, 3+ clauses) waits until template tuning settles;
+  then decide whether it replaces the frames. Two English generators at once are too much for an agent to keep in view.
 
 ### Generation caches and their invariants
 All in `verified_sentence_generator.js`. Every one is exact (same output as uncached; checked by the bench's output fingerprint).
@@ -188,6 +206,23 @@ Rules that keep them exact:
   Enforced: plain-text checks in `test/grammar_mood_test.js` and `test/adverb_test.js`.
 
 ## 4. fc2 (the game)
+- **Game loop** (slices 1-3, 2026-11-16/17; numbers are the `T` table in `game.js`). A unit is unlocked (Study tab group, or a Shop pull
+  in course order: class packs first, PriorityScore low to high), learned in-session until RecognitionScore 3, then "grows" (earns idle
+  coins) and ripens after an interval set by LongTermRecognition (4 h / 20 h / 3 d / 7 d). Harvest = the spaced review; it banks progress
+  to the next tier. A ripe unit left for 3 intervals wilts (miss = lose a tier; at most 20 at risk, the rest dormant). Coins never
+  depend on the self-score picked. Also: daily quests (3 per local day plus a chest), Ascend (bank 10+ new stars as seals: +2% coins
+  each, resets coins and upgrades), the number sound board (Shop unlock, 0-12 native or Sino-Korean; a tapped number is spoken in the
+  question's system, native 0 = 공). First launch imports the old `flashcards/` state (`kb.fc.v1.*`).
+- **Trials:** the harvest that would promote a unit is an objective question, not a self-score. By tier: Korean -> meaning (4 choices),
+  listening -> meaning (6), meaning -> Korean (6). Pass promotes and pays a bonus; fail sends the unit back to learning and the trial
+  returns when it is next ripe. Distractors: unlocked units of the same part of speech first. The listening trial is unlocked by play:
+  a unit at ★ (meaning trial passed) is harvested once (20 h) and its next ripe review is the listening trial (~2 days after ★); it
+  needs the "Listening trials" option and speech synthesis (otherwise a reading trial).
+- **Sentence test** (🎯 on an example): forward = Korean + 4 English choices, reverse = English + 4 Korean sentences; distractors are
+  other sentences from the same units, sharing the sentence's nouns where possible (a noun card's unit never appears in a wrong answer;
+  each wrong answer swaps in a different noun). Right = 2 "Correct" answers for every unlocked unit in the sentence and 3 for the card's
+  unit (units waiting on a trial are skipped; a second answer on a ripe unit pays as practice), shown by `bonusShow` in `app.js`; wrong
+  = "Missed it" for the card. Opening a test marks lastSeen for every unit shown. Examples use unlocked units only by default (Menu).
 - **Layering:** `game.js` (pure rules, tuning table `T`), `store.js` (pure persistence helpers), `queue.js` (pure queue), `controller.js`
   (game flow, no DOM), `fx.js` (effects canvas, sound, haptics), `debug.js` (scenes), `app.js` (the view). Pure modules are tested directly
   in `test/fc2_game_test.js`.
@@ -204,7 +239,8 @@ Rules that keep them exact:
   summary (level/coins/stars over time, pulls in order, trials, quizzes, repeated sentences, endings, final words, failed checks), one JSON
   line per card to `--log`; `step`/`script` drive it by commands; `--save` writes a backup the phone restores (Menu > Backup / restore);
   `--state` carries a game between calls. Every sentence goes through `validateSentenceString` and every state through invariants (coins,
-  score/tier ranges, unique owned ids, xp). ~1 s per 200 cards, so use it before asking the owner to play-test.
+  score/tier ranges, unique owned ids, xp). ~1-2 s per 200 cards (2026-12-10, newest study group unlocked: ~470 units), so use it
+  before asking the owner to play-test.
   Enforced: `test/fc2_sim_test.js` (default: determinism, scripted session, backup round trip, policies, checks; `--full`: 200-card runs
   for every policy with zero check failures).
 - **Study groups / Study tab** (2026-12-01): a study group is a named list of units to study together, independent of the units'
@@ -221,6 +257,14 @@ Rules that keep them exact:
   reviews before new ones. The Study tab badge counts study cards waiting. Runtime ingestion of a text (claude/runtime-curriculum-plan.md
   in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>[,<id>...]]`. Enforced: `fc2_game_test` (rules,
   merge, migration), `fc2_sim_test` (controller), `fc2_ui_test` (Study tab, scene `study`).
+- **Exam readiness** (2026-12-09): the Study tab shows one percentage for the ticked groups (and one per group), what it is made
+  of, and the weakest started units as chips (tap = review next). `G.unitReadiness` scores a unit from its progress alone: learning
+  0..`T.READY_LEARN_MAX` (by score; recognition worn below established by waiting counts as learning), established `T.READY_BASE`,
+  then equal steps per tier up to 1 (each tier is a passed objective trial, so only trials reach 100%). `G.readiness` takes the mean of
+  the core units at `T.READY_CORE_SHARE` and of the review units at the rest: a chapter has far more review words (y2u10: 56 core,
+  398 review), and a per-unit weight let them drown the chapter's own material. Read-only by design (an exam measures, it does not
+  train). `FC2Core.readiness(g)`, simulator `study` (no argument). Enforced: `fc2_game_test` (rules), `fc2_sim_test` (read-only,
+  counts), `fc2_ui_test` (Study tab).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
   So reviews cannot starve: `nextCard` interleaves a due review (wilted, then ripe; study units first) every `T.REVIEW_EVERY` (4)
   cards, ahead of waiting learning cards (sim, 600 cards: 0 -> 58 harvests, 74 -> 0 dormant). Study tab option `opts.studyOnly`
@@ -261,6 +305,9 @@ Rules that keep them exact:
   Menu > Data has Recover progress (every source with counts), Force save (write + read back + report) and backup/restore.
 - **`?debug` pages never save** (`EPHEMERAL`): scenes replace the whole game, and a debug page that saved wiped real progress once.
   Tests use `?debug&persist`. Enforced: fc2 UI test "debug pages never save".
+- **In-app test tools:** Map > tap a unit > 🛠 Edit values sets score, star, harvests to next star and the timestamps. Map cheat mode:
+  tap = +1 score, "Mature all" moves every timestamp back N minutes. The Map offers "Found saved progress" when another copy has far
+  more units.
 - **Errors** from storage, the database and global handlers open a copyable panel (`reportError`, `#errbox`); corrupt saves are kept aside.
 - **Responsiveness:** quizzes are pre-built in idle gaps (`prefetchSoon`), taps are ignored briefly after a quiz opens (`STEST_GUARD_MS`),
   the effects canvas clears on every screen change, and the availability sweep is time-sliced.
@@ -287,6 +334,10 @@ Rules that keep them exact:
     changed data, a changed sample whose unit is new, that now uses a new unit, or that replaying without the templates added since the
     baseline reproduces, counts as explained; when all are, the bench re-saves the baseline and writes no flag (a chapter ingest).
     Reset: `node tools/bench_generation.js --save` (after review).
+  - `local/bench_samples.json` (private: realized book templates are textbook text, so no sentence goes in the tracked baseline): each
+    sample's hash and sentences, refreshed when the baseline is saved or a run matches it. A changed run writes `local/bench_review.txt`
+    (every changed sample, unexplained first, "was" and "now" with -/+ marks) and the flag points to it (2026-12-10). Reset: delete it;
+    the next matching run rewrites it (until then the review shows "now" only).
   - `test/hangul_literals_baseline.json` (tracked): `--check` lowers it by itself when a file's count drops (never on a rise). Reset:
     `node tools/hangul_literals.js --save-baseline` (never to silence a rise).
   - `local/ingest_settled.json` (private): suspect reads an ingest settled (`template.slot -> unit id`); `vs_tune.js read-check` hides
@@ -337,10 +388,100 @@ A reported bad sentence, start to finish:
    pattern; a slot problem gets `vs_tune.js fixture <vs_id> <i> <unit> bad "<reason>"` instead.
 4. Fix data (`select.js UPDATE SET ...`; it reports rows matched and changed) or the rule, set the fixture `fixed`, run `node test.js`.
    `test/golden_sentences_test.js` checks every flag fixture in both samplers. Changed generation output raises `]bench_baseline.txt`:
-   read its changed units, confirm each is explained by the change, then `node tools/flags.js resolve --reviewed "]bench_baseline.txt"`.
+   read `local/bench_review.txt` (old and new sentences of every changed sample), confirm each is explained by the change, then
+   `node tools/flags.js resolve --reviewed "]bench_baseline.txt"`.
 Checks that stop known bug classes at the source: `test.js` Stage 1 refuses a noun with no SemanticTags (the generator would treat it as
 a generic object: "북쪽을 샀어요", 2026-12-05; list them with `node select.js "SELECT Id, Korean WHERE PartofSpeech = 'Noun' AND tags
 IS EMPTY"`); `select.js` refuses a SemanticTags value that is not an array.
+Validator checks to know before calling something a gap: temporal concord (section E of `generateSentenceFromTemplate`,
+`TEMPORAL_CONCORD_MISMATCH`) and verb-object collocation (`VERB_OBJECT_COLLOCATION_MISMATCH`: 이름을 읽었어요 is rejected). Known hole:
+모레 숙제를 다 하고 잤어요? passes (`tags vs_367 0 -temporal_past -past --dry-run`), so the temporal check misses some time words;
+extend it rather than adding a second one.
+
+### Verified-sentence tuning (agreed 2026-11-20)
+Goal: varied, short, not-wrong sentences in fc2. The game varies ONE slot at a time with the rest of the template fixed, so each slot is
+judged against its original sentence. Generator guarantees (tested): a slot's own word is always in its pool (only `deny` removes it),
+and a validator error the original also raises is waived, so only what a variation changes can reject it. State lives in code:
+`vs_tune.js batch` (open batch, `data/vs_review.json`), `batch status`, `gaps --summary`, `fixtures --unsure`, `stats` (baseline
+`docs/vs_tuning_baseline.txt`). `test/golden_sentences_test.js` enforces slot fixtures, gap classes and ledger ids.
+Since 2026-11-24 a `--critical-path` batch is sentence-focused: each template gets its tags reviewed (when something varies) and then
+an English frame, so neither has to be redone; `done` refuses a template without a valid frame. 25 per batch.
+One agent at a time (vs_tune writes files in place; no locks): sentence agent (Sonnet) -> implementer (Opus) -> owner (review, the
+native-speaker list from `fixtures --unsure`, answers via `human <gid> right|wrong`, commit). The orchestrating session starts each agent
+with the brief below, does not do the batch itself, and may run 2 or 3 batches back to back (fresh agent each) before one review.
+Lessons: look for a mechanical cause before a batch (batch 1's loosener spent ~195k tokens for +348 sentences; one generator fix it
+pointed at gave +832); if several gaps share an error code, measure it across all templates first. A batch costs ~6-11 min and
+110-160k Sonnet tokens; per-template gains shrink on long, mostly locked templates. History: `git log -- data/vs_review.json`.
+Adding one sentence by hand: one per line in a text file (optional `| <grammar ids>` the line must cover), `vs_tune.js ingest <file>
+--dry-run`, then without `--dry-run`. Project-authored sentences use source `minimal` (inline, open-licensed); textbook text goes
+through `tools/text_analyzer.js --add-verified` so it lands in `local/`. Rejections are analyzer gaps.
+
+**Sentence batch brief (Sonnet). Paste as the agent prompt:**
+> Kongbuhey repo (read CLAUDE.md first: test from a local copy, never commit). Run `node tools/vs_tune.js batch --critical-path`
+> (opens or resumes the batch; new batches follow the Examples Critical Path from the owner's save, so each batch makes soon-usable
+> templates better) and `node tools/vs_tune.js gap-classes`. An open batch keeps `]vs_batch.txt` in the repo root (progress and
+> milestones; it blocks commits); `done` on the last template removes it. Never edit or delete it. Run `show` for the whole batch into
+> one file and read it in slices. For each listed template: `show <id>`; for each variable slot (the `pools` column,
+> slot:pool size), decide which words fit the sentence with every other slot fixed. `show` prints how many pool words realize;
+> `slot <id> <i> --open --by-tag` lists what the validator alone allows, grouped by tag (`unit <id>` shows one word's tags). Then:
+> 1. Loosen: `tags <id> <i> -tag --dry-run`; read every `OK` line (`REJ` = an existing validator already rejects it). Write it (same
+>    command without `--dry-run`) only if every OK sentence is natural. Prefer a tag that matches the good set; for a few extra words
+>    use `{"kind":"allow","ids":[...]}`. Never leave a slot with no tags: a big pool where few realize (`show`: "pool 1022, 5 realize")
+>    makes the game fail on that slot. Pool already big (>30) and natural: leave it. Strict defaults also admit nonsense:
+>    tightening (`rule-add` noTags/anyTags/deny) is part of the job.
+> 2. At most 3 attempts per slot. No tag/rule split works: `rule-add <id> '{"kind":"gap","class":...,"slot":i,"text":...}'`.
+>    A word that lacks a tag is class `data-tag` with `units`: do not edit data.js tags (other templates share them).
+> 3. Fixtures (`fixture <id> <i> <unitId> bad|ok "<reason>"`): one `bad` per distinct kind of wrong sentence you saw (excluded ones
+>    become fixed, gap ones open with `--gap-class`), one `ok` for the newly admitted word you are surest of. `--confidence unsure`
+>    whenever you would not bet on it; `evidence <ko> ...` shows Tatoeba support. Unsure fixtures go to a native speaker.
+> 4. Locked slots never vary: skip them. A template with nothing variable needs only step 6.
+> 5. A validator rejecting a natural sentence with the new word is gap class `validator-reject` (name the error code); do not work
+>    around a failing test with a deny rule: report it.
+> 6. English (every template; after its tags are done). If `show` prints a frame, rerun it: `en-set <id> "<frame>" --dry-run`; otherwise
+>    write one. `en-set <id> "<frame>"` validates and prints the frame filled for the original and 4 variants. Natural English that keeps
+>    the Korean structure visible ("because I was tired, I slept"; connectives translated faithfully; relative clauses as "the X that...");
+>    dropped subjects chosen from context (questions: "you"); no words for politeness levels or -(으)시-. Fixed slots are written out;
+>    every slot that varies is a placeholder: `{3}` plain gloss, `{3:form}` (`base past part s ing adj` | `pl a the`; write "a/the"
+>    only through `{3:a}`/`{3:the}`), `{3|wording}` used while slot 3 holds its original word. Read every variant; restructure until
+>    they are grammatical. Gloss or pool problems a frame can't fix (degree adverbs, prepositions of time/motion verbs): list them.
+>    Never deny a word whose Korean is natural only because its English reads badly (the Korean is the product): list it instead.
+>    Read 10 frames from earlier batches first (`show` on a few `done` templates) to match their style.
+> 7. `done <id> "<tags: what changed | kept>; en: <new|kept|reworked>"` (refused until the frame is valid).
+>    After the last `done`, never run `batch` again (with no batch open it opens the next one, whose flag then blocks the commit);
+>    `batch status` is safe.
+> Finish: `node test.js` (local copy) passes, then report `batch status`, `gaps --summary`, the count from `fixtures --unsure`, `en-status`,
+> a table of the frames (id | Korean | frame), and the gloss/pool problems from step 6. Stop.
+
+**Implementer (Opus), after the loosener:** `gaps --summary`, take the top class (or two), implement it in the generator/concord/data
+(CLAUDE.md rules: no Hangul literals or unit ids in logic), remove the gap rules it now handles (`rule-rm`), `fixtures --sync`,
+`node test.js`, spot-check `gen <id> 5 --slot i` on ~10 changed slots. Report what was implemented and what is left.
+Run `fixtures --sync` and the suite right after EACH engine edit, not only at the end: an interrupted run (the laptop slept mid-pass
+on 2026-11-24) must leave a passing tree.
+
+### Simulator sentence QA (agreed 2026-11-23)
+Goal: find and fix wrong example sentences without the owner play-testing. `tools/fc2_sim.js` plays the real game (same controller and
+generators as the phone) and lists every example it showed: V = from a verified template (📖 in the app), G = built by the fallback
+generator (⚙). Most wrong sentences are G; V ones go through the tuning workflow above.
+
+**Brief for an agent (paste as the prompt):**
+> Kongbuhey repo (read CLAUDE.md: test from a local copy, ask before committing). Sentence quality pass with the simulator.
+> 1. Collect: `node tools/fc2_sim.js run --load "$(ls local/GameSave_*.json | tail -1)" --cards 300 --days 3 --seed <N> --sentences /tmp/sent.tsv`
+>    (no save in local/: drop `--load`; also try `--pull-from examples`, which unlocks different units). Use 2-3 seeds.
+> 2. Read `/tmp/sent.tsv` (count, V/G, template, card units, Korean, English; G first, most repeated first). Read at least the top 150 G
+>    rows and 50 V rows. Note each distinct KIND of error with 2 examples: wrong particle or role, verb that does not fit its subject or
+>    object, adverb that does not fit the verb, tense clash, incomplete sentence, a fixed phrase broken by a slot.
+>    Skip what is grammatical but bland (`가방이 좋아요`) and anything you are not sure is wrong (list those for the owner instead).
+> 3. Reproduce each kind with the smallest unlocked set: `generateSentenceForUnit(id, { onlyFromSet: true, allowedUnitIds, seedOffset })`
+>    from `korean/generation/unit_sentence_generator.js`; `unitsUsed[].role` shows which builder branch made it.
+> 4. Fix the rule, preferring data: tags, SemanticData (`collocation_filter`, `adverb_concord.denyVerbs`, `needsAdv`, `req`), or
+>    `tools/vs_tune.js` rules for a verified slot. Code only when a builder ignores the data (then make it obey the data everywhere).
+>    No Hangul literals or unit ids in engine code.
+> 5. Guard each fix: a test case in the matching existing suite (adverb_test, collocation_test, spatial_concord_test,
+>    temporal_concord_test, ...) built on the small set from step 3, or a slot fixture (`vs_tune.js fixture`) for a verified slot.
+>    Check the test FAILS without the fix.
+> 6. Re-run step 1 with the same seeds: the kind is gone and `checks: all passed`. Then `node test.js`, and `node tools/flags.js resolve`
+>    if a `]` flag file exists. Report: kinds fixed (one example each), kinds left for the owner, the unsure list.
+Seen and left by the owner as fine or unsure: `맞은편에 서점이 있습니다` without a reference noun (fine), `프랑스에서 졸업했어요`, `제가 죄송해요`.
 
 ## 6. Performance record
 2026-11-22, Node on the dev laptop, owned = units 0..699, 3 sentences per card (current numbers: `node tools/bench_generation.js`).
@@ -352,6 +493,15 @@ IS EMPTY"`); `select.js` refuses a SemanticTags value that is not an array.
 | `node test.js` | ~50 s | ~23 s |
 Done: the caches in section 3, POS decks and difficulty ranking built on demand (only the webapp Decks view reads them), the mood/adverb
 literal pre-checks, fc2 computing generation options once per quiz.
+
+**2026-12-10: quiz build regression, fixed.** As templates grew (547 -> 2,682) and the Study tab began unlocking a whole chapter
+(~470 units), fc2 quiz builds reached mean 569 ms, p90 1.9 s, max 2.4 s (bench, jsdom). Cause: without `queueOrder` (quiz wrong answers),
+Pass 1 of `generateVerifiedSentencesForUnit` retried one fixed easiest/challenging template per sentence through the whole match list
+(~아요: 1,232 matches, ~1,240 attempts per call). Fix: `FIXED_PICK_TRIES` (2), then rotate. After: quiz build mean 50 ms, p90 73 ms;
+template attempts per quiz generate call 217 -> 7; 200-card simulator run 9.5 -> 1.9 s; `fc2_sim_test --full` 54 -> 9 s; fc2 UI test
+17.5 -> 11 s. It also replaced fallback-generator sentences with verified ones (in the 114 changed bench samples: 80 -> 23).
+It went unnoticed because the bench compares work and output with its baseline, and the baseline had been re-saved after the slowdown.
+Guard: `fc2_sim_test` "a sentence quiz build stays cheap" (at most 60 template attempts per generate call, owned = a whole chapter).
 
 **Measured and deliberately not done** (owner decision 2026-11-22: features are still in flux, so no intricate optimizations yet).
 Warm sweep of 1,400 cards = 2.75 s:

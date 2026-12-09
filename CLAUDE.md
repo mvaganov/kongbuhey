@@ -9,7 +9,7 @@ Experiment in a small separate project, not in a branch.
 caches and the invariants that keep them exact, fc2 persistence layers, test architecture, performance record. Update it when a design changes.
 
 ## Commands
-- `node test.js`: default suite, ~30 s on a local disk (ESLint, data integrity, smoke generation, all test/ suites, then the build stamp of fc2 and listen_practice if all passed). Run before every commit.
+- `node test.js`: default suite, ~50 s on a local disk (2026-12-10; ESLint, data integrity, smoke generation, all test/ suites, then the build stamp of fc2 and listen_practice if all passed). Run before every commit.
 - Agents running through `device_bash` on a mounted folder: file opens there are very slow (`require('jsdom')` took 25 s vs 0.4 s on the owner's host, so the suite took ~75 s). Run tests from a local copy instead (~30 s):
   `mkdir -p /tmp/kb && [ -d /tmp/kb/node_modules ] || cp -r node_modules /tmp/kb/` (once per session, ~45 s), then
   `rsync -a --delete --exclude .git --exclude node_modules ./ /tmp/kb/ && (R=$PWD; cd /tmp/kb && node test.js --repo "$R")` (sync 0.3 s), then `node tools/stamp.js` in the real repo (the stamp inside the copy is discarded; `--repo` reads and writes flags and check state in the real repo).
@@ -74,7 +74,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/save_inspect.js`: fc2 save file (Backup / restore text) questions; `gen` replays the game's sentence generation.
 - `tools/fc2_sim.js`: headless fc2 (same `fc2/controller.js`), seeded, simulated time. QA a game change here before asking the owner to play:
   `node tools/fc2_sim.js run --cards 200 --days 3 --policy mixed [--load save.json] [--save out.json]`, or `step --do "pull; card; answer 1"`.
-  Sentence quality pass: `--sentences out.tsv` (V verified / G generator) and the brief in handoff.md "Simulator sentence QA workflow".
+  Sentence quality pass: `--sentences out.tsv` (V verified / G generator) and the brief in docs/architecture.md "Simulator sentence QA".
 - `tools/bench_generation.js`: generation speed and output-unchanged check (baseline `test/bench_baseline.json`).
 - `tools/hangul_literals.js`: Hangul literals and magic unit ids in engine code (list, `--summary`, `--by-file`, `--by-function`, `--compare`, `--tables`); `--check` is a Stage 0 ratchet. New Hangul goes in `data/hangul_constants.js`.
 - `tools/only_expansion.js` (library): INSERT queues words that may fit `only`-list slots (`vs_tune.js expansions`).
