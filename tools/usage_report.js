@@ -6,7 +6,8 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  * and the event log local/agent_log/ (tools/agent_log.js). Only sessions run on this machine are there.
  *
  *   node tools/usage_report.js                 one line per week (default)
- *   node tools/usage_report.js --sessions      one line per session, with its title
+ *   node tools/usage_report.js --sessions      one line per session, with its model/effort pairs and title
+ *   node tools/usage_report.js --by-model      totals per model/effort pair (does a cheaper setting take more steps or fail more?)
  *   node tools/usage_report.js --turns [sid]   one line per prompt: steps, context at its start and end, tools, failures, files written
  *   node tools/usage_report.js --tools         tool calls by name, and how many failed
  *   node tools/usage_report.js --files         files read and edited most (a file every session re-reads wants a doc or a CLI)
@@ -71,6 +72,20 @@ function commandKey(cmd) {
 	return w[0] || '(empty)';
 }
 
+/** "claude-opus-5-5" -> "opus-5.5", "claude-haiku-5-5-20261001" -> "haiku-5.5"; anything else as given ("" when missing). */
+function modelShort(id) {
+	const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(String(id || ''));
+	return m ? `${m[1]}-${m[2]}${m[3] ? '.' + m[3] : ''}` : String(id || '');
+}
+/** The model/effort pair of a step: "opus-5.5/medium". */
+const pairOf = s => `${s.md || '?'}/${s.ef || '?'}`;
+/** The pairs of a list of records, most steps first: "opus-5.5/medium" or "opus-5.5/medium+haiku-5.5/?". */
+function pairMix(recs) {
+	const n = new Map();
+	for (const r of recs) if (r.c === 's') n.set(pairOf(r), (n.get(pairOf(r)) || 0) + 1);
+	return [...n].sort((a, b) => b[1] - a[1]).map(([p]) => p).join('+') || '-';
+}
+
 /**
  * One transcript reduced to compact records, in order: { c: 'p' prompt | 'b' background notice | 'k' compaction summary |
  * 's' model step | 'u' tool use | 'r' tool result, at, ...fields }. All views and the export read these.
@@ -104,8 +119,11 @@ function derive(records) {
 			}
 			if (m.usage && !seen.has(m.id)) {
 				seen.add(m.id);
-				const x = m.usage;
-				out.push({ c: 's', at, in: x.input_tokens || 0, rd: x.cache_read_input_tokens || 0, wr: x.cache_creation_input_tokens || 0, out: x.output_tokens || 0 });
+				const x = m.usage, md = modelShort(m.model), rq = modelShort(o.requestedModel);
+				const s = { c: 's', at, in: x.input_tokens || 0, rd: x.cache_read_input_tokens || 0, wr: x.cache_creation_input_tokens || 0, out: x.output_tokens || 0,
+					md, ef: o.effort || o.perTurnEffort || '' };
+				if (rq && rq !== md) s.rq = rq;   // asked for another model (a fallback answered)
+				out.push(s);
 			}
 		}
 	}
@@ -172,7 +190,7 @@ function turns(s) {
 function viewTurns(sessions) {
 	const only = args[args.indexOf('--turns') + 1];
 	const pick = only && !only.startsWith('-') ? sessions.filter(s => s.id.startsWith(only)) : sessions;
-	console.log('time              steps  ctx start>end   tools  fail  min  written  prompt');
+	console.log('time              steps  ctx start>end   tools  fail  min  written  model/effort      prompt');
 	for (const s of pick) {
 		console.log(`## ${s.id.slice(0, 8)} ${s.title || ''}`);
 		for (const t of turns(s)) {
@@ -181,7 +199,7 @@ function viewTurns(sessions) {
 			const last = t.recs.length ? t.recs[t.recs.length - 1].at : t.prompt.at, min = (new Date(last) - new Date(t.prompt.at)) / 6e4;
 			const ctx = steps.length ? `${K(ctxOf(steps[0]))}>${K(ctxOf(steps[steps.length - 1]))}` : '-';
 			const compacted = t.recs.some(r => r.c === 'k') ? ' [compacted]' : '';
-			console.log(`${t.prompt.at.slice(5, 16).replace('T', ' ')}  ${String(steps.length).padStart(10)}  ${ctx.padStart(12)}  ${String(uses.length).padStart(6)}  ${String(fails).padStart(4)}  ${min.toFixed(0).padStart(3)}  ${String(written).padStart(7)}  ${t.prompt.t.slice(0, 60)}${compacted}`);
+			console.log(`${t.prompt.at.slice(5, 16).replace('T', ' ')}  ${String(steps.length).padStart(10)}  ${ctx.padStart(12)}  ${String(uses.length).padStart(6)}  ${String(fails).padStart(4)}  ${min.toFixed(0).padStart(3)}  ${String(written).padStart(7)}  ${pairMix(t.recs).padEnd(16)}  ${t.prompt.t.slice(0, 60)}${compacted}`);
 		}
 	}
 }
@@ -255,6 +273,32 @@ function viewRetries(sessions) {
 	for (const [m, ids] of repeated.sort((a, b) => b[1].size - a[1].size).slice(0, 15)) console.log(`${String(ids.size).padStart(4)}  ${m}`);
 }
 
+/**
+ * Totals per model/effort pair. Steps count under their own pair (a subagent on another model counts there); a prompt under the
+ * pair of its turn's first step; a tool result under the pair of the step before it.
+ */
+function byModel(sessions) {
+	const by = new Map();
+	const get = p => { if (!by.has(p)) by.set(p, totals([])); return by.get(p); };
+	for (const s of sessions) {
+		let cur = null, pending = 0;
+		for (const r of s.recs) {
+			if (r.c === 'p') pending++;
+			else if (r.c === 's') {
+				cur = pairOf(r);
+				const t = get(cur);
+				t.steps++; t.out += r.out; t.input += r.in; t.read += r.rd; t.write += r.wr; t.prompts += pending; pending = 0;
+			} else if (r.c === 'r' && cur) { const t = get(cur); t.results++; if (!r.ok) t.failures++; }
+		}
+	}
+	return by;
+}
+function viewByModel(sessions) {
+	console.log(`model/effort        ${HEAD}`);
+	for (const [p, t] of [...byModel(sessions)].sort((a, b) => b[1].steps - a[1].steps)) console.log(`${p.padEnd(18)}  ${cols(t)}`);
+	console.log('(prompts count under the first step of their turn; steps/prompt mixes in subagent steps run on other models)');
+}
+
 /** Event log merged with prompts; an event without a session id joins the session whose time window holds it. */
 function viewTimeline(sessions) {
 	const AgentLog = require('./agent_log.js');
@@ -278,7 +322,7 @@ function exportSessions(sessions) {
 	for (const s of sessions) {
 		const out = [`# ${s.id} ${s.title || ''} (tools/usage_report.js export; codes: docs/agent_telemetry_design.md)`];
 		for (const r of s.recs) {
-			const f = r.c === 'p' ? { n: r.n, t: r.t } : r.c === 's' ? { in: r.in, rd: r.rd, wr: r.wr, out: r.out }
+			const f = r.c === 'p' ? { n: r.n, t: r.t } : r.c === 's' ? { in: r.in, rd: r.rd, wr: r.wr, out: r.out, md: r.md, ef: r.ef, rq: r.rq }
 				: r.c === 'u' ? { t: r.t, f: r.f, c: r.cmd.slice(0, 120) } : r.c === 'r' ? { ok: r.ok ? 1 : 0, ch: r.ch, e: r.err } : {};
 			out.push([r.at, r.c, ...Object.entries(f).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => `${k}=${clean(v)}`)].join('\t'));
 		}
@@ -300,10 +344,11 @@ function main() {
 	if (args.includes('--files')) return viewFiles(sessions);
 	if (args.includes('--context')) return viewContext(sessions);
 	if (args.includes('--retries')) return viewRetries(sessions);
+	if (args.includes('--by-model')) return viewByModel(sessions);
 	let all = totals([]);
 	if (args.includes('--sessions')) {
 		console.log(`date        ${HEAD}  session`);
-		for (const s of sessions) { const t = totals(s.recs); all = addTotals(all, t); console.log(`${s.start.slice(0, 10)}  ${cols(t)}  ${s.id.slice(0, 8)}${s.title ? ' ' + s.title : ''}`); }
+		for (const s of sessions) { const t = totals(s.recs); all = addTotals(all, t); console.log(`${s.start.slice(0, 10)}  ${cols(t)}  ${s.id.slice(0, 8)} ${pairMix(s.recs)}${s.title ? '  ' + s.title : ''}`); }
 	} else {
 		const weeks = new Map();
 		for (const s of sessions) { const w = weekOf(s.start); if (!weeks.has(w)) weeks.set(w, []); weeks.get(w).push(s); }
@@ -314,4 +359,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { derive, totals, commandKey, isFailure, relPath };
+module.exports = { derive, totals, commandKey, isFailure, relPath, modelShort, byModel };

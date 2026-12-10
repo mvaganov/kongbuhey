@@ -48,16 +48,26 @@ Short codes and keys (defined in `tools/agent_log.js` CODES, the single source; 
 | `rt` | owner's verdict (stage 3) | `usage_report.js rate` | `v` good/rework/wrong, `why` |
 
 Values have tabs and newlines replaced and are cut at 200 characters. Logging happens only where `<repo>/local/` exists (so test
-fixtures in temp folders and fresh clones log nothing). Derived session files use the same line shape with lower-case
-one-letter codes: `p` prompt, `s` model step (`in rd wr out` tokens), `u` tool use (`t` tool, `f` file, `c` command head),
-`r` tool result (`ok`, `ch` characters), `b` background-task notice, `k` compaction summary.
+fixtures in temp folders and fresh clones log nothing).
+
+Derived session files (`usage_report.js export`) use the same line shape without the session column (the file name is the
+session), a `# <session id> <title>` first line, and one-letter codes. Empty values are left out.
+
+| Code | Record | Keys |
+|---|---|---|
+| `p` | prompt typed by the owner | `n` characters, `t` first 80 characters |
+| `s` | model step (one API call; a response split over several transcript records counts once) | `in` uncached input, `rd` cache read, `wr` cache write, `out` output tokens; `md` model (`opus-5.5`), `ef` effort (`medium`), `rq` model asked for when another answered |
+| `u` | tool use | `t` tool, `f` file (repo-relative), `c` first 120 characters of a shell command |
+| `r` | tool result | `ok` 1/0 (0: error flag or non-zero exit), `ch` characters, `e` error line of a failure |
+| `b` | background-task notice | none |
+| `k` | compaction summary | none |
 
 ## Analyses (`tools/usage_report.js`)
 Built (stage 1): weekly and per-session totals; `--turns` (per prompt: steps, context at start and end, tools, failures, files
 written); `--files` (files read and edited most, across sessions: a sign that a doc or CLI is missing); `--context` (characters
 tool results added to the context, by tool and by command: what bloats every later step); `--retries` (commands run again after
 failing, and failing commands that repeat across sessions); `timeline` (event log merged with sessions, for cross-reference);
-`export` (writes the derived session files).
+`export` (writes the derived session files); `--by-model` (totals per model/effort pair; `--sessions` and `--turns` show the pairs).
 Proposed (stage 3, 4): `rate` verdicts; correction detection in the owner's next prompt; commit survival (reverted or re-fixed
 within N days); before/after comparisons around changes to CLAUDE.md, docs and tools (git dates them); a ranked patterns report.
 

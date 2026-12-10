@@ -177,6 +177,18 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	const d = Usage.derive(recs), t = Usage.totals(d.recs), r = d.recs.find(x => x.c === 'r');
 	assert(t.prompts === 1 && t.steps === 1 && t.read === 100 && t.failures === 1 && r.key === 'node tools/vs_tune.js' && r.err === 'Error: boom' && d.recs.some(x => x.c === 'b'),
 		'transcript parsing: one prompt, a split response counted once, the failed command, its error line, a background notice');
+	assert(Usage.modelShort('claude-opus-5-5') === 'opus-5.5' && Usage.modelShort('claude-haiku-5-5-20261001') === 'haiku-5.5' && Usage.modelShort('claude-sonnet-5') === 'sonnet-5'
+		&& Usage.modelShort('<synthetic>') === '<synthetic>' && Usage.modelShort(undefined) === '', 'model ids shorten to family-version');
+	const step = (id, at, model, effort, extra = {}) => ({ type: 'assistant', timestamp: at, effort, ...extra, message: { id, model, usage: { output_tokens: 1 }, content: [] } });
+	const mixed = Usage.derive([
+		{ type: 'user', timestamp: 'a1', message: { content: 'go' } },
+		step('s1', 'a2', 'claude-opus-5-5', 'high'),
+		step('s2', 'a3', 'claude-haiku-5-5', 'low', { requestedModel: 'claude-sonnet-5-5' }),
+		{ type: 'user', timestamp: 'a4', message: { content: [{ type: 'tool_result', tool_use_id: 'z', content: 'Exit code 2' }] } },
+	]).recs;
+	const pairs = Usage.byModel([{ recs: mixed }]), hi = pairs.get('opus-5.5/high'), lo = pairs.get('haiku-5.5/low');
+	assert(mixed.find(r => r.id === undefined && r.c === 's' && r.md === 'haiku-5.5').rq === 'sonnet-5.5' && hi.prompts === 1 && hi.steps === 1 && lo.prompts === 0 && lo.failures === 1,
+		'steps carry model and effort (and the requested model when a fallback answered); --by-model attributes prompts and failures');
 	assert(Usage.commandKey('cd /x && T=\'a b\' git diff --stat') === 'git diff' && Usage.commandKey('time npx eslint .') === 'eslint', 'command keys skip cd, env and wrappers');
 }
 
