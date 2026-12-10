@@ -70,6 +70,9 @@ const T = {
 	// READY_BASE plus the rest by tier (each tier is a passed objective trial). New (core) units make READY_CORE_SHARE of the score and
 	// review units the rest, however many of each (chapter 10: 56 new, 398 review), so the chapter's own material always counts.
 	READY_LEARN_MAX: 0.3, READY_BASE: 0.5, READY_CORE_SHARE: 0.5, READY_WEAKEST: 5,
+	// "Weakest" chips also weigh the unit's right/wrong tally (g.tally): rank = readiness + TALLY_WEIGHT * (accuracy - 0.5), where
+	// accuracy = (right + 1) / (right + wrong + 2), so a unit with no answers yet is neutral and a few misses pull it up the list.
+	TALLY_WEIGHT: 0.5,
 	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, REVIEW_EVERY: 4, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
 };
 
@@ -519,12 +522,31 @@ function unitReadiness(u, now, retired = false) {
 	return T.READY_BASE + (1 - T.READY_BASE) * Math.min(u.tier || 0, T.TIERS.length - 1) / (T.TIERS.length - 1);
 }
 /**
+ * Right/wrong tally per unit (g.tally: id -> [right, wrong]; absent in older saves). An answer counts as right when its self-score is
+ * positive (or the trial / sentence quiz was passed), wrong when negative; "one more practice" (0) counts as neither.
+ */
+const tallyOf = (g, id) => { const t = g && g.tally && g.tally[id]; return t ? [t[0] || 0, t[1] || 0] : [0, 0]; };
+function tallyAdd(g, id, v) {
+	if (!v) return tallyOf(g, id);
+	const t = tallyOf(g, id);
+	t[v > 0 ? 0 : 1]++;
+	g.tally = { ...g.tally, [id]: t };
+	return t;
+}
+/** Accuracy with one imagined right and one wrong answer (Laplace), so no answers = 0.5 and one miss is not 0. */
+const tallyAcc = t => { const r = t ? t[0] || 0 : 0, w = t ? t[1] || 0 : 0; return (r + 1) / (r + w + 2); };
+/** Bonus Points (g.bonus: id -> n; absent in older saves): one per sentence quiz passed on the unit's card. Nothing spends them yet. */
+const bonusOf = (g, id) => (g && g.bonus && g.bonus[id]) || 0;
+const bonusTotal = g => Object.values((g && g.bonus) || {}).reduce((n, x) => n + (Number(x) || 0), 0);
+
+/**
  * Exam readiness of a set of units (the Study tab's ticked groups, or one group). ids: the units to count; core: Set of core ids;
  * units: Map id -> progress; retired: Set of retired ids. Returns { pct (0..100: the mean unitReadiness of the core units weighted
  * READY_CORE_SHARE, of the review units the rest; one kind alone when the other is empty), n, established, tested (passed a trial: tier >= 1), unseen, weakest: up to READY_WEAKEST started ids, least ready
  * first }. Unseen units are counted (they lower pct) but are not "weakest": the Study list already shows them as new.
+ * tally (optional, g.tally): id -> [right, wrong]; ranks the weakest by readiness and answer accuracy (T.TALLY_WEIGHT).
  */
-function readiness(ids, core, units, now, retired = new Set()) {
+function readiness(ids, core, units, now, retired = new Set(), tally = null) {
 	const r = { pct: 0, n: 0, established: 0, tested: 0, unseen: 0, weakest: [] };
 	const sum = [0, 0], cnt = [0, 0];   // [review, core]
 	const started = [];
@@ -538,7 +560,8 @@ function readiness(ids, core, units, now, retired = new Set()) {
 	}
 	const mean = k => sum[k] / cnt[k], share = !cnt[1] ? 0 : !cnt[0] ? 1 : T.READY_CORE_SHARE;
 	r.pct = r.n ? Math.round(100 * (share ? share * mean(1) : 0) + 100 * (share < 1 ? (1 - share) * mean(0) : 0)) : 0;
-	r.weakest = started.filter(([, x]) => x < 1).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, T.READY_WEAKEST).map(([id]) => id);
+	const rank = ([id, x]) => tally ? x + T.TALLY_WEIGHT * (tallyAcc(tally[id]) - 0.5) : x;
+	r.weakest = started.map(e => [e[0], rank(e)]).filter(([, x]) => x < 1).sort((a, b) => a[1] - b[1] || a[0] - b[0]).slice(0, T.READY_WEAKEST).map(([id]) => id);
 	return r;
 }
 
@@ -670,7 +693,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

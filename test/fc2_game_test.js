@@ -142,6 +142,16 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	const want = Math.round(100 * T.READY_CORE_SHARE * T.READY_LEARN_MAX / T.ESTABLISHED + 100 * (1 - T.READY_CORE_SHARE) * (1 + T.READY_BASE + 0) / 3);
 	assert(r.n === 4 && r.unseen === 1 && r.established === 2 && r.tested === 1 && r.pct === want, `readiness of a set: core mean x${T.READY_CORE_SHARE} + review mean x the rest, counts (${JSON.stringify(r)})`);
 	assert(r.weakest.join() === '2,3', 'readiness: weakest = started units below 1, least ready first (unseen and fully ready ones left out)');
+	const rt = G.readiness([1, 2, 3, 4], new Set([2]), rm, NOW, new Set(), { 1: [0, 4], 2: [20, 0], 3: [0, 20] });
+	assert(rt.weakest.join() === '3,2,1' && rt.pct === r.pct, `readiness: the tally re-ranks the weakest (many misses rise, a fully ready unit with misses joins) and leaves pct alone (${rt.weakest})`);
+	// right/wrong tally and Bonus Points (g.tally, g.bonus; absent in older saves)
+	const gt = G.blankGame(NOW);
+	assert(G.tallyOf(gt, 5).join() === '0,0' && G.bonusOf(gt, 5) === 0 && G.bonusTotal(gt) === 0 && G.tallyOf({}, 5).join() === '0,0', 'tally and Bonus Points: an old save reads as zero');
+	G.tallyAdd(gt, 5, 1); G.tallyAdd(gt, 5, 2); G.tallyAdd(gt, 5, -2); G.tallyAdd(gt, 5, 0);
+	assert(G.tallyOf(gt, 5).join() === '2,1', 'tallyAdd: positive = right, negative = wrong, 0 = neither');
+	assert(G.tallyAcc(undefined) === 0.5 && near(G.tallyAcc([2, 1]), 3 / 5), 'tallyAcc: no answers = 0.5 (Laplace)');
+	gt.bonus = { 5: 2, 9: 3 };
+	assert(G.bonusTotal(gt) === 5, 'bonusTotal sums every unit');
 	assert(G.readiness([], new Set(), rm, NOW).pct === 0, 'readiness of nothing is 0');
 	assert(G.readiness([1, 3], new Set(), rm, NOW).pct === Math.round(100 * (1 + T.READY_BASE) / 2) && G.readiness([1], new Set([1]), rm, NOW).pct === 100, 'readiness: with only review or only core units, that kind alone');
 }
@@ -366,6 +376,27 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	assert(a.ko === '하루카 씨, 어디 가요?' && a.enNatural === 'Haruka, where are you going?' && a.address === '하루카' && a.eojeols.length === 3 && a.eojeols[1].segments[0].unitId === 23, 'addressSentence: "Name 씨, ..." in Korean, English and the rendered eojeols');
 	assert(G.addressSentence({ ko: '가요?', en: "I'm going?" }, '민지').en === "민지, I'm going?", 'addressSentence keeps "I" capitalized');
 }
-
-console.log(`\nfc2 game rules: ${passed} passed, ${failed} failed`);
-process.exit(failed ? 1 : 0);
+{ // telemetry (fc2/telemetry.js): the agent-log line shape, ids and codes only, REST submit with an injected fetch
+	const Tel = require('../fc2/telemetry.js'), at = Date.UTC(2026, 11, 10, 9, 0, 0);
+	const ln = Tel.line(at, 'an', Tel.sessionId(at), { u: 12, m: 'l', v: -1, ms: 2300, rv: '', ls: undefined, ok: true, x: 'a\tb=c' });
+	assert(ln === `2026-12-10T09:00:00.000Z\tan\t${Tel.sessionId(at)}\tu=12\tm=l\tv=-1\tms=2300\tok=1\tx=a b c`, `telemetry line: ISO time, code, session, key=value; empty values left out, booleans 1/0, tabs and = cleaned (${ln})`);
+	const p = Tel.parseLine(ln);
+	assert(p.code === 'an' && p.f.u === '12' && p.f.ok === '1' && Tel.parseLine('# header') === null, 'telemetry parseLine reads it back');
+	assert(Object.keys(Tel.CODES).every(k => /^[a-z]{2}$/.test(k)), 'telemetry codes are two letters');
+	const lines = []; for (let i = 0; i < 7; i++) Tel.push(lines, String(i), 5);
+	assert(lines.join() === '2,3,4,5,6', 'telemetry push keeps the newest max lines');
+	assert(/^# fc2 telemetry v1\tdevice=d1/.test(Tel.fileText(['x'], { d: 'd1', at })), 'telemetry file starts with a header line');
+	let sent = null;
+	const okFetch = async (url, init) => { sent = { url, body: JSON.parse(init.body), method: init.method }; return { ok: true, status: 200, json: async () => ({ name: '-Nabc' }) }; };
+	Tel.submit(okFetch, [ln], { d: 'd1', b: 'b1', at }).then(r => {
+		assert(r.ok && r.key === '-Nabc' && sent.method === 'POST' && sent.url === `${Tel.DB_URL}/fc2.json` && sent.body.tsv === ln && sent.body.n === 1 && sent.body.d === 'd1', 'telemetry submit: one POST to <db>/fc2.json with the records as tsv');
+		return Tel.submit(async () => ({ ok: false, status: 401 }), [ln]);
+	}).then(r => {
+		assert(!r.ok && /401.*permission/.test(r.error), 'telemetry submit: a refused write says why');
+		return Tel.submit(async () => { throw new Error('offline'); }, [ln]);
+	}).then(r => {
+		assert(!r.ok && r.error === 'offline', 'telemetry submit never rejects: a network error comes back as { ok: false }');
+		return Tel.submit(null, [ln]);
+	}).then(r => { assert(!r.ok, 'telemetry submit without fetch fails cleanly'); console.log(`\nfc2 game rules: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); });
+}
+// (the telemetry block above prints the result and exits once its async submit checks are done)

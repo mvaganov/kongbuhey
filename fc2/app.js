@@ -118,7 +118,7 @@ class FC2App {
 			generate: (id, n, options) => window.generateSentencesForUnit(id, n, options),
 			templateIds: () => (window.FC2Queue && window.getAllVerifiedSentences ? this.vqIds() : null),
 			canSpeak: () => 'speechSynthesis' in window,
-			persist: { game: () => this.save(), unit: id => this.saveUnit(id), cell: (id, col, value) => this.saveCell(id, col, value) },
+			persist: { game: () => this.save(), unit: id => this.saveUnit(id), cell: (id, col, value) => this.saveCell(id, col, value), tel: () => { this.telDirty = true; } },
 			onSentences: (id, sentences) => this.prefetchSoon(id, sentences),
 			criticalPath: window.examplesCriticalPath ? (owned, cands, n) => window.examplesCriticalPath(owned, cands, n) : null,
 			bookSources: () => (window.getVerifiedTemplatesShared ? G.bookSources(window.getVerifiedTemplatesShared(), window.isOpenLicensedSource || (() => false)) : []),
@@ -192,6 +192,7 @@ class FC2App {
 		if (sess) this.session = { ...this.newSession(), ...sess, round: sess.round || this.newRound() };
 		this.applyCosmetics();
 		this.findRecoverable();
+		this.telStart();
 		this.render();
 		if (DEBUG !== null) this.debugScene(DEBUG);
 		setInterval(() => { if (this.tab === 'map' && this.modalHidden() && !this.cheat) this.renderScreen(false); }, 15000);
@@ -223,7 +224,7 @@ class FC2App {
 		return g;
 	}
 
-	save() { this.ensureCoreUnlocked(); this.syncAvail(); ls.set(LS + 'game', this.g); if (window.FC2Store) ls.set(LS + 'session', window.FC2Store.packSession(this.session, this.clock.sec())); else store(); this.queueMirror(); }
+	save() { this.ensureCoreUnlocked(); this.syncAvail(); ls.set(LS + 'game', this.g); this.telWrite(); if (window.FC2Store) ls.set(LS + 'session', window.FC2Store.packSession(this.session, this.clock.sec())); else store(); this.queueMirror(); }
 	/** Write the progress mirror soon (debounced); flush() writes everything now (page hide, tab switch). */
 	queueMirror() { if (this.mirrorTimer) return; this.mirrorTimer = setTimeout(() => { this.mirrorTimer = null; this.writeMirror(); }, 250); }
 	/**
@@ -244,9 +245,53 @@ class FC2App {
 	flush() {
 		if (!this.g) return;
 		if (this.mirrorTimer) { clearTimeout(this.mirrorTimer); this.mirrorTimer = null; }
-		this.writeMirror(); ls.set(LS + 'game', this.g);
+		this.writeMirror(); ls.set(LS + 'game', this.g); this.telWrite();
 		if (window.FC2Store) ls.set(LS + 'session', window.FC2Store.packSession(this.session, this.clock.sec()));
 	}
+	// ---------- telemetry (fc2/telemetry.js; records come from FC2Core.logEvent) ----------
+	/** Stored records go in front of this page load's, then the session-start record. A stale page without telemetry.js records nothing. */
+	telStart() {
+		if (!window.FC2Telemetry) return;
+		const old = ls.get(LS + 'tel', '');
+		if (old) this.core.tel.unshift(...String(old).split('\n').filter(Boolean));
+		this.core.logSessionStart(this.telMeta());
+	}
+	/** Device id (a page-install label, not personal) and build for every submission. No random draw: seeded tests stay unchanged. */
+	telMeta() {
+		let d = ls.get(LS + 'dev', null);
+		if (!d) { d = Date.now().toString(36).slice(-6); ls.set(LS + 'dev', d); }
+		return { d, b: window.FC2Version ? window.FC2Version.hash : '-', dbg: DEBUG !== null, at: this.clock.ms() };
+	}
+	/** Write the records when they changed (with every game save and on page hide: no timer of its own). */
+	telWrite() { if (!this.telDirty || !this.core) return; this.telDirty = false; ls.set(LS + 'tel', this.core.tel.join('\n')); }
+	telHtml(msg = '') {
+		const n = this.core.tel.length;
+		return `<div class="tel" id="tel-panel"><h3>Telemetry</h3><p class="muted">${fmt(n)} records on this phone: answers, modes, unit ids and timings, no sentences. Submit sends them to the study database and removes them here.</p>
+			<div class="btn-row"><button type="button" class="btn" data-act="tel-submit" ${n ? '' : 'disabled'}>📤 Submit telemetry</button></div>
+			<p class="muted small tel-note">Anonymous: no name, account or sentence text, only a device label made from the clock. Submitted data goes to the app developer's database and may help improve the app in the future.</p><div id="tel-msg" class="muted">${msg}</div></div>`;
+	}
+	telRefresh(msg) { const p = this.$('#tel-panel'); if (p) p.outerHTML = this.telHtml(msg); }
+	/** Menu > Submit telemetry: POST to Firebase (FC2Telemetry.submit). On failure, offer the records as a .tsv file. */
+	async telSubmit() {
+		const Tel = window.FC2Telemetry, lines = this.core.tel.slice();
+		if (!Tel || !lines.length) return null;
+		this.telRefresh('Sending…');
+		const r = await Tel.submit(window.fetch ? window.fetch.bind(window) : null, lines, this.telMeta(), { path: DEBUG === null ? 'fc2' : 'fc2_dbg' });
+		if (r.ok) { this.core.telSent(lines.length); this.telWrite(); this.telRefresh(`Sent ${fmt(lines.length)} records.`); FX.sfx('tap'); }
+		else this.telFailed(r.error);
+		return r;
+	}
+	/** A failed submission: say why and offer the records as a file. */
+	telFailed(error) { this.telRefresh(`<p class="tel-fail">Could not send: ${escapeHtml(error)}.</p><button type="button" class="btn" data-act="tel-save">💾 Save as a file instead</button>`); }
+	/** Download the records as a .tsv (bring it into the repo later); then ask whether to remove them from the phone. */
+	telSaveFile() {
+		const Tel = window.FC2Telemetry, lines = this.core.tel.slice();
+		if (!Tel || !lines.length) return;
+		this.download(`fc2_telemetry_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.tsv`, Tel.fileText(lines, this.telMeta()), 'text/tab-separated-values');
+		if (window.confirm(`Saved ${lines.length} records as a file. Remove them from this phone, so they are not sent twice?`)) { this.core.telSent(lines.length); this.telWrite(); this.telRefresh('Saved as a file and removed here.'); }
+		else this.telRefresh('Saved as a file. The records stay here too.');
+	}
+
 	debugScene(name) { if (DEBUG === null) throw new Error('debug scenes need ?debug in the URL'); this.debug = name; window.FC2Debug.apply(this, name); }
 	unitOf(id) { return this.core.unitOf(id); }
 	saveCell(id, colKey, value) { this.queueMirror(); if (this.db) this.db.saveBulkUnitCellValues([{ unitId: id, colKey, value }]).catch(e => reportError('Saving unit data failed', e)); }
@@ -306,6 +351,7 @@ class FC2App {
 	go(tab) {
 		if (tab !== 'play' && this.tab === 'play') this.core.pauseSession();
 		this.tab = tab;
+		this.core.logEvent('tb', { t: tab });
 		FX.clear();   // a burst left mid-flight must not survive a screen change
 		this.ensureQuests();
 		if (tab === 'play' && !this.card) this.pickCard();
@@ -384,6 +430,7 @@ class FC2App {
 		return `${this.recoverHintHtml()}<section class="hive${idle ? ' has' : ''}"><div><b>Hive</b><small>+${fmt(rate)} 냥/h from ${c.growing} growing${full && idle ? ' · <u>store full</u>' : ''}</small></div>
 				<button type="button" class="btn gold" data-act="collect" ${idle ? '' : 'disabled'}>Collect <span id="idle">${fmt(idle)}</span></button></section>
 			<button type="button" class="play-big${c.ripe + c.wilted ? ' due' : ''}" data-act="tab" data-tab="play"><b>▶ Play</b><small>${waiting || (g.owned.length ? 'Practice, or pull new units' : 'Start with a free pull in the Shop')}</small></button>
+			${g.owned.length ? `<p class="bonus-score" id="bonus-total" title="One Bonus Point for every sentence quiz you pass (tap an example sentence on a card's front)">✨ Bonus Points <b>${fmt(this.core.bonusTotal())}</b> <small class="muted">tap an example on a card to earn more</small></p>` : ''}
 			${this.goalsHtml(c)}
 			${this.cheatHtml()}
 			${(g.games || {}).numbers ? '<button type="button" class="btn wide" data-act="nb-open">🔊 Number sound board</button>' : ''}
@@ -750,7 +797,14 @@ class FC2App {
 		return `${verdict}${head}<div class="unit-row"><h1 class="unit-main">${escapeHtml(G.shownKo(u[C.Korean]))}</h1>${this.speakBtn('speak-unit')}</div>
 			<div class="unit-en">${escapeHtml(u[C.English])}</div>
 			<div class="gloss">${escapeHtml(u[C.PartofSpeech] || '')}${u[C.Disambiguation] ? ' · ' + escapeHtml(u[C.Disambiguation]) : ''}</div>
+			${this.tallyHtml(k.id)}
 			${this.sentencesHtml({ english: true })}${regen}${this.notesHtml(k.id)}`;
+	}
+
+	/** Card back: right vs wrong answers for this unit (FC2Core tally), its Bonus Points, and Clear (the tally only). */
+	tallyHtml(id) {
+		const [r, w] = this.core.tallyOf(id), b = this.core.bonusOf(id);
+		return `<div class="tally" id="tally"><span class="t-right" title="Right answers">✔ ${r}</span><span class="t-wrong" title="Wrong answers">✘ ${w}</span>${b ? `<span class="t-bonus" title="Bonus Points: sentence quizzes passed">✨ ${b}</span>` : ''}${r + w ? '<button type="button" class="btn small ghost" data-act="tally-clear" title="Start this unit\'s right/wrong count again">Clear</button>' : ''}</div>`;
 	}
 
 	playHtml() {
@@ -1060,7 +1114,7 @@ class FC2App {
 		const rev = this.cardRev(), pre = s.preTest, choices = pre && pre.key === `${rev}|${this.g.owned.length}` && pre.choices ? pre.choices : this.buildSentenceTest(s, rev);
 		s.preTest = null;   // each quiz is fresh: the next tap builds (or prefetches) a new one
 		if (!choices) { this.toast(this.core.glossOk(s) ? 'No quick test for this sentence. Try ↻ New examples' : 'No quick test yet: this example\'s English is not written. Try ↻ New examples'); FX.sfx('deny'); return; }
-		this.stest = { k, s, choices, rev, done: false, picked: -1, readyAt: this.clock.ms() + this.STEST_GUARD_MS };
+		this.stest = { k, s, choices, rev, done: false, picked: -1, openedMs: this.clock.ms(), readyAt: this.clock.ms() + this.STEST_GUARD_MS };
 		this.markSeen(new Set(choices.flatMap(c => c.ids || [])));   // every unit in the sentence and in the choices was read
 		FX.sfx('tap');
 		this.stestRender();
@@ -1096,7 +1150,7 @@ class FC2App {
 		setTimeout(() => {
 			if (this.stest !== t || this.card !== t.k || t.k.done) return;
 			this.stest = null; this.closeModal();
-			this.sentenceSettle(t.s, ok);
+			this.sentenceSettle(t.s, ok, { rev: t.rev, openedMs: t.openedMs });
 		}, ok ? 800 : 1800);
 	}
 
@@ -1105,10 +1159,11 @@ class FC2App {
 	 * test), each paying everything an answer pays (score, coins, XP, combo, quests). Units waiting on a promotion trial are skipped, and a
 	 * second answer on a ripe unit pays as practice (one harvest per review). Wrong: "Missed it" for the card.
 	 */
-	sentenceSettle(s, ok) {
+	sentenceSettle(s, ok, meta = {}) {
 		const el = this.$('#card');
-		const res = this.core.answerSentence(s, ok, { settled: r => this.settleEffects(r, ok ? 1 : -1, el) });
+		const res = this.core.answerSentence(s, ok, { ...meta, settled: r => this.settleEffects(r, ok ? 1 : -1, el) });
 		if (!ok) { this.advance(res.settledOut); return; }
+		if (res.bonus) this.toast(`✨ +1 Bonus Point (${fmt(this.core.bonusTotal())} in all)`);
 		this.showBackSettled(el);   // the answer is in: show the meaning while the bonus counts up, to confirm it
 		const delay = res.settledOut, total = this.bonusShow(el, res.rows, res.coins, res.xp);
 		if (res.ups) setTimeout(() => this.levelUp(), delay + 500);
@@ -1249,6 +1304,7 @@ class FC2App {
 				<button type="button" class="btn" data-act="recover-open">Recover progress</button>
 				<button type="button" class="btn" data-act="force-save">💾 Force save</button></div>
 				${EPHEMERAL ? '<p class="muted"><b>?debug page: nothing is saved here.</b> Use the normal page for real play.</p>' : ''}
+				${window.FC2Telemetry ? this.telHtml() : ''}
 				<div class="btn-row"><a class="btn" href="../webapp/index.html">Spreadsheet (webapp)</a><a class="btn" href="../flashcards/index.html">Old flashcards</a></div>
 				<div class="btn-row"><button type="button" class="btn danger" data-act="reset-game">Reset game progress</button></div>
 				<p class="muted">Reset clears coins, levels, unlocks and upgrades. Unit scores in the spreadsheet stay.</p></section>
@@ -1395,9 +1451,9 @@ class FC2App {
 		else { document.execCommand('copy'); done(); }
 	}
 
-	download(name, text) {
+	download(name, text, type = 'application/json') {
 		const a = document.createElement('a');
-		a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+		a.href = URL.createObjectURL(new Blob([text], { type }));
 		a.download = name;
 		document.body.appendChild(a); a.click(); a.remove();
 	}
@@ -1460,6 +1516,9 @@ class FC2App {
 			case 'cheat-toggle': this.cheat = !this.cheat; this.renderScreen(false); break;
 			case 'cheat-mature': this.matureAll(this.cheatMinutes); break;
 			case 'force-save': this.forceSave(); break;
+			case 'tel-submit': this.telSubmit(); break;
+			case 'tel-save': this.telSaveFile(); break;
+			case 'tally-clear': if (this.card && window.confirm('Clear the right/wrong count of this unit?')) { this.core.clearTally(this.card.id); this.renderScreen(false); } break;
 			case 'unit-edit': this.tileModal(Number(el.dataset.id), el.dataset.on === '1'); break;
 			case 'unit-now': this.applyUnitEdit(Number(el.dataset.id), el.dataset.col, 1); break;
 			case 'recover-open': this.recoverOpen(); break;

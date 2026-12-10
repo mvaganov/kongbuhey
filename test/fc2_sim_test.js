@@ -351,6 +351,62 @@ test('highlight: generated sentences bracket the card unit (verified and generat
 	for (const x of gen(785)) if (/닐 /.test(x.ko)) assert.ok(segOf(x, '다닐') || (segOf(x, '닐') && segOf(x, '닐').unitId === 785), `다닐 split: ${x.ko}`);
 });
 
+test('right/wrong tally per unit and Bonus Points: answers, trials, sentence quizzes, Clear, backups, old saves', () => {
+	const G = require('../fc2/game.js'), T = G.T;
+	const s = sim.createSim({ seed: 1 }); s.addCustomNames(); s.core.newGame(false);
+	const core = s.core, api = sim.makeRunner(s, null);
+	sim.runCommand(api, 'pull');
+	const cur = () => { if (!core.card || core.card.done) api.next(); return core.card.id; };
+	const on = cmd => { const id = cur(); sim.runCommand(api, cmd); return id; };
+	const a = on('answer 1'), b = on('answer -1'), c = on('answer 0');
+	assert.deepStrictEqual(core.tallyOf(a), [1, 0], 'a positive self-score counts as right');
+	assert.deepStrictEqual(core.tallyOf(b), [0, 1], 'a negative self-score counts as wrong');
+	if (c !== a && c !== b) assert.deepStrictEqual(core.tallyOf(c), [0, 0], '"one more practice" (0) counts as neither');
+	// Sentence quiz: right = +1 right and one Bonus Point for the card's unit only; wrong = +1 wrong, no point.
+	let q = null;
+	for (let i = 0; i < 12 && !q; i++) { const id = cur(), before = core.tallyOf(id), out = sim.runCommand(api, 'quiz right'); if (/units credited/.test(out)) q = { id, before }; else sim.runCommand(api, 'answer 1'); }
+	assert.ok(q, 'a sentence quiz could be built within 12 cards');
+	assert.strictEqual(core.bonusOf(q.id), 1, 'a passed sentence quiz adds a Bonus Point to the card unit');
+	assert.strictEqual(core.bonusTotal(), 1, 'only the card unit gets the point (the other credited units do not)');
+	assert.deepStrictEqual(core.tallyOf(q.id), [q.before[0] + 1, q.before[1]], 'a passed quiz counts one right answer');
+	let w = null;
+	for (let i = 0; i < 12 && !w; i++) { const id = cur(), before = core.tallyOf(id), out = sim.runCommand(api, 'quiz wrong'); if (/quiz wrong/.test(out)) w = { id, before }; else sim.runCommand(api, 'answer 1'); }
+	assert.ok(w && core.tallyOf(w.id)[1] === w.before[1] + 1 && core.bonusTotal() === 1, 'a failed quiz counts wrong and pays no Bonus Point');
+	// Trial (forced: a ripe unit one harvest from promotion, queued first): fail = wrong.
+	const tid = core.g.owned.find(id => id !== q.id), t0 = core.clock.sec() - T.INTERVAL[0] - 600;
+	core.prog.set(tid, { score: T.ESTABLISHED, tier: 0, lastCorrect: t0, lastSeen: t0 }); core.g.h[tid] = T.HARVESTS_TO_PROMOTE[0] - 1;
+	if (core.card) core.card.done = true;
+	core.queueNext(tid, true);
+	const tb = core.tallyOf(tid);
+	assert.match(sim.runCommand(api, 'trial wrong'), /trial .* failed/);
+	assert.deepStrictEqual(core.tallyOf(tid), [tb[0], tb[1] + 1], 'a failed trial counts as wrong');
+	assert.match(sim.runCommand(api, 'tally'), /right\/wrong/);
+	assert.match(sim.runCommand(api, 'bonus'), /^Bonus Points 1: /);
+	// Telemetry: one record per answer, ids and codes only.
+	const codes = core.tel.map(l => l.split('\t')[1]);
+	for (const code of ['pu', 'an', 'sq', 'tt']) assert.ok(codes.includes(code), `telemetry has a ${code} record`);
+	assert.ok(core.tel.every(l => !/[ㄱ-힣]/.test(l)), 'telemetry holds no Korean text');
+	assert.match(core.tel.find(l => /\tsq\t.*ok=1/.test(l)), new RegExp(`u=${q.id}\\b.*bp=1`), 'the sq record names the unit and its Bonus Points');
+	// Backup round trip keeps both; Clear forgets the tally only; a new game (unit progress kept) keeps both.
+	const s2 = sim.createSim({ seed: 2 }); s2.core.loadBackup(core.backupJson());
+	assert.deepStrictEqual(s2.core.tallyOf(a), core.tallyOf(a), 'backup keeps the tally');
+	assert.strictEqual(s2.core.bonusTotal(), 1, 'backup keeps Bonus Points');
+	assert.match(sim.runCommand(api, `tally clear ${q.id}`), /cleared/);
+	assert.deepStrictEqual(core.tallyOf(q.id), [0, 0], 'Clear empties the tally');
+	assert.strictEqual(core.bonusOf(q.id), 1, 'Clear keeps Bonus Points');
+	assert.ok(/\ttc\t/.test(core.tel[core.tel.length - 1]), 'Clear is recorded');
+	core.newGame(true);
+	assert.deepStrictEqual(core.tallyOf(b), [0, 1], 'a new game that keeps unit progress keeps the tally');
+	assert.strictEqual(core.bonusTotal(), 1, 'and the Bonus Points');
+	// An old save (no tally, no bonus) loads and plays.
+	const old = JSON.parse(core.backupJson()); delete old.game.tally; delete old.game.bonus;
+	const s3 = sim.createSim({ seed: 3 }); s3.core.loadBackup(old);
+	assert.deepStrictEqual(s3.core.tallyOf(a), [0, 0]); assert.strictEqual(s3.core.bonusTotal(), 0);
+	const api3 = sim.makeRunner(s3, null); api3.next(); const id3 = s3.core.card.id;
+	sim.runCommand(api3, s3.core.card.mode === 'trial' ? 'trial right' : 'answer 1');
+	assert.strictEqual(s3.core.tallyOf(id3)[0], 1, 'an old save counts from its first answer');
+});
+
 if (FULL) {
 	for (const policy of Object.keys(sim.POLICIES)) {
 		test(`full: 200 cards over 3 days, policy ${policy}, no check failures`, () => {

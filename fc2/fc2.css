@@ -292,3 +292,10 @@ code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; }
 .readiness .weakest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .readiness .chip { padding: 6px 10px; min-height: 32px; border: 0; border-radius: 99px; background: var(--panel2); color: inherit; font-size: 15px; cursor: pointer; }
 .readiness .small, .study-groups .ready-pct { font-size: 11px; }
+/* Right/wrong tally on the card back, Bonus Points on the Map, Menu > Telemetry */
+.tally { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 15px; font-weight: 700; }
+.tally .t-right { color: #7ddc8c; } .tally .t-wrong { color: #ff8a7a; } .tally .t-bonus { color: var(--gold); }
+.tally .btn { margin-left: auto; }
+.bonus-score { display: flex; align-items: baseline; gap: 8px; margin: 8px 2px; font-size: 16px; }
+.bonus-score b { color: var(--gold); font-size: 20px; }
+.tel { margin-top: 10px; } .tel h3 { margin: 6px 0 2px; font-size: 15px; } .tel .tel-fail { color: #ff8a7a; margin: 6px 0; }

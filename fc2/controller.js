@@ -16,6 +16,8 @@ const G = isNode ? require('./game.js') : window.FC2Game;
 const Q = isNode ? require('./queue.js') : window.FC2Queue;
 const R = isNode ? require('../flashcards/render.js') : window.FlashcardRender;
 const T = G.T;
+// telemetry.js is optional too (a stale cached page may lack it): without it nothing is recorded.
+const Tel = isNode ? require('./telemetry.js') : window.FC2Telemetry;
 // store.js is optional in the browser (a stale cached page may lack it); backups need it.
 const Store = () => {
 	const S = isNode ? require('./store.js') : window.FC2Store;
@@ -42,7 +44,8 @@ class FC2Core {
 	 *   generate   (unitId, count, options) => sentences   the sentence adapter (shared/sentence_adapter.js generateSentencesForUnit)
 	 *   templateIds () => verified template ids            for the "time to use it" queue; null disables the queue
 	 *   canSpeak   () => boolean                           listening trials need speech synthesis
-	 *   persist    { game(), unit(id), cell(id, col, value) }   called after state changes (the app writes storage; the sim keeps memory)
+	 *   persist    { game(), unit(id), cell(id, col, value), tel() }   called after state changes (the app writes storage; the sim keeps memory);
+ *                                                      tel() after a telemetry record was added to this.tel (optional)
 	 *   onSentences (id, sentences) => void                 optional: the app prefetches quizzes for a card's examples
 	 *   bookSources () => G.bookSources(templates)          optional: verified-template sources (book chapters)
 	 *   studyGroups () => data/study_groups.js STUDY_GROUPS optional: hand-made study groups (Study tab)
@@ -64,13 +67,50 @@ class FC2Core {
 		this.card = null;
 		this.recent = [];
 		this.session = this.newSession();
+		// Telemetry (fc2/telemetry.js): record lines of this page load, oldest first. The app loads stored ones in front and saves them.
+		this.tel = [];
+		this.sid = Tel ? Tel.sessionId(this.clock.ms()) : '-';
+	}
+
+	// ---------- telemetry (format and codes in fc2/telemetry.js; ids and codes only, never sentence text) ----------
+	/** Add one record; returns the line (null without telemetry.js). */
+	logEvent(code, fields = {}) {
+		if (!Tel) return null;
+		const text = Tel.line(this.clock.ms(), code, this.sid, fields);
+		Tel.push(this.tel, text);
+		if (this.persist.tel) this.persist.tel();
+		return text;
+	}
+	/** The session-start record (the app calls it once the game is loaded). meta: { b build, d device }. */
+	logSessionStart(meta = {}) {
+		const ids = this.g ? this.studySelectedIds() : [];
+		return this.logEvent('ss', { b: meta.b, d: meta.d, lv: this.g && this.g.level, ow: this.g && this.g.owned.length, st: ids.join(',') });
+	}
+	/** Records submitted (or saved to a file): drop the first n, keep any added since. */
+	telSent(n) { this.tel.splice(0, n); if (this.persist.tel) this.persist.tel(); }
+
+	// ---------- right/wrong tally and Bonus Points (rules in game.js) ----------
+	tallyOf(id) { return G.tallyOf(this.g, id); }
+	bonusOf(id) { return G.bonusOf(this.g, id); }
+	bonusTotal() { return G.bonusTotal(this.g); }
+	/** Card back "Clear": forget one unit's right/wrong tally (Bonus Points stay). Returns the tally it had. */
+	clearTally(id) {
+		const t = this.tallyOf(id);
+		if (this.g.tally && this.g.tally[id]) { const next = { ...this.g.tally }; delete next[id]; this.g.tally = next; }
+		this.logEvent('tc', { u: id, r: t[0], w: t[1] });
+		this.persist.game();
+		return t;
 	}
 
 	// ---------- whole-state operations ----------
 	/** A fresh game (coins, levels, unlocks, upgrades reset). Unit progress is kept unless keepProgress is false. */
 	newGame(keepProgress = true) {
+		const old = this.g;
 		this.g = G.blankGame(this.clock.sec());
-		if (!keepProgress) { this.prog = new Map(); this.notes = {}; }
+		if (!keepProgress) { this.prog = new Map(); this.notes = {}; } else if (old) {   // per-unit history stays with the unit progress
+			if (old.tally) this.g.tally = old.tally;
+			if (old.bonus) this.g.bonus = old.bonus;
+		}
 		this.session = this.newSession();
 		this.card = null;
 		this.ensureCoreUnlocked();
@@ -197,7 +237,7 @@ class FC2Core {
 	readiness(g = this.studyInfo()) {
 		if (!g) return null;
 		const names = this.nameIds(), ids = [...g.units].filter(id => this.units.has(id) && !names.has(id));
-		return G.readiness(ids, g.core, this.prog, this.clock.sec(), G.retiredIds(this.g));
+		return G.readiness(ids, g.core, this.prog, this.clock.sec(), G.retiredIds(this.g), this.g.tally || null);
 	}
 	/**
 	 * The units Play picks from: classify(), or with opts.studyOnly (Study tab, default off) only the study group's units, so cards
@@ -422,6 +462,7 @@ class FC2Core {
 		const k = this.card, g = this.g, s = this.session, id = k.id, ev = res.ev, passed = ev.kind === 'trial' && ev.promoted;
 		this.prog.set(id, res.unit);
 		if (res.h) g.h[id] = res.h; else delete g.h[id];
+		G.tallyAdd(g, id, v);
 		this.persist.unit(id);
 		const streak = G.touchStreak(g, this.clock.day(), this.clock.day(-1));
 		s.combo++;
@@ -446,8 +487,10 @@ class FC2Core {
 		const k = this.card;
 		if (!k || k.mode === 'trial' || k.side !== 'back' || k.done) return null;
 		k.done = true;
-		const u = this.unitOf(k.id);
-		return this.settle(G.answer(u, this.g.h[k.id] || 0, v, this.clock.sec(), k.st), v, u.tier);
+		const u = this.unitOf(k.id), ms = this.clock.ms() - k.shownAt;
+		const r = this.settle(G.answer(u, this.g.h[k.id] || 0, v, this.clock.sec(), k.st), v, u.tier);
+		this.logEvent('an', { u: k.id, m: Tel && Tel.MODE[k.mode], v, ms, sc: r.unit.score, ti: r.unit.tier, rv: k.rev ? 1 : '', ls: k.listen ? 1 : '' });
+		return r;
 	}
 
 	/** Trial choice i: objective pass or fail; the back of the card stays up until continueCard(). Null when not answerable. */
@@ -456,8 +499,9 @@ class FC2Core {
 		if (!k || k.mode !== 'trial' || k.done) return null;
 		k.done = true;
 		k.passed = k.trial.choices[i].id === k.id;
-		const u = this.unitOf(k.id);
+		const u = this.unitOf(k.id), ms = this.clock.ms() - k.shownAt;
 		const r = this.settle(G.answerTrial(u, this.g.h[k.id] || 0, k.passed, this.clock.sec(), k.st), k.passed ? 1 : -1, u.tier);
+		this.logEvent('tt', { u: k.id, ty: k.trial.type, ok: k.passed, ms, ti: u.tier, ch: k.trial.choices[i].id });
 		k.side = 'back';
 		return r;
 	}
@@ -475,14 +519,19 @@ class FC2Core {
 	 * sentence gets 2 "Correct" answers and the card's own unit its normal answer plus 2 more ({ own, rows, coins, xp, ups, settled }).
 	 * Units waiting on a promotion trial are skipped. hooks.settled(r) runs right after the card's own answer is booked (where the view
 	 * plays that answer's effects), before the 2 extra credits, so the effects see the state at that moment.
+	 * Right also adds a Bonus Point to the card's unit (g.bonus; result .bonus = its new count). Telemetry: hooks.rev (reverse quiz) and
+	 * hooks.openedMs (clock ms when the quiz opened; default: when the card was shown).
 	 */
 	answerSentence(s, ok, hooks = {}) {
 		const k = this.card, g = this.g, now = this.clock.sec(), u = this.unitOf(k.id);
 		k.done = true;
+		const tel = extra => this.logEvent('sq', { u: k.id, ok, rv: hooks.rev ? 1 : '', ms: this.clock.ms() - (hooks.openedMs || k.shownAt), vt: s.verifiedTemplateId || '-', ...extra });
 		if (!ok) {
 			const wrong = this.settle(G.answer(u, g.h[k.id] || 0, -1, now, k.st), -1, u.tier);
+			tel({});
 			return { wrong, settledOut: hooks.settled ? hooks.settled(wrong) : undefined };
 		}
+		g.bonus = { ...g.bonus, [k.id]: G.bonusOf(g, k.id) + 1 };
 		const st = this.classify(), rows = [], before = { ...u };
 		let xp = 0, coins = 0, ups = 0;
 		const credit = (id, row) => {
@@ -503,7 +552,8 @@ class FC2Core {
 		credit(k.id, own); credit(k.id, own);
 		own.after = { ...this.unitOf(k.id) };
 		this.persist.game();
-		return { settled, settledOut, own, rows: [own, ...rows], coins, xp, ups };
+		tel({ n: rows.length, bp: G.bonusOf(g, k.id) });
+		return { settled, settledOut, own, rows: [own, ...rows], coins, xp, ups, bonus: G.bonusOf(g, k.id) };
 	}
 
 	/** True when the round is complete (the view shows the results, then nextRound()). */
@@ -515,6 +565,7 @@ class FC2Core {
 		g.totals.rounds++;
 		G.questEvent(g, { rounds: 1 });
 		this.persist.game();
+		this.logEvent('ro', { n: r.n, co: r.coins, xp: r.xp });
 		return { r, c, need, cost, combo };
 	}
 
@@ -564,6 +615,7 @@ class FC2Core {
 		if (!ids.length) return { ids };
 		g.coins -= cost; g.pulls++; g.owned.push(...ids);
 		this.persist.game();
+		this.logEvent('pu', { n: ids.length, pk: pack || '-' });
 		this.card = null;
 		return { ids, cost, examples };
 	}

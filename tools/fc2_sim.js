@@ -20,6 +20,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
  *                      study [newest|off|<id>[,<id>...]] (no argument: the selected groups' units, their state and exam readiness; setting unlocks them)
  *                      study-only on|off (Study tab "Study cards only": Play shows the group's units and nothing else)
+ *                      tally [<id> | clear <id>] (right/wrong per unit) | bonus (Bonus Points) | tel [n] (last telemetry records)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
  *   critical-path [--n 30]  the Examples Critical Path from the loaded state: units in order, usable verified templates after each
@@ -271,7 +272,7 @@ function makeRunner(sim, logPath) {
 			if (!choices) { stats.quizzes.none++; return 'no quiz could be built for this sentence'; }
 			core.markSeen(new Set(choices.flatMap(c => c.ids || [])));
 			const ok = arg === 'right' || arg === true;
-			const res = core.answerSentence(s, ok);
+			const res = core.answerSentence(s, ok, { rev: Boolean(k.rev) });
 			stats.cards++; bump(stats.modes, k.mode); stats.quizzes[ok ? 'right' : 'wrong']++;
 			book(res.wrong || res.settled, { mode: k.mode, quiz: ok ? 'right' : 'wrong', sentence: s.ko, choices: choices.map(c => c.text), bonusUnits: res.rows ? res.rows.length : 0, bonusCoins: res.coins || 0 });
 			afterAction(`quiz on ${ko(k.id)}`);
@@ -291,6 +292,20 @@ function makeRunner(sim, logPath) {
 			if (ok) afterAction(`slot ${i} ${what}`);
 			return ok ? list() : `slot ${i} ${what}: not allowed`;
 		},
+		/** "tally": units with a right/wrong count (most wrong first); "tally <id>": one unit; "tally clear <id>": forget it (the card back's Clear). */
+		tally(a, b) {
+			if (a === 'clear') { const t = core.clearTally(Number(b)); afterAction(`tally clear ${b}`); return `${ko(Number(b))}: cleared (was ${t[0]} right, ${t[1]} wrong)`; }
+			if (a !== undefined) { const [r, w] = core.tallyOf(Number(a)); return `${ko(Number(a))}: ${r} right, ${w} wrong, ${core.bonusOf(Number(a))} Bonus Points`; }
+			const rows = Object.entries(core.g.tally || {}).map(([id, t]) => [Number(id), t[0] || 0, t[1] || 0]).sort((x, y) => y[2] - x[2] || x[1] - y[1] || x[0] - y[0]);
+			return rows.length ? rows.map(([id, r, w]) => `${ko(id)} ${r}/${w}`).join('  ') + '  (right/wrong)' : 'no answers counted yet';
+		},
+		/** Bonus Points: the total (the Map's score) and the units that earned them. */
+		bonus() {
+			const rows = Object.entries(core.g.bonus || {}).sort((x, y) => y[1] - x[1] || x[0] - y[0]);
+			return `Bonus Points ${core.bonusTotal()}${rows.length ? ': ' + rows.map(([id, n]) => `${ko(Number(id))} ${n}`).join('  ') : ''}`;
+		},
+		/** The last n telemetry records of this run (fc2/telemetry.js format; default 10). */
+		tel(n = 10) { return core.tel.slice(-Number(n)).join('\n') || 'no telemetry records'; },
 		study(v) {
 			if (v === undefined) {
 				const rows = core.studyStatus();
@@ -419,7 +434,7 @@ function summary(sim, api, played, flags) {
 	if (t0 && t1) out.push(`level ${t0.level} -> ${t1.level}   coins ${t0.coins} -> ${t1.coins}   owned ${t0.owned} -> ${t1.owned}   stars ${t0.stars} -> ${t1.stars}`);
 	out.push(`timeline: ${st.timeline.map(x => `${x.label}: Lv${x.level} ${x.coins}c ${x.owned}u ${x.stars}★`).join(' | ')}`);
 	out.push(`cards by mode: ${top(st.modes).map(([k, n]) => `${k} ${n}`).join(', ')}   self-scores: ${Object.entries(st.self).sort().map(([k, n]) => `${k}:${n}`).join(' ')}`);
-	out.push(`trials passed ${st.trials.passed} failed ${st.trials.failed}   quizzes right ${st.quizzes.right} wrong ${st.quizzes.wrong} unbuildable ${st.quizzes.none}`);
+	out.push(`trials passed ${st.trials.passed} failed ${st.trials.failed}   quizzes right ${st.quizzes.right} wrong ${st.quizzes.wrong} unbuildable ${st.quizzes.none}   Bonus Points ${core.bonusTotal()}`);
 	out.push(`established ${st.established}  harvests ${st.harvests}  promotions ${st.promoted}  lapses ${st.lapsed}  demotions ${st.demoted}`);
 	out.push(`pulls: ${st.pulls.length ? st.pulls.map(p => `[Lv${p.level} ${p.cost}c] ${p.ko.join(' ')}`).join(' | ') : 'none'}`);
 	out.push(`generator paths: ${top(st.paths).map(([k, n]) => `${k} ${pct(n)}`).join(', ')}`);

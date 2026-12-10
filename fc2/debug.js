@@ -91,6 +91,23 @@ const scenes = {
 		rows.filter(r => r.core).slice(0, 3).forEach(r => setUnit(app, r.id, 2)); rows.filter(r => !r.core).slice(0, 4).forEach(r => setUnit(app, r.id, 0, 0, 1, 3));
 		show(app, 'study');
 	} },
+	'card-tally': { desc: 'Back of a card: right vs wrong count, Bonus Points and Clear', expect: '#tally [data-act="tally-clear"]', setup(app) {
+		reset(app); own(app, 6); show(app, 'play');
+		const id = app.card.id;
+		app.g.tally = { [id]: [4, 2] }; app.g.bonus = { [id]: 3 };
+		app.flip();
+	} },
+	'map-bonus': { desc: 'Map with a Bonus Points score', expect: '#bonus-total', setup(app) {
+		reset(app); const ids = own(app, 6);
+		app.g.bonus = { [ids[0]]: 5, [ids[1]]: 2 };
+		show(app, 'map');
+	} },
+	'telemetry': { desc: 'Menu > Telemetry with records waiting, after a failed submission (offers a file)', expect: '#tel-panel [data-act="tel-save"]', setup(app) {
+		reset(app); own(app, 6);
+		for (const id of app.g.owned.slice(0, 3)) app.core.logEvent('an', { u: id, m: 'l', v: 1, ms: 2400 });
+		show(app, 'menu');
+		app.telFailed('sample: the phone is offline (debug scene)');
+	} },
 	'names': { desc: 'Menu > Names in examples: course names to tick, your own names to add', expect: '[data-name-id]', setup(app) { reset(app); show(app, 'menu'); app.act('names-open'); } }
 };
 

@@ -265,6 +265,30 @@ Rules that keep them exact:
   398 review), and a per-unit weight let them drown the chapter's own material. Read-only by design (an exam measures, it does not
   train). `FC2Core.readiness(g)`, simulator `study` (no argument). Enforced: `fc2_game_test` (rules), `fc2_sim_test` (read-only,
   counts), `fc2_ui_test` (Study tab).
+- **Right/wrong tally and Bonus Points** (2026-12-11): `g.tally` (id -> [right, wrong]) and `g.bonus` (id -> n) live in the game
+  state, so saves, snapshots and backups carry them; older saves lack them and read as zero (`G.tallyOf`, `G.bonusOf`). `settle`
+  counts every answer of the card's own unit: self-score > 0, a passed trial or quiz = right; < 0, a failed trial or quiz = wrong;
+  0 ("needs practice") = neither. Units credited by a sentence quiz without being tested are not counted. A passed sentence quiz
+  adds one Bonus Point to the card's unit (`answerSentence`); the Map shows the total, nothing spends them yet (they reward the quiz
+  the owner tended to skip). The card back shows the tally with Clear (`clearTally`; Bonus Points stay). The Study tab's "weakest"
+  chips rank by readiness + `T.TALLY_WEIGHT` x (accuracy - 0.5), accuracy = (right + 1) / (right + wrong + 2), so the percentage is
+  unchanged. A new game that keeps unit progress keeps both. Sim: `tally [<id> | clear <id>]`, `bonus`. Enforced: `fc2_game_test`
+  (rules, ranking), `fc2_sim_test` (answers, trials, quizzes, Clear, backup, old save), `fc2_ui_test` (scenes `card-tally`, `map-bonus`).
+- **Player telemetry** (2026-12-11, `fc2/telemetry.js`): the agent event log's line shape (`<ISO time>\t<code>\t<session>\t<k>=<v>...`,
+  `tools/agent_log.js`), session = one page load (the clock in base 36, no random draw). `FC2Core.logEvent` writes the records
+  (`core.tel`): `ss` session start (build, device, level, unlocked, study ids), `an` self-score (unit, mode l/h/p, score, ms on the card,
+  score and stars after), `tt` trial (type, ok, ms, chosen unit), `sq` sentence quiz (ok, reverse, ms in the quiz, verified template
+  id, units credited, Bonus Points), `tc` tally cleared, `ro` round end, `pu` pull, `tb` tab shown; `FC2Telemetry.CODES` is the single
+  source. Ids and codes only, never sentence text (textbook). The app keeps them in localStorage (`<ns>tel`, newest 10000 (~700 KB), written with
+  the game save) and Menu > Data > Submit telemetry POSTs them to the owner's Firebase Realtime Database by REST (no SDK; `fc2/` from a
+  real page, `fc2_dbg/` from a ?debug page), then drops them; on failure it offers a .tsv download (header line + records). The database
+  was created in test mode on 2026-12-10 (anyone can read and write for ~30 days; then writes fail with 401 until rules are set).
+  Owner's rules (2026-12-11): anyone may add a new entry under `fc2/` or `fc2_dbg/` (shape and size validated), nobody may read or
+  change one. `tools/fc2_telemetry.js` reads them back with owner credentials that bypass the rules (a service account key, signed
+  with node:crypto, or a legacy database secret, both in `local/`) into `local/fc2_telemetry/records.tsv` (+ `dv=<device>`),
+  incrementally by push key, skipping duplicates; `import` takes a saved file, `summary` reports per device.
+  Enforced: `fc2_game_test` (format, submit with a fake fetch), `fc2_sim_test` (records per answer, no Hangul), scene `telemetry`,
+  `fc2_telemetry_test` (the tool against a fake database).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
   So reviews cannot starve: `nextCard` interleaves a due review (wilted, then ripe; study units first) every `T.REVIEW_EVERY` (4)
   cards, ahead of waiting learning cards (sim, 600 cards: 0 -> 58 harvests, 74 -> 0 dormant). Study tab option `opts.studyOnly`

@@ -73,6 +73,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `local/how_to_*.md` (private, untracked): step-by-step guides for this project's untracked workflows (e.g. ingesting a book chapter); check there first.
 - `tools/new_unit_samples.js`: 3 sample sentences per new unit; printed by `select.js` INSERT and `test.js` (units not in HEAD), off with `--no-samples`.
 - `tools/save_inspect.js`: fc2 save file (Backup / restore text) questions; `gen` replays the game's sentence generation.
+- `tools/fc2_telemetry.js`: fc2 player telemetry from Firebase (`pull`, needs owner credentials in `local/`), saved files (`import`), `summary`.
 - `tools/fc2_sim.js`: headless fc2 (same `fc2/controller.js`), seeded, simulated time. QA a game change here before asking the owner to play:
   `node tools/fc2_sim.js run --cards 200 --days 3 --policy mixed [--load save.json] [--save out.json]`, or `step --do "pull; card; answer 1"`.
   Sentence quality pass: `--sentences out.tsv` (V verified / G generator) and the brief in docs/architecture.md "Simulator sentence QA".
@@ -135,7 +136,10 @@ Deterministic checks (ESLint rules, `test.js` stages, hooks, golden fixtures) ar
 - When a rule exists only as prose, a bug class could have been caught mechanically, or a check is noisy or slow, say so and propose
   the check: what it enforces, where it runs, runtime cost, false-positive risk.
 - Adding a test case to an existing suite to guard your own change needs no permission. New linters/rules, test stages, hooks,
-  dependencies, CLI flags and new .md files need agreement first: propose, then wait.
+  dependencies and new .md files need agreement first: propose, then wait.
+- New CLI flags and commands (including simulator commands): ask for forgiveness rather than permission. Add them when the task
+  needs them, list them in your report for the owner to agree to, and be ready to remove them if he disagrees. Until he agrees, do
+  not tightly couple them into workflows (test.js stages, hooks, flag actions, other tools, docs that tell agents to use them).
 - A check that only warns is not enforcement. Prefer error-or-delete over a growing warning count.
 
 ## Feedback on the owner's workflow

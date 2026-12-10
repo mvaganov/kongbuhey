@@ -178,6 +178,7 @@
   "t+0 FX.sfx(\"answer\", 21)",
   "t+0 FX.burstAt(<article#card.card.front.k-learn.in>, {\"count\":28,\"power\":5})",
   "t+0 FX.countUp(<span#coins>, 206)",
+  "t+0 toast ✨ +1 Bonus Point (1 in all)",
   "t+0 FX.sfx(\"crit\")",
   "t+0 FX.buzz([30,40,60])",
   "t+0 FX.flash(\"gold\")",

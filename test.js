@@ -633,6 +633,7 @@ function runTests(options = {}) {
 		suite("fc2 UI (jsdom playthrough)", 'fc2_ui_test.js'),
 		suite("fc2 effect trace (golden)", 'fc2_trace_test.js'),
 		suite("fc2 headless simulator", 'fc2_sim_test.js', { args: full ? ['--full'] : [] }),
+		suite("fc2 telemetry tool (offline)", 'fc2_telemetry_test.js'),
 		suite("Flashcard Deck Logic", 'flashcard_deck_test.js'),
 		suite("listen_practice dictation grading", 'listen_compare_test.js'),
 		suite("Spreadsheet UI & Database", 'spreadsheet_ui_test.js')
