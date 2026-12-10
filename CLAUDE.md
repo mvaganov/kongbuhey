@@ -41,6 +41,7 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
 - State what you ran. Done means named tests pass and lint is clean.
 - Agent shells: start compound commands with `set -o pipefail` and check exit codes (`cmd | tail` reports tail's status; a failed
   step in `a && b` silently skips b). `node test.js` lists every CLI that exited non-zero since its last run.
+- Regex or backslashes in a command line (`node -e`, heredocs, sed) are error prone, because each shell layer eats backslashes differently: edit code with the Edit tool, or write a script file and run it.
 - fc2 screens: `fc2/index.html?debug` lists scenes; `?debug=trial-listen` (etc.) opens a ready-made state in seconds, that NEVER SAVES (scenes replace the whole game; a `?debug` page that saved once wiped a player's progress, see docs/architecture.md). Tests load `?debug&persist` to exercise saving. Never send the owner to a `?debug` URL for real play.
   Scenes live in `fc2/debug.js`; `test/fc2_ui_test.js` renders every one in jsdom. A new fc2 screen gets a scene (with an `expect` selector) instead of a hand-built test setup or a phone check.
 - A new script in `fc2/` must be added to `fc2/index.html`; `test/fc2_pages_test.js` (default suite, <1 s) fails if a tag is missing, duplicated or dangling, or if a `window.FC2*` global is used but never defined. A phone can cache a stale `index.html` next to a fresh `app.js`, so keep `app.js` tolerant of a missing optional module.
@@ -79,6 +80,8 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/hangul_literals.js`: Hangul literals and magic unit ids in engine code (list, `--summary`, `--by-file`, `--by-function`, `--compare`, `--tables`); `--check` is a Stage 0 ratchet. New Hangul goes in `data/hangul_constants.js`.
 - `tools/unit_lookup.js` (library): units by headword or grammar as written ("-(으)ㄹ 수 있다"), for `--locate` in select.js and verify_sentences_cli.js.
 - `tools/only_expansion.js` (library): INSERT queues words that may fit `only`-list slots (`vs_tune.js expansions`).
+- `tools/usage_report.js`: token use and workflow of this repo's Claude Code sessions (`--turns`, `--files`, `--context`, `--retries`, `timeline`, `export`); design in docs/agent_telemetry_design.md.
+- `tools/agent_log.js`: append-only agent event log in `local/agent_log/` (hooks, test runs, commits, flags, CLI failures); `tail`, `codes`.
 - `tools/exit_log.js` (library): logs every CLI's non-zero exit; `node test.js` prints them (a new CLI copies the `watch()` line).
 - External APIs (OpenAI-compatible, keys in gitignored `local/keys.env`): `https://api.exaone.ai/v1` model `k-exaone_v2.5`
   (free), `https://api.upstage.ai/v1` model `solar-pro4` (paid).

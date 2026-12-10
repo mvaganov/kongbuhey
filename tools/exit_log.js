@@ -25,6 +25,12 @@ function watch(name, { okCodes = [] } = {}) {
 		try {
 			fs.appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), tool: name, code, cwd: process.cwd(), args: process.argv.slice(2).join(' ').slice(0, 200), error: last }) + '\n');
 		} catch (_) { /* logging must never fail the tool */ }
+		// the durable record for agent telemetry (the temp log above is emptied by every test.js run)
+		// Not logged: failures that test suites provoke on purpose (under test.js, or a CLI pointed at a temp folder)
+		const tmp = os.tmpdir().toLowerCase(), inTemp = [process.cwd(), ...process.argv.slice(2)].some(a => String(a).toLowerCase().startsWith(tmp));
+		if (!process.env.KONGBUHEY_TEST_RUN && !inTemp) {
+			try { require('./agent_log.js').append('cx', null, { t: name, c: code }); } catch (_) { /* never fail the tool */ }
+		}
 	});
 }
 

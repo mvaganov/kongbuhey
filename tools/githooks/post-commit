@@ -1,0 +1,6 @@
+#!/bin/sh
+# Kongbuhey post-commit hook: logs the commit to local/agent_log/ (tools/agent_log.js, docs/agent_telemetry_design.md).
+# Silent and never fails the commit. Enabled with the pre-commit hook: git config core.hooksPath tools/githooks
+root=$(git rev-parse --show-toplevel) || exit 0
+node "$root/tools/agent_log.js" commit >/dev/null 2>&1 || true
+exit 0

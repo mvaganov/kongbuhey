@@ -3,6 +3,7 @@
 // loudly at the end. Entries the suite itself causes are discarded.
 const _isHelpRun = process.argv.some(a => a === '--help' || a === '-h');
 const _toolErrors = _isHelpRun ? [] : require('./tools/exit_log.js').takeAll();
+process.env.KONGBUHEY_TEST_RUN = '1';   // child CLIs: failures the suites provoke on purpose stay out of the agent log (tools/exit_log.js)
 process.on('exit', () => {
 	if (_isHelpRun) return;
 	require('./tools/exit_log.js').takeAll();
@@ -132,6 +133,11 @@ const PLATFORM = `node ${process.version}, ${process.platform} ${process.arch}`;
 // bench, is named at the end (and on failure) so it is not first discovered when the pre-commit hook refuses. ]test_full.txt has its
 // own "slower checks due" line, so it is skipped here.
 let flagRepo = __dirname, flagBefore = {};
+// Agent telemetry (tools/agent_log.js, docs/agent_telemetry_design.md): one "tr" event per run, written into the real repo
+let runStart = Date.now(), runMode = 'default';
+function logRun(ok, stage = '') {
+	try { require('./tools/agent_log.js').append('tr', null, { ok: ok ? 1 : 0, st: stage, s: ((Date.now() - runStart) / 1000).toFixed(0), md: runMode }, { repo: flagRepo }); } catch (_) { /* never fail the run */ }
+}
 function readFlagFiles(repo) {
 	const out = {};
 	try { for (const f of fs.readdirSync(repo)) if (f.startsWith(']')) out[f] = fs.readFileSync(path.join(repo, f), 'utf8'); } catch (err) { /* repo unreadable: no flags to report */ }
@@ -157,6 +163,7 @@ function failFast(stageName, errorDetail) {
 	for (const l of flagsWrittenLines()) console.error(`\n>>> ${l}`);
 	console.error(`\n${expeditorLine()}`);
 	console.error(`\nExecution aborted immediately to prevent cascading issues.`);
+	logRun(false, stageName);
 	process.exit(1);
 }
 
@@ -217,6 +224,7 @@ function runTests(options = {}) {
 	const full = options.full || false;
 	const repoDir = options.repoDir || __dirname;
 	flagRepo = repoDir; flagBefore = readFlagFiles(repoDir);
+	runStart = Date.now(); runMode = options.only ? 'only' : full ? 'full' : 'default';
 	if (options.only) return runOnly(options.only, repoDir);
 	let dueChecks = [];
 	try { dueChecks = Checks.note(__dirname, repoDir); } catch (err) { dueChecks = [{ name: '?', changed: [`flag check failed: ${err.message}`] }]; }
@@ -653,6 +661,7 @@ function runTests(options = {}) {
 	const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(2);
 	console.log(`------------------------------------------------------`);
 	console.log(`OVERALL STATUS: ALL ${STAGES.length} STAGES PASSED${stampNote} (Duration: ${elapsedSec}s)${sweepNote}`);
+	logRun(true);
 	for (const l of flagsWrittenLines()) console.log(`>>> ${l}`);
 	console.log(expeditorLine());
 	console.log(`======================================================\n`);
@@ -677,6 +686,7 @@ function runOnly(names, repoDir) {
 	const left = Checks.markPassed(__dirname, repoDir, passed);
 	console.log(left.length ? `Still due: ${left.map(x => x.name).join(', ')} (${Checks.FLAG} stays)` : `Nothing due: ${Checks.FLAG} removed`);
 	for (const l of flagsWrittenLines()) console.log(`>>> ${l}`);
+	logRun(passed.length === names.length, names.filter(n => !passed.includes(n)).join(','));
 	if (passed.length < names.length) process.exit(1);
 	return { success: true };
 }

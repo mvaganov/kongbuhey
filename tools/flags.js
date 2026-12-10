@@ -58,9 +58,12 @@ function writeFlag(repo, name, { head, action, args = {}, details = [], mileston
 	const body = [`${name} ${head}`, `action: ${action}`, ...Object.entries(args).map(([k, v]) => `${k}: ${[].concat(v).join(',')}`), '',
 		'Written and deleted only by project tools; never edit, delete or commit it by hand. Resolve: node tools/flags.js resolve', ...details, '', ...history.slice(-30)];
 	fs.writeFileSync(file, body.join('\n') + '\n');
+	logFlag(repo, 'w', name);
 	return file;
 }
-function removeFlag(repo, name) { const f = path.join(repo, name); if (fs.existsSync(f)) fs.unlinkSync(f); }
+function removeFlag(repo, name) { const f = path.join(repo, name); if (fs.existsSync(f)) { fs.unlinkSync(f); logFlag(repo, 'r', name); } }
+/** Agent telemetry (tools/agent_log.js): logs only where <repo>/local/ exists, so test repos in temp folders log nothing. */
+function logFlag(repo, op, name) { try { require('./agent_log.js').append('fl', null, { op, nm: name }, { repo }); } catch (_) { /* never fail a flag write */ } }
 
 /** The flag files in repo, parsed: { file, head, action, args: { key: [values] }, problem }. */
 function readFlags(repo) {

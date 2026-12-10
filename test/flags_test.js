@@ -151,5 +151,34 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	assert(n('vs_tune.js - inspect and loosen ...\nREAD\n  list ...') === 0 && n('') === 0, 'output with no summary counts 0 assertions (test.js fails it)');
 }
 
+// ---- agent telemetry: event log format, no logging without local/, transcript parsing (docs/agent_telemetry_design.md)
+{
+	const AgentLog = require('../tools/agent_log.js'), Usage = require('../tools/usage_report.js');
+	const bare = tmp(), withLocal = tmp();
+	fs.mkdirSync(path.join(withLocal, 'local'));
+	const at = new Date('2026-12-10T01:02:03Z');
+	assert(AgentLog.append('te', 'abcdef1234', { hd: 'f00', m: 'a\tb\nc' }, { repo: withLocal, at }) && !AgentLog.append('te', 'x', {}, { repo: bare }),
+		'agent log writes only where local/ exists');
+	const line = fs.readFileSync(path.join(withLocal, 'local', 'agent_log', '2026-12.tsv'), 'utf8');
+	const ev = AgentLog.read({ repo: withLocal })[0];
+	assert(line === '2026-12-10T01:02:03.000Z\tte\tabcdef12\thd=f00\tm=a b c\n' && ev.sid === 'abcdef12' && ev.f.m === 'a b c',
+		`agent log line: time, code, 8-char session, key=value, tabs and newlines flattened (${JSON.stringify(line)})`);
+	Flags.writeFlag(bare, ']x.txt', { head: 'h', action: 'test' });
+	assert(!fs.existsSync(path.join(bare, 'local')), 'a flag write in a repo without local/ logs nothing');
+	assert(Object.keys(AgentLog.CODES).every(c => /^[a-z]{2}$/.test(c)), 'event codes are two lower-case letters');
+	const recs = [
+		{ type: 'user', timestamp: 't1', message: { content: 'fix the bug' }, promptId: 'p1' },
+		{ type: 'assistant', timestamp: 't2', message: { id: 'm1', usage: { input_tokens: 1, cache_read_input_tokens: 100, cache_creation_input_tokens: 10, output_tokens: 5 },
+			content: [{ type: 'tool_use', id: 'u1', name: 'Bash', input: { command: 'set -o pipefail; node tools/vs_tune.js x | tail' } }] } },
+		{ type: 'assistant', timestamp: 't2', message: { id: 'm1', usage: { input_tokens: 1, cache_read_input_tokens: 100, cache_creation_input_tokens: 10, output_tokens: 5 }, content: [] } },
+		{ type: 'user', timestamp: 't3', message: { content: [{ type: 'tool_result', tool_use_id: 'u1', content: 'Exit code 1\nok line\nError: boom' }] } },
+		{ type: 'user', timestamp: 't4', message: { content: '<task-notification>done</task-notification>' } },
+	];
+	const d = Usage.derive(recs), t = Usage.totals(d.recs), r = d.recs.find(x => x.c === 'r');
+	assert(t.prompts === 1 && t.steps === 1 && t.read === 100 && t.failures === 1 && r.key === 'node tools/vs_tune.js' && r.err === 'Error: boom' && d.recs.some(x => x.c === 'b'),
+		'transcript parsing: one prompt, a split response counted once, the failed command, its error line, a background notice');
+	assert(Usage.commandKey('cd /x && T=\'a b\' git diff --stat') === 'git diff' && Usage.commandKey('time npx eslint .') === 'eslint', 'command keys skip cd, env and wrappers');
+}
+
 console.log(`flags: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
