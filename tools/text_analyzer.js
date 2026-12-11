@@ -22,6 +22,11 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *   node tools/text_analyzer.js [studytextN] [--json]   morphology + curriculum-gap report (default studytext12)
  *   node tools/text_analyzer.js studytextN --add-verified   also save its templates to data/verified_sentences.js (writes)
  *   node tools/text_analyzer.js --sync-verified          re-sync templates for every ingested study text (writes)
+ *   node tools/text_analyzer.js --restore-dropped <id>   put back a template row a rewrite removed or changed (writes)
+ *
+ * Every rewrite of data/verified_sentences.js keeps the old rows it removes or changes in local/verified_sentences_dropped.jsonl
+ * (one JSON object per line: at, file, reason, id, row), so no tuning data is lost; --restore-dropped takes the latest copy.
+ * New templates get the next free id of their prefix (tools/template_ids.js lists used and free ids).
  */
 
 const fs = require('fs');
@@ -32,6 +37,7 @@ const verifiedGenerator = require('../korean/generation/verified_sentence_genera
 const { DATA_SCHEMA } = (typeof require !== 'undefined') ? require('../data/data.js') : (typeof window !== 'undefined' ? window : {});
 
 const verifiedOriginals = require('../korean/generation/verified_originals.js');
+const TemplateIds = require('./template_ids.js');
 
 const VERIFIED_SENTENCES_PATH = path.resolve(__dirname, '../data/verified_sentences.js');
 const LOCAL_ORIGINALS_PATH = path.resolve(__dirname, '../local', 'verified_originals.js');
@@ -79,6 +85,71 @@ function writeLocalOriginals(newEntries, filePath, { replace = false } = {}) {
 	verifiedOriginals.resetVerifiedOriginalsCache();
 }
 
+/** Where rows a rewrite drops or changes are kept: local/ for the real file (gitignored), beside a copy otherwise. */
+function droppedRowsPath(filePath) {
+	return filePath === VERIFIED_SENTENCES_PATH ? path.join(path.dirname(LOCAL_ORIGINALS_PATH), 'verified_sentences_dropped.jsonl') : filePath + '.dropped.jsonl';
+}
+
+/**
+ * What a row means to the generator: its hydrated form without the private text fields (title and originalKo move between
+ * the file and the overlay on a rewrite, and the overlay never deletes a key) and without isHardcoded (always true).
+ */
+function rowMeaning(row) {
+	const h = verifiedGenerator.hydrateVerifiedSentence(row);
+	if (!h) return '';
+	const { title: _title, originalKo: _ko, isHardcoded: _hc, ...rest } = h;
+	return JSON.stringify(rest);
+}
+
+/**
+ * Data must not be lost in a rewrite. Before verified_sentences.js is replaced, every row of the old file whose id is gone,
+ * or whose meaning changed (an overwrite, or a serializer that dropped a field), is appended to the dropped-rows file as
+ * { at, file, reason, id, row }, where row is the exact old file row. Put one back: node tools/text_analyzer.js --restore-dropped <id>.
+ * Returns the number of rows dumped.
+ */
+function dumpDroppedRows(filePath, newRows) {
+	if (!fs.existsSync(filePath)) return 0;
+	let oldRows;
+	try {
+		delete require.cache[require.resolve(filePath)];
+		oldRows = require(filePath).VERIFIED_SENTENCES || [];
+	} catch (_) { return 0; }
+	const newById = new Map(newRows.map(r => [r[0], r]));
+	const at = new Date().toISOString();
+	const lines = [];
+	for (const row of oldRows) {
+		if (!Array.isArray(row)) continue;
+		const now = newById.get(row[0]);
+		const reason = !now ? 'removed' : (JSON.stringify(now) !== JSON.stringify(row) && rowMeaning(now) !== rowMeaning(row) ? 'changed' : null);
+		if (reason) lines.push(JSON.stringify({ at, file: path.basename(filePath), reason, id: row[0], row }));
+	}
+	if (lines.length) {
+		const out = droppedRowsPath(filePath);
+		fs.mkdirSync(path.dirname(out), { recursive: true });
+		fs.appendFileSync(out, lines.join('\n') + '\n', 'utf8');
+		console.warn(`[VERIFIED SENTENCES] ${lines.length} old row(s) removed or changed by this rewrite were kept in ${path.relative(process.cwd(), out)} (restore: node tools/text_analyzer.js --restore-dropped <id>).`);
+	}
+	return lines.length;
+}
+
+/**
+ * Puts the most recently dropped row with this id back into verified_sentences.js (replacing the row with that id, or
+ * appended when it is gone). The row being replaced is itself dumped first, so a restore can be undone the same way.
+ */
+function restoreDroppedRow(id, filePath = VERIFIED_SENTENCES_PATH) {
+	const dumpFile = droppedRowsPath(filePath);
+	if (!fs.existsSync(dumpFile)) throw new Error(`no dropped rows: ${dumpFile} does not exist`);
+	const entries = fs.readFileSync(dumpFile, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(e => e.id === id);
+	if (!entries.length) throw new Error(`no dropped row with id ${id} in ${dumpFile}`);
+	const row = entries[entries.length - 1].row;
+	delete require.cache[require.resolve(filePath)];
+	const rows = [...require(filePath).VERIFIED_SENTENCES];
+	const i = rows.findIndex(r => r[0] === id);
+	if (i >= 0) rows[i] = row; else rows.push(row);
+	writeVerifiedSentencesToFile(rows, filePath);
+	return { id, replaced: i >= 0, from: entries[entries.length - 1].at };
+}
+
 /**
  * Writes an array of Verified Sentence templates into verified_sentences.js.
  * Compacts templates into array-of-arrays representation matching VERIFIED_TEMPLATE_SCHEMA.
@@ -101,6 +172,7 @@ function writeVerifiedSentencesToFile(templates, filePath = VERIFIED_SENTENCES_P
 	};
 	const compactRows = templates.map(t => verifiedGenerator.serializeCompactTemplate(splitPrivate(t)));
 	writeLocalOriginals(privateText, overlayPath);
+	dumpDroppedRows(filePath, compactRows);
 	const rowLines = compactRows.map(row => '\t' + JSON.stringify(row)).join(',\n');
 
 	const content = [
@@ -206,6 +278,8 @@ function addVerifiedSentencesToFile(newTemplates, filePath = VERIFIED_SENTENCES_
 
 	let added = 0;
 	let updated = 0;
+	const usedIds = new Set(existing.map(t => t && t.id).filter(Boolean));
+	const renamed = [];
 
 	for (const tmpl of (newTemplates || [])) {
 		const koText = tmpl && (tmpl.originalKo || tmpl.korean);
@@ -238,11 +312,16 @@ function addVerifiedSentencesToFile(newTemplates, filePath = VERIFIED_SENTENCES_
 
 		const key = `${cleanCopy.source || ''}::${koText}`;
 		if (!byKey.has(key)) {
+			// Extraction numbers ids from 1 within each run (vs_<source>_<n>), so a source that already has templates would
+			// get a duplicate id: give it the next free number of its prefix instead (tools/template_ids.js).
+			const r = TemplateIds.assignFreshIds([cleanCopy], usedIds);
+			if (r.length) renamed.push(...r);
 			existing.push(cleanCopy);
 			byKey.set(key, cleanCopy);
 			added++;
 		} else if (overwrite) {
 			const prev = byKey.get(key);
+			cleanCopy.id = prev.id;   // the replacement keeps the id fixtures, saves and the overlay know it by
 			const idx = existing.indexOf(prev);
 			if (idx !== -1) {
 				existing[idx] = cleanCopy;
@@ -259,6 +338,7 @@ function addVerifiedSentencesToFile(newTemplates, filePath = VERIFIED_SENTENCES_
 	return {
 		added,
 		updated,
+		renamed,
 		total: existing.length,
 		templates: existing
 	};
@@ -420,6 +500,14 @@ function runCli() {
 	const studytexts = require('../local/studytexts.js');
 	const args = process.argv.slice(2);
 
+	if (args.includes('--restore-dropped')) {
+		const id = args[args.indexOf('--restore-dropped') + 1];
+		if (!id || id.startsWith('-')) { console.error('--restore-dropped <template id>'); process.exit(2); }
+		const r = restoreDroppedRow(id);
+		console.log(`[VERIFIED SENTENCES] ${r.id} restored from the copy dropped at ${r.from} (${r.replaced ? 'replaced the current row' : 'appended'}).`);
+		return;
+	}
+
 	if (args.includes('--sync-verified')) {
 		const stats = syncAllStudyTextsVerifiedSentences();
 		console.log(`[VERIFIED SENTENCES] Synchronized ${stats.totalTemplates} Verified Sentence templates across ${stats.totalPassages} ingested study texts into verified_sentences.js.`);
@@ -467,6 +555,8 @@ module.exports = {
 	loadVerifiedSentencesFromFile,
 	writeVerifiedSentencesToFile,
 	addVerifiedSentencesToFile,
+	restoreDroppedRow,
+	droppedRowsPath,
 	syncAllStudyTextsVerifiedSentences,
 	extractVerifiedSentencesFromPassage: verifiedGenerator.extractVerifiedSentencesFromPassage,
 	extractVerifiedSentenceTemplate: verifiedGenerator.extractVerifiedSentenceTemplate,

@@ -392,6 +392,9 @@ function serializeCompactTemplate(tpl) {
 			} else {
 				customTags = [...s.tags];
 			}
+		} else if (Array.isArray(s.tags) && s.tags.length > 0) {
+			// A slot with no unit has no default tags: its tags exist only here, so keep them (they were dropped before 2026-12-12).
+			customTags = [...s.tags];
 		}
 
 		return [

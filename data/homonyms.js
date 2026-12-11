@@ -29,6 +29,7 @@ COMMANDS:
     --ids <start..end>   ID range (e.g. 1142..1242)
     --clean, --reset     Rebuild dataset cleanly from specified sources
     --dry-run            Preview changes without modifying file
+    --file <copy.js>     Update a copy of homonyms.js instead (builds on the copy; schema_summary.json untouched)
 
   lookup <token>         Inspect entries and confusability score for a Hangul token
   parse "<text>"         Morphologically analyze text into root words, affixes & syllables
@@ -332,6 +333,8 @@ function updateHomonyms(options = {}) {
     // Filter units
     const targetUnits = KR_EN_languageUnits.filter(u => {
         if (!u) return false;
+        // A merged duplicate (tools/merge_units.js) must not be referenced again (test.js Stage 1 checks it)
+        if (u[DATA_SCHEMA.PartofSpeech] === K.ALIAS) return false;
         if (sources && !sources.has(u[DATA_SCHEMA.Source])) return false;
         if (idRange) {
             const id = u[DATA_SCHEMA.Id];
@@ -344,10 +347,15 @@ function updateHomonyms(options = {}) {
         return { updated: 0, message: "No matching units found in data.js" };
     }
 
-    // Clone existing HOMONYMS (unless options.reset is true)
+    // Clone existing HOMONYMS (unless options.reset is true): those of targetFile, so editing a copy builds on the copy
     const updatedMap = {};
     if (!options.reset) {
-        for (const [k, v] of Object.entries(HOMONYMS)) {
+        let base = HOMONYMS;
+        if (path.resolve(targetFile) !== __filename) {
+            delete require.cache[require.resolve(path.resolve(targetFile))];
+            base = require(path.resolve(targetFile)).HOMONYMS;
+        }
+        for (const [k, v] of Object.entries(base)) {
             updatedMap[k] = [...v];
         }
     }
@@ -376,8 +384,9 @@ function updateHomonyms(options = {}) {
         const newContent = content.replace(pattern, block);
         fs.writeFileSync(targetFile, newContent, 'utf8');
 
-        // Automatically update schema analysis if schema_analysis.js is present
-        try {
+        // Automatically update schema analysis if schema_analysis.js is present (only for the real file: writing a copy,
+        // e.g. in test/data_tools_test.js, must not touch the real data/schema_summary.json; select.js does the same)
+        if (path.resolve(targetFile) === __filename) try {
             const schemaAnalysisPath = path.resolve(__dirname, '../schema_analysis.js');
             if (fs.existsSync(schemaAnalysisPath)) {
                 delete require.cache[schemaAnalysisPath];
@@ -536,6 +545,7 @@ function runCli() {
         let idRange = null;
         let dryRun = false;
         let reset = false;
+        let targetFile = null;
 
         for (let i = 1; i < args.length; i++) {
             const a = args[i];
@@ -546,6 +556,8 @@ function runCli() {
             } else if (a === '--ids' && i + 1 < args.length) {
                 const parts = args[++i].split('..').map(Number);
                 if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) idRange = parts;
+            } else if (a === '--file' && i + 1 < args.length) {
+                targetFile = path.resolve(args[++i]);
             } else if (a === '--dry-run') {
                 dryRun = true;
             } else if (a === '--reset' || a === '--clean') {
@@ -553,7 +565,7 @@ function runCli() {
             }
         }
 
-        const res = updateHomonyms({ sources, idRange, dryRun, reset });
+        const res = updateHomonyms({ sources, idRange, dryRun, reset, ...(targetFile ? { targetFile } : {}) });
         console.log(`Update complete: Processed ${res.updatedUnits} units. Dataset now contains ${res.totalTokens} tokens${res.dryRun ? ' [DRY RUN]' : ''}.`);
     } else if (command === 'lookup') {
         const token = args[1];

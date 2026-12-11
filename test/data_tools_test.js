@@ -8,9 +8,11 @@
  *     The generator reads the copy too (a second command sees the first one's edit), and undoing an edit restores the bytes.
  *   tools/merge_units.js (CLI, --data-file --vs-file --homonyms-file): one alias=canonical merge across all three files.
  *   tools/text_analyzer.js addVerifiedSentencesToFile(templates, <copy>) (what --add-verified calls; it takes a file path).
+ *     Also: new ids never repeat one (tools/template_ids.js), and a rewrite keeps every removed or changed row in the
+ *     dropped-rows file, from which restoreDroppedRow / --restore-dropped puts it back.
+ *   data/homonyms.js updateHomonyms({ targetFile }) and update --file: builds on the copy, the real schema_summary.json untouched.
  * Known bugs are pinned with knownBug(): they pass while the bug is there and fail once it is fixed (turn them into assert()).
- * Not covered yet: data/homonyms.js updateHomonyms({ targetFile }) (writing a copy also regenerates the real
- * data/schema_summary.json, so its "real files untouched" check would fail today), ingest.js, tools/triage_flags.js.
+ * Not covered yet: ingest.js, tools/triage_flags.js.
  * Each check was seen to fail on an injected bug (2026-12-12): writes to the real file, --dry-run ignored, generator not
  * redirected, select.js without --data, alias references not remapped, wrong alias row, no dedupe on re-add.
  */
@@ -28,7 +30,8 @@ const REAL = {
 	summary: path.join(DATA, 'schema_summary.json'),
 	review: path.join(DATA, 'vs_review.json'),
 	golden: path.join(ROOT, 'test', 'golden_sentences.json'),
-	originals: path.join(ROOT, 'local', 'verified_originals.js')
+	originals: path.join(ROOT, 'local', 'verified_originals.js'),
+	dropped: path.join(ROOT, 'local', 'verified_sentences_dropped.jsonl')
 };
 const TMP = {
 	data: path.join(DATA, '_data_tools_test_tmp_data.js'),
@@ -159,10 +162,19 @@ try {
 	const added = rows2.slice(rows0.length);   // new templates are appended
 	assert(made.length === 1 && res.added === 1 && added.length === 1 && added[0][T.OriginalKo] === made[0].originalKo,
 		'one template extracted and appended; the copy loads with one more row');
-	// KNOWN BUG (2026-12-12): a new template's id is numbered from 1 within its extraction (vs_<source>_<n>), so a source that
-	// already has templates gets a duplicate id (vs_minimal_1 twice). Pinned until text_analyzer.js numbers past the existing ids.
-	knownBug(new Set(rows2.map(row => row[T.Id])).size === rows2.length, `template ids stay unique (added ${added[0][T.Id]})`,
-		'addVerifiedSentencesToFile reuses an existing id');
+	// Extraction numbers ids from 1 per run (vs_minimal_1), and vs_minimal already has templates: the new one must get the
+	// next free number of its prefix (fixed 2026-12-12; tools/template_ids.js).
+	const TI = require('../tools/template_ids.js');
+	const ids0 = rows0.map(row => row[T.Id]);
+	assert(new Set(rows2.map(row => row[T.Id])).size === rows2.length && added[0][T.Id] === TI.nextFreeId(ids0, 'vs_minimal')
+		&& res.renamed.length === 1 && res.renamed[0].from === made[0].id,
+		`template ids stay unique: the new template is ${added[0][T.Id]}, the next free id of its prefix (extracted as ${made[0].id})`);
+	const tidCli = run('tools/template_ids.js', ['--file', TMP.vs, '--prefix', 'vs_minimal', '--json']);
+	const tid = JSON.parse(tidCli.out);
+	assert(tidCli.code === 0 && tid.duplicates.length === 0 && tid.prefixes[0].max === TI.parseId(added[0][T.Id]).n && tid.next === TI.nextFreeId(rows2.map(r => r[T.Id]), 'vs_minimal'),
+		`tools/template_ids.js --file <copy> sees the new id and the next free one (${tid.next})`);
+	const dupCli = run('tools/template_ids.js', ['--file', REAL.vs]);
+	assert(dupCli.code === 0, 'tools/template_ids.js: the real verified_sentences.js has no duplicate ids');
 	// The rewrite re-serializes every row: slot CustomTags equal to the unit's default tags are stored as null (the same filter;
 	// vs_tune.js tags writes null in that case too), so compare with that normalization.
 	const canonRow = (row, ignoreUnitless) => ser([...row.slice(0, T.Slots), row[T.Slots].map(s => {
@@ -174,11 +186,71 @@ try {
 	// KNOWN BUG (2026-12-12): CustomTags of a slot with no unit (vs_340 "찬" ["modifier"]) are dropped by the rewrite. Such slots
 	// are locked today, so generation does not change, but the edit is lossy.
 	const lost = rows0.filter((row, k) => canonRow(row) !== canonRow(rows2[k])).map(row => row[T.Id]);
-	knownBug(lost.length === 0, `CustomTags on slots with no unit survive the rewrite (lost in ${lost.join(', ')})`, 'serialization drops them');
+	assert(lost.length === 0, `CustomTags on slots with no unit survive the rewrite${lost.length ? ` (lost in ${lost.join(', ')})` : ''}`);
+	const DROPPED = ta.droppedRowsPath(TMP.vs);
+	TMP.dropped = DROPPED;
+	assert(!fs.existsSync(DROPPED), 'a rewrite that loses nothing keeps no dropped rows');
 	const copyHash = hash(TMP.vs);
 	const again = ta.addVerifiedSentencesToFile(made, TMP.vs);
 	assert(again.added === 0 && hash(TMP.vs) === copyHash, 'adding the same template again adds nothing and does not rewrite the copy');
+	// Nothing a rewrite removes or changes is lost: the old row goes to the dropped-rows file, and --restore-dropped puts it back.
+	const newId = added[0][T.Id];
+	const changed = JSON.parse(JSON.stringify(made));
+	changed[0].english = 'I eat an apple. (round-trip test edit)';
+	const ow = ta.addVerifiedSentencesToFile(changed, TMP.vs, { overwrite: true });
+	const rows3 = load(TMP.vs).VERIFIED_SENTENCES;
+	const readDropped = () => fs.readFileSync(DROPPED, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+	assert(ow.updated === 1 && rows3.length === rows2.length && rows3.filter(r => r[T.Id] === newId).length === 1,
+		`an overwrite keeps the replaced template's id (${newId}) and adds no row`);
+	const d1 = fs.existsSync(DROPPED) ? readDropped() : [];
+	assert(d1.length === 1 && d1[0].reason === 'changed' && d1[0].id === newId && ser(d1[0].row) === ser(rows2.find(r => r[T.Id] === newId)),
+		'the overwritten row is kept, exactly, in the dropped-rows file');
+	ta.writeVerifiedSentencesToFile(rows3.filter(r => r[T.Id] !== 'vs_340'), TMP.vs);
+	const d2 = readDropped();
+	assert(d2.length === 2 && d2[1].reason === 'removed' && d2[1].id === 'vs_340', 'a row a rewrite removes is kept too');
+	const rr = run('tools/text_analyzer.js', ['--restore-dropped', 'vs_no_such_template']);   // real file, unknown id: refused, writes nothing
+	assert(rr.code !== 0, '--restore-dropped with an id that was never dropped fails and writes nothing');
+	const r1 = ta.restoreDroppedRow('vs_340', TMP.vs);
+	const r2 = ta.restoreDroppedRow(newId, TMP.vs);
+	const rows4 = load(TMP.vs).VERIFIED_SENTENCES;
+	assert(!r1.replaced && r2.replaced && ser(rows4.find(r => r[T.Id] === 'vs_340')) === ser(rows0.find(r => r[T.Id] === 'vs_340'))
+		&& ser(rows4.find(r => r[T.Id] === newId)) === ser(rows2.find(r => r[T.Id] === newId)),
+		'restoreDroppedRow puts both rows back exactly (the removed one appended, the overwritten one in place)');
+	assert(readDropped().filter(e => e.id === newId).length === 2, 'restoring over a row keeps the row it replaced (a restore can be undone)');
 	TMP.overlay = TMP.vs + '.originals.js';   // private text of a copy goes beside it, not into local/
+
+	console.log('-- data/homonyms.js updateHomonyms({ targetFile: <copy> }) and update --file');
+	fs.copyFileSync(REAL.hom, TMP.hom);
+	const H = load(REAL.hom);
+	const homKeys = Object.keys(load(TMP.hom).HOMONYMS);
+	const homHash = hash(TMP.hom);
+	const dry = H.updateHomonyms({ targetFile: TMP.hom, dryRun: true });
+	assert(dry.dryRun && hash(TMP.hom) === homHash && dry.totalTokens >= homKeys.length, `--dry-run writes nothing (${dry.totalTokens} tokens)`);
+	const full = H.updateHomonyms({ targetFile: TMP.hom });
+	const homFull = load(TMP.hom).HOMONYMS;
+	// (The real file is not fully in sync with data.js: newer units' tokens are missing. That is stale data, not a tool bug.)
+	const DD = load(REAL.data), aliases = DD.KR_EN_languageUnits.filter(u => u[DD.DATA_SCHEMA.PartofSpeech] === 'Alias').map(u => u[DD.DATA_SCHEMA.Id]);
+	const fullRefs = JSON.stringify(homFull);
+	const aliasHit = aliases.filter(a => new RegExp(`[\\[,]${a}[\\],]`).test(fullRefs));
+	assert(aliases.length > 0 && aliasHit.length === 0, `re-ingesting every unit never references a merged alias (${aliases.length} aliases${aliasHit.length ? `; referenced: ${aliasHit.join(', ')}` : ''})`);
+	assert(full.totalTokens === Object.keys(homFull).length && homKeys.every(k => homFull[k] !== undefined), 're-ingesting every unit keeps every token the copy had');
+	// Take one unit's token out of a fresh copy; updating that unit alone must put it back and touch nothing else.
+	fs.copyFileSync(REAL.hom, TMP.hom);
+	const homReal = load(REAL.hom).HOMONYMS;
+	const unitId = 11, units = load(REAL.data).KR_EN_languageUnits;
+	const token = units[unitId][load(REAL.data).DATA_SCHEMA.Korean];
+	assert(homReal[token] !== undefined, `the copy lists unit ${unitId}'s token`);
+	const src = fs.readFileSync(TMP.hom, 'utf8');
+	const line = src.split('\n').find(l => l.startsWith(`\t${JSON.stringify(token)}: `));
+	// A second token, of a unit the update does not touch, also goes: it must stay gone (the update builds on the copy, not the real file).
+	const other = '가수', otherLine = src.split('\n').find(l => l.startsWith(`\t${JSON.stringify(other)}: `));
+	fs.writeFileSync(TMP.hom, src.replace(line + '\n', '').replace(otherLine + '\n', ''));
+	assert(load(TMP.hom).HOMONYMS[token] === undefined, `token removed from the copy (${token})`);
+	const one = run('data/homonyms.js', ['update', '--ids', `${unitId}..${unitId}`, '--file', TMP.hom]);
+	const homOne = load(TMP.hom).HOMONYMS;
+	const homExpect = { ...homReal }; delete homExpect[other];
+	assert(one.code === 0 && otherLine && homOne[other] === undefined && ser(homOne[token]) === ser(homReal[token]) && ser(homOne) === ser(homExpect),
+		'update --ids <one unit> --file <copy> builds on the copy: the token is back, a token removed elsewhere stays removed, the rest unchanged');
 } catch (e) {
 	failed++;
 	console.error(`  [FAIL] threw: ${e.stack}`);

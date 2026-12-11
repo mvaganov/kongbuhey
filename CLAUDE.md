@@ -64,7 +64,8 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/ko_check.js`: LLM second opinion on Korean naturalness (catches grammar and register, misses pragmatic oddness; never
   a substitute for a fixture or native review).
 - `tools/exhaustive.js`: exhaustive generation and validation dashboard.
-- `tools/text_analyzer.js`: study-text morphology and curriculum-gap report.
+- `tools/text_analyzer.js`: study-text morphology and curriculum-gap report; `--restore-dropped <id>` puts back a template row a rewrite removed (kept in `local/verified_sentences_dropped.jsonl`).
+- `tools/template_ids.js`: verified-template ids used, gaps, duplicates and the next free id per prefix.
 - `tools/tatoeba_prefilter.js`: deterministic Tatoeba candidate filter.
 - `tools/merge_units.js`: merge duplicate language units.
 - `tools/stamp.js`: build stamp for the phone pages (fc2, listen_practice, exam).
