@@ -30,6 +30,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *   node tools/triage_flags.js promote                            # confirmed -> test/golden_sentences.json (open|fixed)
  *   TRIAGE_SEEDS=40 node tools/triage_flags.js                    # faster report
  *   TRIAGE_DIR=/tmp/inbox node tools/triage_flags.js add ...       # another inbox than flagged/ (tests)
+ *   TRIAGE_FIXTURES=<copy.json> node tools/triage_flags.js promote # another fixture file than test/golden_sentences.json (tests)
  */
 'use strict';
 require('./cli_help.js').exitWithHeaderHelp(__filename);
@@ -41,6 +42,7 @@ const { FIXTURE_PATH, sampleSentences, findViolations, loadFixtures } = require(
 
 const FLAG_DIR = process.env.TRIAGE_DIR ? path.resolve(process.env.TRIAGE_DIR) : path.resolve(__dirname, '..', 'flagged');   // TRIAGE_DIR: another inbox (tests)
 const VERDICT_PATH = path.join(FLAG_DIR, 'verdicts.json');
+const FIXTURES = process.env.TRIAGE_FIXTURES ? path.resolve(process.env.TRIAGE_FIXTURES) : FIXTURE_PATH;   // TRIAGE_FIXTURES: a copy (tests)
 const VERDICTS = ['confirmed', 'false_positive', 'unsure'];
 
 function readJson(file, fallback) {
@@ -120,18 +122,21 @@ if (cmd === 'report') {
 		process.exit(1);
 	}
 	verdicts[ko] = { verdict, reason: reasonParts.join(' '), at: new Date().toISOString().slice(0, 10) };
+	fs.mkdirSync(FLAG_DIR, { recursive: true });
 	fs.writeFileSync(VERDICT_PATH, JSON.stringify(verdicts, null, 2));
 	console.log(`recorded: ${ko} -> ${verdict}`);
 } else if (cmd === 'promote') {
 	const seeds = parseInt(process.env.TRIAGE_SEEDS || '150', 10);
-	const fixtures = loadFixtures();
+	const fixtures = loadFixtures(FIXTURES);
+	// Next id: one past the highest gNNN (was fixtures.length + 1, which repeats an id once any fixture is deleted).
+	let lastId = fixtures.reduce((m, fx) => Math.max(m, /^g(\d+)$/.test(fx.id || '') ? Number(fx.id.slice(1)) : 0), 0);
 	const have = new Set(fixtures.flatMap(fx => fx.forbiddenKo || []));
 	let added = 0;
 	for (const f of flags) {
 		const v = verdicts[f.ko];
 		if (!v || v.verdict !== 'confirmed' || have.has(f.ko)) continue;
 		const r = reproduce(f, seeds), stillBad = Boolean(r && (r.plain.length || r.game.length));
-		const id = 'g' + String(fixtures.length + 1).padStart(3, '0');
+		const id = 'g' + String(++lastId).padStart(3, '0');
 		fixtures.push({
 			id, targetUnitId: f.targetUnitId, forbiddenKo: [f.ko], forbiddenSubstrings: [],
 			reason: v.reason, templateId: f.templateId || null, status: stillBad ? 'open' : 'fixed', addedAt: v.at
@@ -139,8 +144,9 @@ if (cmd === 'report') {
 		added++;
 		console.log(`+ ${id} [${stillBad ? 'open' : 'fixed'}] ${f.ko}  (${v.reason})`);
 	}
-	fs.writeFileSync(FIXTURE_PATH, JSON.stringify({ fixtures }, null, 2) + '\n');
-	console.log(`${added} fixture(s) added; ${fixtures.length} total -> ${path.relative(process.cwd(), FIXTURE_PATH)}`);
+	// Keep every other top-level key of the file (only `fixtures` today); nothing new: the file is not rewritten.
+	if (added) fs.writeFileSync(FIXTURES, JSON.stringify({ ...readJson(FIXTURES, {}), fixtures }, null, 2) + '\n');
+	console.log(`${added} fixture(s) added; ${fixtures.length} total -> ${path.relative(process.cwd(), FIXTURES)}`);
 } else if (cmd === 'add') {
 	// A sentence reported outside the app (chat, a screenshot): into the inbox like an export, so verdict/promote work the same.
 	const ko = rest[0], at = k => { const i = rest.indexOf(k); return i >= 0 ? rest[i + 1] : undefined; };

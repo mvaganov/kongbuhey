@@ -99,6 +99,13 @@ function queueExpansions(hits, file = TODO_PATH) {
 	return fresh.length;
 }
 
+/** The queue file: the real one in local/, or beside a copy of data.js (an INSERT into a copy must not queue real work). */
+function todoPathFor(options) {
+	if (options.expansionTodoPath) return options.expansionTodoPath;
+	const real = path.join(ROOT, 'data', 'data.js');
+	return options.dataFile && path.resolve(options.dataFile) !== real ? path.resolve(options.dataFile) + '.expansions.json' : TODO_PATH;
+}
+
 /** Called by select.js after an insert. Loads the template rows lazily (inserts are rare). */
 function afterInsert(newUnits, units, D, options = {}) {
 	if (!newUnits.length) return;
@@ -109,8 +116,8 @@ function afterInsert(newUnits, units, D, options = {}) {
 	const hits = findExpansions(newUnits, all, D, rows);
 	if (!hits.length) return;
 	if (options.dryRun) { console.log(`  [only-list] ${hits.length} slot(s) could take the new unit(s) (dry run: not queued)`); return; }
-	const n = queueExpansions(hits, options.expansionTodoPath || TODO_PATH);
-	console.log(`  [only-list] ${n} new candidate(s) for only-list slots queued in ${path.basename(options.expansionTodoPath || TODO_PATH)}; review: node tools/vs_tune.js expansions`);
+	const n = queueExpansions(hits, todoPathFor(options));
+	console.log(`  [only-list] ${n} new candidate(s) for only-list slots queued in ${path.basename(todoPathFor(options))}; review: node tools/vs_tune.js expansions`);
 }
 
 module.exports = { TODO_PATH, VALIDATOR_ONLY_TAGS, BROAD_TAGS, onlySlots, fits, findExpansions, readTodo, writeTodo, queueExpansions, afterInsert };

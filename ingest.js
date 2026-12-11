@@ -35,7 +35,11 @@ const TEXT_ANALYZER_PATH = path.resolve(__dirname, 'tools/text_analyzer.js');
 
 const SCAFFOLD_PRIORITY_INSTRUCTION = "TODO: PriorityScore [0.5=ultra-simple, 1=top essential ~200, 2=beginner ~1k, 3=elementary ~2.5k, 4=intermediate ~5k, 5=niche]";
 
-const studytexts = require(STUDYTEXTS_PATH);
+// Gitignored textbook text: absent on a fresh clone, where --draft, --file and --text still work.
+let studytexts = {};
+try { studytexts = require(STUDYTEXTS_PATH); } catch (_) { /* no local/studytexts.js */ }
+const DATA_PATH = path.resolve(__dirname, 'data/data.js');
+const VERIFIED_PATH = path.resolve(__dirname, 'data/verified_sentences.js');
 const {
 	findExistingUnit,
 	deduceExistingVerbStem,
@@ -96,6 +100,10 @@ OPTIONS:
   --sync-verified     Synchronize verified_sentences.js across all ingested study texts
   --dry-run           Preview curriculum gaps and morphology hints without modifying data
   --auto, -y, --yes   Non-interactive mode (automatically confirm insertions)
+  --data-file <copy>  Insert into a copy of data/data.js (tests; with the two below, no real file is written)
+  --homonyms-file <copy>  Update a copy of data/homonyms.js
+  --vs-file <copy>    Add templates to a copy of data/verified_sentences.js
+  --no-verify         Skip the final node test.js run
   -h, --help          Display this help message and exit
 `);
 }
@@ -138,6 +146,12 @@ async function main() {
 	const fileArg = getArgVal('--file');
 	const draftArg = getArgVal('--draft');
 	const sourceArg = getArgVal('--source');
+	// Copies of the data files (tests): every write goes to them; the real files and data/schema_summary.json stay untouched.
+	const dataFile = path.resolve(getArgVal('--data-file') || DATA_PATH);
+	const homonymsFile = path.resolve(getArgVal('--homonyms-file') || HOMONYMS_PATH);
+	const vsFile = path.resolve(getArgVal('--vs-file') || VERIFIED_PATH);
+	const realFiles = dataFile === DATA_PATH && homonymsFile === HOMONYMS_PATH && vsFile === VERIFIED_PATH;
+	const noVerify = args.includes('--no-verify');   // skip the final node test.js run (tests; the full suite takes ~50 s)
 
 	let passageText = '';
 	let passageName = '';
@@ -182,6 +196,14 @@ async function main() {
 		}
 	}
 
+	const insertArgs = draft => [path.resolve(__dirname, 'select.js'), 'INSERT', 'FROMFILE', draft, '--source', passageName, ...(dataFile !== DATA_PATH ? ['--data', dataFile, '--no-samples'] : [])];   // samples read the real data.js
+	const homonymArgs = () => [HOMONYMS_PATH, 'update', '--source', passageName, ...(homonymsFile !== HOMONYMS_PATH ? ['--file', homonymsFile] : []), ...(dataFile !== DATA_PATH ? ['--data-file', dataFile] : [])];
+	const verify = () => {
+		if (noVerify) { console.log('[--no-verify] node test.js skipped.'); return; }
+		child_process.execFileSync(process.execPath, [TEST_PATH, passageName], { stdio: 'inherit' });
+	};
+	const register = () => { if (realFiles && studytexts[passageName]) registerPassageInTest(passageName); };
+
 	console.log(`======================================================`);
 	console.log(`       KONGBUHEY STUDY TEXT INGESTION PIPELINE        `);
 	console.log(`======================================================`);
@@ -220,31 +242,17 @@ async function main() {
 		fs.writeFileSync(draftPath, JSON.stringify(directDraftUnits, null, 2), 'utf8');
 
 		console.log(`\n[2/4] Inserting units into data.js...`);
-		child_process.execFileSync(process.execPath, [
-			path.resolve(__dirname, 'select.js'),
-			'INSERT',
-			'FROMFILE',
-			draftPath,
-			'--source',
-			passageName
-		], { stdio: 'inherit' });
+		child_process.execFileSync(process.execPath, insertArgs(draftPath), { stdio: 'inherit' });
 
 		console.log(`[3/4] Synchronizing homonyms.js and schema summary...`);
-		child_process.execFileSync(process.execPath, [
-			HOMONYMS_PATH,
-			'update',
-			'--source',
-			passageName
-		], { stdio: 'inherit' });
+		child_process.execFileSync(process.execPath, homonymArgs(), { stdio: 'inherit' });
 
-		updateSchemaSummary();
+		if (realFiles) updateSchemaSummary();
 
-		if (studytexts[passageName]) {
-			registerPassageInTest(passageName);
-		}
+		register();
 
 		console.log(`[4/4] Running verification test suite...`);
-		child_process.execFileSync(process.execPath, [TEST_PATH, passageName], { stdio: 'inherit' });
+		verify();
 
 		console.log(`\n======================================================`);
 		console.log(`[COMPLETE] ${passageName} successfully ingested!`);
@@ -267,13 +275,13 @@ async function main() {
 
 	for (const m of rawMissing) {
 		let word = m.text.trim();
-		const existing = findExistingUnit(word);
+		const existing = findExistingUnit(word, dataFile);
 		if (existing) {
 			continue;
 		}
 
 		// Check verb morphology hints
-		const morph = deduceExistingVerbStem(word);
+		const morph = deduceExistingVerbStem(word, dataFile);
 		if (morph) {
 			morphologyHints.push(morph);
 			continue;
@@ -360,14 +368,12 @@ async function main() {
 				process.exit(0);
 			}
 			if (discoveredVerified.length > 0) {
-				const vsStats = textAnalyzer.addVerifiedSentencesToFile(discoveredVerified);
+				const vsStats = textAnalyzer.addVerifiedSentencesToFile(discoveredVerified, vsFile);
 				console.log(`[VERIFIED SENTENCES] Updated verified_sentences.js (+${vsStats.added} added, ${vsStats.total} total).`);
 			}
-			if (studytexts[passageName]) {
-				registerPassageInTest(passageName);
-			}
+			register();
 			console.log(`[2/5] Running verification test suite...`);
-			child_process.execFileSync(process.execPath, [TEST_PATH, passageName], { stdio: 'inherit' });
+			verify();
 			console.log(`\n======================================================`);
 			console.log(`[COMPLETE] Passage "${passageName}" is 100% verified!`);
 			console.log(`======================================================\n`);
@@ -427,38 +433,30 @@ async function main() {
 		}
 
 		console.log(`\n[3/5] Inserting units into data.js...`);
-		child_process.execFileSync(process.execPath, [
-			path.resolve(__dirname, 'select.js'),
-			'INSERT',
-			'FROMFILE',
-			draftPath,
-			'--source',
-			passageName
-		], { stdio: 'inherit' });
+		child_process.execFileSync(process.execPath, insertArgs(draftPath), { stdio: 'inherit' });
 
 		console.log(`[4/5] Synchronizing homonyms.js, schema summary, and verified_sentences.js...`);
-		child_process.execFileSync(process.execPath, [
-			HOMONYMS_PATH,
-			'update',
-			'--source',
-			passageName
-		], { stdio: 'inherit' });
+		child_process.execFileSync(process.execPath, homonymArgs(), { stdio: 'inherit' });
 
-		updateSchemaSummary();
+		if (realFiles) updateSchemaSummary();
 
 		// Re-run Verified Sentence extraction in a fresh child process after data.js insertion
+		// The passage itself goes to text_analyzer, not just its name: a --text or --file passage is not in studytexts.js, and
+		// passing only the name made text_analyzer fall back to studytext12 (fixed 2026-12-12).
+		const passageFile = path.resolve(__dirname, 'scratch', `ingest_passage_${passageName}.txt`);
+		fs.writeFileSync(passageFile, passageText, 'utf8');
 		child_process.execFileSync(process.execPath, [
 			TEXT_ANALYZER_PATH,
-			passageName,
-			'--add-verified'
+			'--text-file', passageFile,
+			'--source', passageName,
+			'--add-verified',
+			...(vsFile !== VERIFIED_PATH ? ['--vs-file', vsFile] : [])
 		], { stdio: 'inherit' });
 
-		if (studytexts[passageName]) {
-			registerPassageInTest(passageName);
-		}
+		register();
 
 		console.log(`[5/5] Running verification test suite...`);
-		child_process.execFileSync(process.execPath, [TEST_PATH, passageName], { stdio: 'inherit' });
+		verify();
 
 		console.log(`\n======================================================`);
 		console.log(`[COMPLETE] ${passageName} successfully ingested!`);

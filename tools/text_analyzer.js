@@ -22,7 +22,9 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *   node tools/text_analyzer.js [studytextN] [--json]   morphology + curriculum-gap report (default studytext12)
  *   node tools/text_analyzer.js studytextN --add-verified   also save its templates to data/verified_sentences.js (writes)
  *   node tools/text_analyzer.js --sync-verified          re-sync templates for every ingested study text (writes)
+ *   node tools/text_analyzer.js --text-file <f> [--source <name>] [--add-verified]   any passage, not only a studytexts.js key
  *   node tools/text_analyzer.js --restore-dropped <id>   put back a template row a rewrite removed or changed (writes)
+ *   --vs-file <copy>: read and write a copy of data/verified_sentences.js (tests; ingest.js --vs-file)
  *
  * Every rewrite of data/verified_sentences.js keeps the old rows it removes or changes in local/verified_sentences_dropped.jsonl
  * (one JSON object per line: at, file, reason, id, row), so no tuning data is lost; --restore-dropped takes the latest copy.
@@ -412,7 +414,7 @@ function analyzePassage(passageText, passageName = "Passage", options = {}) {
 	);
 
 	if (options && options.saveVerified && result.verifiedSentences.length > 0) {
-		result.verifiedSaveStats = addVerifiedSentencesToFile(result.verifiedSentences);
+		result.verifiedSaveStats = addVerifiedSentencesToFile(result.verifiedSentences, options.vsFile || VERIFIED_SENTENCES_PATH);
 	}
 
 	// Automatically generate pre-populated draft file of missing words using schema_analysis.js
@@ -497,13 +499,14 @@ function analyzePassage(passageText, passageName = "Passage", options = {}) {
 // =========================================================================
 
 function runCli() {
-	const studytexts = require('../local/studytexts.js');
 	const args = process.argv.slice(2);
+	const argVal = name => { const i = args.indexOf(name); return i >= 0 && i + 1 < args.length ? args[i + 1] : null; };
+	const vsFile = argVal('--vs-file') ? path.resolve(argVal('--vs-file')) : VERIFIED_SENTENCES_PATH;
 
 	if (args.includes('--restore-dropped')) {
 		const id = args[args.indexOf('--restore-dropped') + 1];
 		if (!id || id.startsWith('-')) { console.error('--restore-dropped <template id>'); process.exit(2); }
-		const r = restoreDroppedRow(id);
+		const r = restoreDroppedRow(id, vsFile);
 		console.log(`[VERIFIED SENTENCES] ${r.id} restored from the copy dropped at ${r.from} (${r.replaced ? 'replaced the current row' : 'appended'}).`);
 		return;
 	}
@@ -514,22 +517,35 @@ function runCli() {
 		return;
 	}
 
+	const saveVerified = args.includes('--add-verified') || args.includes('--save-verified');
 	let passageName = "studytext12";
-	let textToAnalyze = studytexts.studytext12;
+	let textToAnalyze;
 
-	if (args.length > 0 && !args[0].startsWith("-")) {
-		passageName = args[0];
-		if (studytexts[passageName]) {
-			textToAnalyze = studytexts[passageName];
-		} else {
-			console.error(`Unknown studytext key '${passageName}', defaulting to studytext12.`);
-			passageName = "studytext12";
-			textToAnalyze = studytexts.studytext12;
+	if (argVal('--text-file')) {
+		// Any passage, not only a studytexts.js key (ingest.js --text / --file passes its passage this way)
+		textToAnalyze = fs.readFileSync(path.resolve(argVal('--text-file')), 'utf8');
+		passageName = argVal('--source') || path.basename(argVal('--text-file'), path.extname(argVal('--text-file')));
+	} else {
+		let studytexts = {};
+		try { studytexts = require('../local/studytexts.js'); } catch (_) {
+			console.error('local/studytexts.js is missing (gitignored textbook text): pass --text-file <file> [--source <name>] instead.');
+			process.exit(2);
+		}
+		textToAnalyze = studytexts.studytext12;
+		if (args.length > 0 && !args[0].startsWith("-")) {
+			passageName = args[0];
+			if (studytexts[passageName]) {
+				textToAnalyze = studytexts[passageName];
+			} else {
+				if (saveVerified) { console.error(`Unknown studytext key '${passageName}': refusing to --add-verified studytext12's templates under it.`); process.exit(2); }
+				console.error(`Unknown studytext key '${passageName}', defaulting to studytext12.`);
+				passageName = "studytext12";
+				textToAnalyze = studytexts.studytext12;
+			}
 		}
 	}
 
-	const saveVerified = args.includes('--add-verified') || args.includes('--save-verified');
-	const report = analyzePassage(textToAnalyze, passageName, { saveVerified });
+	const report = analyzePassage(textToAnalyze, passageName, { saveVerified, vsFile });
 
 	if (args.includes("--json")) {
 		console.log(JSON.stringify(report, null, 2));

@@ -11,8 +11,9 @@
  *     Also: new ids never repeat one (tools/template_ids.js), and a rewrite keeps every removed or changed row in the
  *     dropped-rows file, from which restoreDroppedRow / --restore-dropped puts it back.
  *   data/homonyms.js updateHomonyms({ targetFile }) and update --file: builds on the copy, the real schema_summary.json untouched.
- * Known bugs are pinned with knownBug(): they pass while the bug is there and fail once it is fixed (turn them into assert()).
- * Not covered yet: ingest.js, tools/triage_flags.js.
+ *   ingest.js --draft on copies (--data-file --homonyms-file --vs-file --no-verify), and text_analyzer --text-file.
+ *   tools/triage_flags.js add / verdict / promote on a temp inbox (TRIAGE_DIR) and a fixture copy (TRIAGE_FIXTURES).
+ * Not covered: ingest.js on a study text (analyzer and text gaps; needs local/studytexts.js).
  * Each check was seen to fail on an injected bug (2026-12-12): writes to the real file, --dry-run ignored, generator not
  * redirected, select.js without --data, alias references not remapped, wrong alias row, no dedupe on re-add.
  */
@@ -31,7 +32,10 @@ const REAL = {
 	review: path.join(DATA, 'vs_review.json'),
 	golden: path.join(ROOT, 'test', 'golden_sentences.json'),
 	originals: path.join(ROOT, 'local', 'verified_originals.js'),
-	dropped: path.join(ROOT, 'local', 'verified_sentences_dropped.jsonl')
+	dropped: path.join(ROOT, 'local', 'verified_sentences_dropped.jsonl'),
+	pending: path.join(ROOT, 'pending_confirmation.txt'),
+	expansions: path.join(ROOT, 'local', 'TODO_check_sentences_for_expansion_options.json'),
+	testJs: path.join(ROOT, 'test.js')
 };
 const TMP = {
 	data: path.join(DATA, '_data_tools_test_tmp_data.js'),
@@ -43,10 +47,6 @@ let passed = 0;
 let failed = 0;
 function assert(cond, msg) {
 	if (cond) { passed++; console.log(`  [PASS] ${msg}`); } else { failed++; console.error(`  [FAIL] ${msg}`); }
-}
-/** A known bug, pinned: passes while `ok` is false (prints it), FAILS once it holds, so whoever fixes it turns this into assert(). */
-function knownBug(ok, msg, bug) {
-	if (ok) { failed++; console.error(`  [FAIL] known bug now fixed (${bug}): change knownBug() to assert() for "${msg}"`); } else { passed++; console.log(`  [PASS] [KNOWN BUG] not yet: ${msg} (${bug})`); }
 }
 const hash = f => fs.existsSync(f) ? crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex') : null;
 const load = f => { delete require.cache[require.resolve(f)]; return require(f); };
@@ -251,6 +251,94 @@ try {
 	const homExpect = { ...homReal }; delete homExpect[other];
 	assert(one.code === 0 && otherLine && homOne[other] === undefined && ser(homOne[token]) === ser(homReal[token]) && ser(homOne) === ser(homExpect),
 		'update --ids <one unit> --file <copy> builds on the copy: the token is back, a token removed elsewhere stays removed, the rest unchanged');
+
+	// ------------------------------------------------------------ ingest.js --draft on copies
+	console.log('-- ingest.js --draft <units.json> --data-file --homonyms-file --vs-file --no-verify');
+	for (const k of ['data', 'vs', 'hom']) fs.copyFileSync(REAL[k], TMP[k]);
+	const SRC = '_dt_ingest_test';
+	TMP.draft = path.join(DATA, '_data_tools_test_tmp_draft.json');
+	TMP.scratchDraft = path.join(ROOT, 'scratch', `new_units_${SRC}.json`);
+	TMP.pending = TMP.data + '.pending_confirmation.txt';
+	TMP.expansions = TMP.data + '.expansions.json';
+	const NEW_KO = '시험구름';
+	// Tags shared by an only-list noun slot, so the INSERT queues an expansion candidate: it must go beside the copy, not to local/.
+	const oe = require('../tools/only_expansion.js');
+	const { KR_EN_languageUnits: uCopy, DATA_SCHEMA: DCopy } = load(TMP.data);
+	const nounSlot = oe.onlySlots(uCopy, DCopy, load(TMP.vs).VERIFIED_SENTENCES).find(x => x.pos === 'Noun' && x.shared.some(t => !oe.BROAD_TAGS.has(t)));
+	const newTags = nounSlot ? nounSlot.shared : ['object'];
+	fs.writeFileSync(TMP.draft, JSON.stringify([{ Korean: NEW_KO, English: 'test cloud', PartofSpeech: 'Noun', SemanticTags: newTags, PriorityScore: 3, SemanticData: { domain: 'object' } }]));
+	const ingestCopies = ['--data-file', TMP.data, '--homonyms-file', TMP.hom, '--vs-file', TMP.vs];
+	const ingBefore = { data: hash(TMP.data), hom: hash(TMP.hom), vs: hash(TMP.vs) };
+	const ingDry = run('ingest.js', ['--draft', TMP.draft, '--source', SRC, '--dry-run', ...ingestCopies]);
+	assert(ingDry.code === 0 && hash(TMP.data) === ingBefore.data && hash(TMP.hom) === ingBefore.hom && !fs.existsSync(TMP.scratchDraft),
+		'ingest --draft --dry-run exits 0 and writes nothing');
+	const unitsBefore = load(TMP.data).KR_EN_languageUnits.length;
+	const ing = run('ingest.js', ['--draft', TMP.draft, '--source', SRC, '--auto', '--no-verify', ...ingestCopies]);
+	const { KR_EN_languageUnits: unitsAfter, DATA_SCHEMA: DS } = load(TMP.data);
+	const added1 = unitsAfter.slice(unitsBefore);
+	assert(ing.code === 0 && added1.length === 1 && added1[0][DS.Korean] === NEW_KO && added1[0][DS.Source] === SRC,
+		`ingest --draft inserts the unit into the data copy (${NEW_KO}, source ${SRC})${ing.code ? `: ${ing.out.slice(-300)}` : ''}`);
+	const homAfter = load(TMP.hom).HOMONYMS;
+	assert(ser(homAfter[NEW_KO]) === ser([added1[0][DS.Id]]) && Object.keys(homAfter).length === Object.keys(load(REAL.hom).HOMONYMS).length + 1,
+		'and adds its token, and only that one, to the homonyms copy (units read from the data copy)');
+	assert(hash(TMP.vs) === ingBefore.vs && /--no-verify/.test(ing.out), 'a draft adds no templates; --no-verify skips node test.js');
+	assert(Boolean(nounSlot) && fs.existsSync(TMP.expansions) && JSON.parse(fs.readFileSync(TMP.expansions, 'utf8')).items.some(it => it.unitId === added1[0][DS.Id]),
+		`the INSERT into a copy queues its only-list candidate beside the copy (${nounSlot ? nounSlot.templateId + '[' + nounSlot.slot + ']' : 'no only-list noun slot found'}), not in local/`);
+	assert(!fs.existsSync(path.join(ROOT, 'pending_confirmation.txt')) || hash(path.join(ROOT, 'pending_confirmation.txt')) === realBefore.pending,
+		'an INSERT into a copy never writes the real pending_confirmation.txt');
+	const helpOut = run('ingest.js', ['--help']);
+	assert(helpOut.code === 0 && /^ingest\.js/.test(helpOut.out) && /--data-file/.test(helpOut.out), 'ingest --help prints its own help (not schema_analysis.js\'s)');
+
+	// text_analyzer --text-file: what ingest.js now passes for --text / --file passages (it passed a name text_analyzer did not know)
+	console.log('-- tools/text_analyzer.js --text-file --source --add-verified --vs-file');
+	fs.copyFileSync(REAL.vs, TMP.vs);
+	TMP.passage = path.join(DATA, '_data_tools_test_tmp_passage.txt');
+	TMP.vsOverlay = TMP.vs + '.originals.js';
+	fs.writeFileSync(TMP.passage, '저는 사과를 먹어요.');
+	const vsRows0 = load(TMP.vs).VERIFIED_SENTENCES;
+	const tf = run('tools/text_analyzer.js', ['--text-file', TMP.passage, '--source', 'minimal', '--add-verified', '--vs-file', TMP.vs]);
+	const vsRows1 = load(TMP.vs).VERIFIED_SENTENCES;
+	const tfNew = vsRows1.slice(vsRows0.length);
+	assert(tf.code === 0 && tfNew.length === 1 && tfNew[0][T.Source] === 'minimal' && new Set(vsRows1.map(r => r[T.Id])).size === vsRows1.length,
+		`--text-file adds that passage's template under --source, with a fresh id (${tfNew.length ? tfNew[0][T.Id] : 'none'})`);
+	const bad = run('tools/text_analyzer.js', ['no_such_passage', '--add-verified', '--vs-file', TMP.vs]);
+	assert((bad.code !== 0 || /missing/.test(bad.out)) && load(TMP.vs).VERIFIED_SENTENCES.length === vsRows1.length,
+		'an unknown passage name with --add-verified is refused (it used to add studytext12\'s templates)');
+
+	// ------------------------------------------------------------ triage_flags.js on a temp inbox and fixture copy
+	console.log('-- tools/triage_flags.js add / verdict / promote (TRIAGE_DIR, TRIAGE_FIXTURES)');
+	const inbox = fs.mkdtempSync(path.join(require('os').tmpdir(), 'triage_test_'));
+	TMP.golden = path.join(ROOT, 'test', '_data_tools_test_tmp_golden.json');
+	// Drop one fixture from the copy: the next id must still be past the highest (fixtures.length + 1 would repeat one).
+	const gold = JSON.parse(fs.readFileSync(REAL.golden, 'utf8'));
+	const maxG = Math.max(...gold.fixtures.map(fx => Number(fx.id.slice(1))));
+	gold.fixtures = gold.fixtures.filter(fx => fx.id !== 'g010');
+	gold.extraKey = 'kept';
+	fs.writeFileSync(TMP.golden, JSON.stringify(gold, null, 2) + '\n');
+	const triage = (...a) => {
+		const r = cp.spawnSync(process.execPath, [path.join(ROOT, 'tools', 'triage_flags.js'), ...a], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, TRIAGE_DIR: inbox, TRIAGE_FIXTURES: TMP.golden, TRIAGE_SEEDS: '2' } });
+		return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+	};
+	const SENT = '시험 문장은 틀렸어요.';
+	const tAdd = triage('add', SENT, '--unit', '11', '--note', 'round-trip test');
+	const chat = JSON.parse(fs.readFileSync(path.join(inbox, 'flags-chat.json'), 'utf8'));
+	assert(tAdd.code === 0 && chat.items.length === 1 && chat.items[0].ko === SENT && chat.items[0].targetUnitId === 11, 'add puts the sentence into the temp inbox');
+	assert(triage('add', SENT, '--unit', '11').code === 0 && JSON.parse(fs.readFileSync(path.join(inbox, 'flags-chat.json'), 'utf8')).items.length === 1, 'adding it again adds nothing');
+	const tVer = triage('verdict', '1', 'confirmed', 'round-trip test reason');
+	const verd = JSON.parse(fs.readFileSync(path.join(inbox, 'verdicts.json'), 'utf8'));
+	assert(tVer.code === 0 && verd[SENT] && verd[SENT].verdict === 'confirmed', 'verdict records into the temp inbox');
+	const goldHash = hash(TMP.golden);
+	const tProm = triage('promote');
+	const gold2 = JSON.parse(fs.readFileSync(TMP.golden, 'utf8'));
+	const newFx = gold2.fixtures[gold2.fixtures.length - 1];
+	const wantId = 'g' + String(maxG + 1).padStart(3, '0');
+	assert(tProm.code === 0 && gold2.fixtures.length === gold.fixtures.length + 1 && newFx.forbiddenKo[0] === SENT && newFx.id === wantId
+		&& new Set(gold2.fixtures.map(fx => fx.id)).size === gold2.fixtures.length,
+		`promote appends one fixture with a fresh id (${newFx.id}; ${wantId} expected, not g${String(gold.fixtures.length + 1).padStart(3, '0')})`);
+	assert(ser(gold2.fixtures.slice(0, -1)) === ser(gold.fixtures) && gold2.extraKey === 'kept', 'every other fixture, and every other key of the file, is unchanged');
+	const goldHash2 = hash(TMP.golden);
+	assert(goldHash2 !== goldHash && triage('promote').code === 0 && hash(TMP.golden) === goldHash2, 'promoting again adds nothing and does not rewrite the file');
+	fs.rmSync(inbox, { recursive: true, force: true });
 } catch (e) {
 	failed++;
 	console.error(`  [FAIL] threw: ${e.stack}`);

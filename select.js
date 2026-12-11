@@ -1448,7 +1448,10 @@ function makeDuplicateIndex(units, D) {
 	return { find: korean => byKey.get(duplicateKey(korean)) || [], add };
 }
 function writePendingConfirmation(pending, options) {
-	const file = options.pendingPath || PENDING_CONFIRMATION_PATH;
+	// An INSERT into a copy of data.js (tests, ingest.js --data-file) keeps its held-back units beside the copy: the real
+	// pending_confirmation.txt blocks commits.
+	const copy = options.dataFile && path.resolve(options.dataFile) !== path.resolve(DATA_FILE_PATH);
+	const file = options.pendingPath || (copy ? path.resolve(options.dataFile) + '.pending_confirmation.txt' : PENDING_CONFIRMATION_PATH);
 	fs.mkdirSync(path.dirname(file), { recursive: true });
 	fs.writeFileSync(file, JSON.stringify(pending, null, 1) + '\n');
 	return file;

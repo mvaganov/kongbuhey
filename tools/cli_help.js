@@ -33,6 +33,9 @@ function exitWithHelp(text, options = {}) {
 
 function exitWithHeaderHelp(file) {
 	if (!process.argv.slice(2).some(a => a === '--help' || a === '-h')) return;
+	// Only the CLI that was run answers: a CLI loaded as a library by another (schema_analysis.js by ingest.js) printed its own
+	// help instead of the caller's until 2026-12-12.
+	if (require.main && require.main.filename && path.resolve(require.main.filename) !== path.resolve(file)) return;
 	const m = fs.readFileSync(file, 'utf8').match(/\/\*\*([\s\S]*?)\*\//);
 	console.log(m ? m[1].replace(/^[ \t]*\* ?/gm, '').trim() : `${path.basename(file)}: no header comment (add one)`);
 	process.exit(0);
