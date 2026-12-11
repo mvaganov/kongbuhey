@@ -117,6 +117,10 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 		'expeditor lists each source with work as a size bucket and its first-seen date', text);
 	const b = E.run({ repo, lintWarnings: 160, today: '2026-02-01' });
 	assert(!b.changed && fs.readFileSync(path.join(repo, E.FILE_NAME), 'utf8') === text, 'a count change inside the same bucket leaves unfinished_work.txt untouched (first-seen date kept)');
+	fs.writeFileSync(path.join(repo, 'test', 'hangul_literals_baseline.json'), JSON.stringify({ files: { 'a.js': 1200, 'b.js': 34 } }));
+	const h = E.run({ repo, lintWarnings: 160, today: '2026-03-01' });
+	assert(h.changed && /- \[1234\] Hangul literals .* \(since 2026-11-22\)/.test(h.text),
+		'the Hangul literal debt shows its exact count and the migration start date', h.text);
 	const empty = tmp();
 	assert(/Nothing unfinished/.test(E.run({ repo: empty, lintWarnings: 0 }).text), 'with no work, unfinished_work.txt says nothing is unfinished');
 	for (const d of [repo, empty]) fs.rmSync(d, { recursive: true, force: true });
