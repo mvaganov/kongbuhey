@@ -433,16 +433,12 @@ function runTests(options = {}) {
 	try {
 		delete require.cache[SCHEMA_ANALYSIS_PATH];
 		const schemaAnalysis = require(SCHEMA_ANALYSIS_PATH);
-		const summary = schemaAnalysis.getSchemaSummary();
+		// Refresh the committed report every run (written only when it changed, so no churn): it used to be refreshed only when
+		// the unit count changed, and went stale on tag edits (2026-12-12). With --repo the real repo's copy is the one kept.
+		const summary = schemaAnalysis.updateSchemaSummary(path.join(repoDir, 'data', 'schema_summary.json'));
 
 		if (!summary || !summary.totalUnits || summary.partsOfSpeech.length === 0) {
-			failFast("Stage 2 (Schema Taxonomy)", "schema_summary.json is invalid or empty.");
-		}
-
-		const { KR_EN_languageUnits } = require(DATA_PATH);
-		if (summary.totalUnits !== KR_EN_languageUnits.length) {
-			// Update on the fly
-			schemaAnalysis.updateSchemaSummary();
+			failFast("Stage 2 (Schema Taxonomy)", "schema summary of data.js is invalid or empty.");
 		}
 
 		// Comprehensive Semantic Taxonomy & Tag Hygiene Audit
@@ -488,7 +484,7 @@ function runTests(options = {}) {
 				`Normalize tags in data.js to canonical snake_case.`);
 		}
 
-		console.log(`[ PASS ] (${summary.partsOfSpeech.length} POS, ${summary.semanticTags.length} tags, 0 ghost specs, 0 starved pools)`);
+		console.log(`[ PASS ] (${summary.partsOfSpeech.length} POS, ${summary.semanticTags.length} tags, 0 ghost specs, 0 starved pools${summary.written ? "; data/schema_summary.json refreshed" : ""})`);
 	} catch (err) {
 		failFast("Stage 2 (Schema Taxonomy)", err.stack || err.message);
 	}

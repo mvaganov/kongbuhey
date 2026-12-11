@@ -167,24 +167,36 @@ function analyzeSchema(dataPath = DEFAULT_DATA_PATH) {
 }
 
 /**
- * Updates schema_summary.json on disk.
+ * Updates schema_summary.json on disk, only when something other than generatedAt changed (no churn in git).
+ * Sets summary.written (non-enumerable) to whether the file was rewritten. node test.js Stage 2 calls this on every run,
+ * so the committed file always matches data.js after a green run.
  */
 function updateSchemaSummary(outputPath = DEFAULT_SUMMARY_PATH, dataPath = DEFAULT_DATA_PATH) {
 	const summary = analyzeSchema(dataPath);
-	fs.writeFileSync(outputPath, JSON.stringify(summary, null, 2), 'utf8');
+	let old = null;
+	try { old = JSON.parse(fs.readFileSync(outputPath, 'utf8')); } catch (_) { }
+	const body = s => JSON.stringify({ ...s, generatedAt: null });
+	const written = !old || body(old) !== body(summary);
+	if (written) fs.writeFileSync(outputPath, JSON.stringify(summary, null, 2), 'utf8');
+	Object.defineProperty(summary, 'written', { value: written });
 	return summary;
 }
 
+const freshSummaries = new Map();   // data path -> { mtimeMs, summary }
+
 /**
- * Reads cached schema summary or updates on the fly.
+ * The schema summary of data.js as it is now: computed from the data (about 20 ms once data.js is loaded) and remembered
+ * until data.js changes. It never reads data/schema_summary.json: that file is a report for people and agents, and reading it
+ * as a cache once served a summary that no longer matched data.js (found 2026-12-12). summaryPath is kept for old callers.
  */
 function getSchemaSummary(summaryPath = DEFAULT_SUMMARY_PATH, dataPath = DEFAULT_DATA_PATH) {
-	if (fs.existsSync(summaryPath)) {
-		try {
-			return JSON.parse(fs.readFileSync(summaryPath, 'utf8'));
-		} catch (_) { }
-	}
-	return updateSchemaSummary(summaryPath, dataPath);
+	const p = path.resolve(dataPath);
+	const mtimeMs = fs.statSync(p).mtimeMs;
+	const hit = freshSummaries.get(p);
+	if (hit && hit.mtimeMs === mtimeMs) return hit.summary;
+	const summary = analyzeSchema(p);
+	freshSummaries.set(p, { mtimeMs, summary });
+	return summary;
 }
 
 /**

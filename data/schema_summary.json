@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T12:02:17.001Z",
+  "generatedAt": "2026-12-11T17:16:55.947Z",
   "totalUnits": 2312,
   "validVectorCount": 2312,
   "partsOfSpeech": [
@@ -1635,6 +1635,7 @@
       "same_subject",
       "sandhi",
       "scope",
+      "sentence_final_unit",
       "social",
       "spatial",
       "speech_act",
@@ -5129,6 +5130,9 @@
       ],
       "scope": [
         "limit"
+      ],
+      "sentence_final_unit": [
+        1113
       ],
       "social": [
         "apology"
