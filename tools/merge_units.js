@@ -19,6 +19,9 @@ require('./cli_help.js').exitWithHeaderHelp(__filename);
  *   2. verified_sentences.js: every slot/grammar reference to the alias now points at the canonical unit; a slot whose
  *      original unit was the alias and used default filters gets the tags both units share frozen as CustomTags.
  *   3. homonyms.js: alias ids replaced by the canonical id, duplicate entries dropped.
+ *
+ * --data-file F, --vs-file F, --homonyms-file F: read and write copies of data/data.js, data/verified_sentences.js and
+ * data/homonyms.js instead (round-trip tests: test/data_tools_test.js). Copies must sit in data/ (their requires are relative).
  */
 
 const fs = require('fs');
@@ -27,14 +30,16 @@ const cp = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const { K } = require('../data/constants.js');
-const { KR_EN_languageUnits: UNITS, DATA_SCHEMA: D } = require('../data/data.js');
+const args = process.argv.slice(2);
+const fileOpt = (name, dflt) => { const k = args.indexOf(name); if (k < 0) return dflt; if (!args[k + 1]) throw new Error(`${name} needs a path`); return path.resolve(args[k + 1]); };
+const DATA_PATH = fileOpt('--data-file', path.join(ROOT, 'data', 'data.js'));
+const { KR_EN_languageUnits: UNITS, DATA_SCHEMA: D } = require(DATA_PATH);
 const { packRank } = require('../fc2/game.js');
 const vsTune = require('./vs_tune.js');
 
-const VS_PATH = path.join(ROOT, 'data', 'verified_sentences.js');
-const HOM_PATH = path.join(ROOT, 'data', 'homonyms.js');
+const VS_PATH = fileOpt('--vs-file', path.join(ROOT, 'data', 'verified_sentences.js'));
+const HOM_PATH = fileOpt('--homonyms-file', path.join(ROOT, 'data', 'homonyms.js'));
 
-const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const pairs = args.filter(a => /^\d+=\d+$/.test(a)).map(a => a.split('=').map(Number));
 if (!pairs.length) { console.log('usage: node tools/merge_units.js <aliasId>=<canonicalId> ... [--dry-run]'); process.exit(1); }
@@ -85,7 +90,7 @@ for (const [c, aliases] of groups) {
 
 // ---------------------------------------------------------------- 2. verified_sentences.js
 let vsSrc = fs.readFileSync(VS_PATH, 'utf8');
-const { VERIFIED_SENTENCES } = require('../data/verified_sentences.js');
+const { VERIFIED_SENTENCES } = require(VS_PATH);
 let frozen = 0;
 for (const row of VERIFIED_SENTENCES) {
 	row[5].forEach((slot, i) => {
@@ -104,7 +109,7 @@ vsSrc = vsSrc.slice(0, blockStart) + vsSrc.slice(blockStart).replace(/\[(\d+),"/
 
 // ---------------------------------------------------------------- 3. homonyms.js
 const homSrc = fs.readFileSync(HOM_PATH, 'utf8');
-const { HOMONYMS } = require('../data/homonyms.js');
+const { HOMONYMS } = require(HOM_PATH);
 const remapDeep = (v) => Array.isArray(v) ? v.map(remapDeep) : (typeof v === 'number' && aliasOf.has(v) ? aliasOf.get(v) : v);
 let homChanged = 0;
 const newMap = {};
@@ -126,8 +131,8 @@ if (dryRun) { console.log('(dry run: nothing written)'); process.exit(0); }
 
 const recFile = path.join(require('os').tmpdir(), `merge_units_${process.pid}.json`);
 fs.writeFileSync(recFile, JSON.stringify(records));
-cp.execFileSync(process.execPath, [path.join(ROOT, 'select.js'), 'UPDATE', 'FROMFILE', recFile], { stdio: 'inherit', cwd: ROOT });
+cp.execFileSync(process.execPath, [path.join(ROOT, 'select.js'), 'UPDATE', 'FROMFILE', recFile, '--data', DATA_PATH], { stdio: 'inherit', cwd: ROOT });
 fs.rmSync(recFile, { force: true });
 fs.writeFileSync(VS_PATH, vsSrc, 'utf8');
 fs.writeFileSync(HOM_PATH, homOut, 'utf8');
-console.log('written: data/data.js, data/verified_sentences.js, data/homonyms.js. Next: node schema_analysis.js (summary), node test.js');
+console.log(`written: ${[DATA_PATH, VS_PATH, HOM_PATH].map(f => path.relative(ROOT, f)).join(', ')}. Next: node schema_analysis.js (summary), node test.js`);

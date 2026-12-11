@@ -644,6 +644,7 @@ function runTests(options = {}) {
 		suite("Flag files, slower-check state, pre-commit hook", 'flags_test.js'),
 		suite("Content Hygiene (textbook text stays local)", 'verified_originals_test.js'),
 		suite("select.js API (temp data copy)", 'select_test.js'),
+		suite("Data tools API round trips (vs_tune, merge_units, text_analyzer on temp copies)", 'data_tools_test.js'),
 		...(full ? [suite("CLI --help (fast, exit 0, no writes)", 'cli_help_test.js')] : []),
 		...(full ? [{ name: "Generation bench (speed + output unchanged)", path: path.resolve(__dirname, 'tools', 'bench_generation.js'), args: ['--repo', repoDir], echo: /^ {2}\S/ }] : [])
 	]);

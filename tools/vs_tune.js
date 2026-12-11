@@ -121,6 +121,10 @@ LOOSENING LOOP: see "Verified-sentence tuning" in docs/architecture.md. In short
   The game varies ONE slot at a time with the rest fixed, so judge each slot against the fixed original context.
   No tag split works -> a rule; no rule kind can express it -> a gap rule with a class.
 
+--vs-file <copy>: read and write a copy of data/verified_sentences.js instead (round-trip tests: test/data_tools_test.js). The copy
+  must sit in data/ (its requires are relative); the generator reads it too, so validation sees the edits. Only the template
+  file moves: commands that write data/vs_review.json, test/golden_sentences.json or local/ still write the real ones.
+
 EXAMPLES (a bad sentence from a verified template: find the slot, then tighten it)
   node tools/vs_tune.js gen vs_34 10 --slot 3                # what slot 3 produces when it varies alone (as the game does)
   node tools/vs_tune.js slot vs_34 3 --check --ok           # every word that fits slot 3, realized in the sentence
@@ -145,10 +149,29 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const VS_PATH = path.join(ROOT, 'data', 'verified_sentences.js');
+const REAL_VS_PATH = path.join(ROOT, 'data', 'verified_sentences.js');
+const VS_PATH = vsFileOption() || REAL_VS_PATH;
 const { K } = require('../data/constants.js');
 const { KR_EN_languageUnits: UNITS, DATA_SCHEMA: D } = require('../data/data.js');
 const vg = require('../korean/generation/verified_sentence_generator.js');
+
+/** --vs-file <copy> (CLI only): every require of data/verified_sentences.js, the generator's included, resolves to the copy. Runs before
+ * the generator is required, so its first load already reads the copy. */
+function vsFileOption() {
+	if (require.main !== module) return null;
+	const at = process.argv.findIndex(a => a === '--vs-file' || a.startsWith('--vs-file='));
+	if (at < 0) return null;
+	const val = process.argv[at].includes('=') ? process.argv[at].split('=')[1] : process.argv[at + 1];
+	if (!val) throw new Error('--vs-file needs a path');
+	const copy = path.resolve(val);
+	if (!fs.existsSync(copy)) throw new Error(`--vs-file ${copy}: no such file`);
+	if (copy !== REAL_VS_PATH) {
+		const Module = require('module');
+		const resolve = Module._resolveFilename;
+		Module._resolveFilename = function (...args) { const f = resolve.apply(this, args); return f === REAL_VS_PATH ? copy : f; };
+	}
+	return copy;
+}
 
 
 // ---------------------------------------------------------------- gap classes (closed list)
