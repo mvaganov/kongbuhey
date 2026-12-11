@@ -59,3 +59,35 @@ working toward this semester's exams. Both are in use: changes to them need the 
   "confirm" (check), 동창회 "alumni association" (reunion), 아침 "morning" where it is the meal, 현재 "present", 이번 "this time";
   보다 976 and 149 render identically.
 - Proposed, not agreed: a default-suite assertion that every template has an English frame, so new templates can't ship without one.
+
+## Dead-code deletion (2026-12-12)
+ESLint `no-unused-vars` (170) and `no-useless-escape` (7) cleared in `413a117`; concord TypeError fix in `7adbce7`. Bench output
+identical (928 samples) and `node test.js` plus the slower checks passed after both. For a regression, check the **risky** lines
+first (engine files the phone loads; the `require` removals change Node load order). Line counts are deleted lines, roughly.
+- **risky** `korean/concord/index.js` (7adbce7): browser fallback of the six engine imports `window` -> `{}` (engines publish themselves).
+- **risky** `korean/state.js` (-23): unused primitives imports; local `particlePairsRegex` + its build in `initMorphologyData`
+  (`stateExports.particlePairsRegex` reset and stem_engine's lazy build stay); `verbLookupMap`, `nounLookupMap`;
+  `morphologyEngine` + `registerMorphologyEngine` (also dropped from the exports).
+- **risky** `korean/core/morphology.js` (-21): unused imports (parseSemanticData, composeHangul, setFinal, getVowelHarmony,
+  conjugateAoStem); the whole `pronunciation_rules.js` import; the `state.registerMorphologyEngine(...)` call.
+- **risky** never-read `dataModule` blocks (a `require` of the data file, ~11 lines each): `concord/adverbial_concord.js`,
+  `concord/clausal_generator.js`, `concord/mood_concord.js`, `concord/spatial_concord.js`, `generation/sentence_validator.js`
+  (also its unused `state` require and parseSemanticData), `translation/literal_realizer.js`.
+- **risky** `korean/generation/unit_sentence_generator.js` (-14): 9 unused imports (filterWordsByTense, isDeicticTimeWord,
+  getMatchingClassifier, getGrammarRegistry, resolveParticleUnit, resolveEndingUnit, makeSegment, split*Segments); locals
+  `constituents`, `mainPredicate`, `gKo`.
+- **risky** `korean/generation/verified_sentence_generator.js` (-2): generateSentencesForUnit import, `validateHonorificConcord` local.
+- `korean/concord/mood_concord.js`, `spatial_concord.js`: loops over `.entries()` with an unused key now use `.keys()`/`.values()`.
+- `korean/index.js`: `argumentConcord`, `concordIndex` became bare `require(...)` (still loaded).
+- Small engine imports/locals: `analyzer/indexer.js` (decomposeHangul, composeHangul), `analyzer/sentence_analyzer.js` (prev, next),
+  `analyzer/syntax_frame.js` (tokenSurface), `concord/clausal_validation.js` (getStem), `core/stem_engine.js` (hasRieulBatchim),
+  `generation/sentence_ast.js` (parseSemanticData, `role` default), `phonetics/pronunciation.js` (2 rule tables).
+- Regex escapes only: `analyzer/indexer.js`, `analyzer/token_analyzer.js`, `phonetics/english_phonemes.js` (pinned by its test),
+  `utils/filter_evaluator.js`, `tools/tatoeba_prefilter.js`.
+- `data/constants.js` (-10): POS shorthand aliases N, AV, DV, G, ADV, NUM, PRON, DET, EXCL (local to its IIFE, never exported).
+- `fc2/app.js`: unused `g` in `nbPick`. `webapp/decks_view.js`: unused `K` import.
+- CLIs: `select.js` (-18: `parseWhereTokens`, locals id/ko/koIdx/idIdx, one import), `ingest.js` (DATA_PATH, 2 imports),
+  `schema_analysis.js`, `tools/exhaustive.js` (3 imports, `unusedPct`), `verify_sentences_cli.js` (K import), `test.js` (2 locals).
+- Tests (imports and never-read locals only): `collocation_test.js` (-27: 19 unused verb units), `grammar_mood_test.js`,
+  `adverb_test.js`, `spatial_concord_test.js`, `honorific_concord_test.js`, `particle_concord_test.js`, `counter_concord_test.js`,
+  `clausal_connective_test.js`, `temporal_concord_test.js`, `spreadsheet_ui_test.js`, `flashcard_deck_test.js`, `verified_originals_test.js`.
