@@ -19,7 +19,9 @@ working toward this semester's exams. Both are in use: changes to them need the 
   rejects (lost variety, not wrong Korean).
 
 ## Priorities (in order)
-1. **Exams first.** Keep fc2 and listen_practice stable: small fixes with fixtures, no large engine refactors until exams are over.
+1. **Exams first.** Midterm around 2026-12-26. Keep fc2 and listen_practice stable: every change behaviour-preserving or pinned by
+   fixtures, bench fingerprint checked. Code-debt work (Hangul literals, magic unit ids, dead code) is wanted now; see
+   `docs/architecture.md` section 1. The two-generator split (verified templates + AST fallback) is permanent, not a pending refactor.
 2. **Exam feature for fc2** (2026-12-09). Part A, the exam readiness score in the Study tab, is built (`docs/architecture.md`
    section 4). Part B, a mock exam: the owner agreed it must not change game progress but may queue missed units for review. Question
    types wanted: vocabulary and grammar fill-in-the-blank (5-10 sentences, a word box with 3 distractors), reading comprehension,
@@ -28,7 +30,7 @@ working toward this semester's exams. Both are in use: changes to them need the 
    Design proposal (not built): `docs/exam_design.md`.
 3. **Native-speaker review** of the unsure fixtures (`vs_tune.js fixtures --unsure` writes `local/native_review.txt`; answers via
    `human <gid> right|wrong`). Cheap for the owner, and the only way to settle them.
-4. **Conjugator refactor** (agreed 2026-11-20, not started; after exams). It builds malformed forms the validator accepts (받가지고,
+4. **Conjugator refactor** (agreed 2026-11-20; pinning tests started 2026-12-12). It builds malformed forms the validator accepts (받가지고,
    들어주가지고, 사으라고/고르으라고, 찾실/넣실: -가지고, -(으)라고, -(으)시- with some stems). Only-lists keep them unreachable today, but
    loosening could re-admit them. Pin current correct output with tests first, then refactor. Gap class `morphology` collects cases.
 5. **Opus implementer pass** over the recorded gaps (`gaps --summary`: 41 rules, mostly validator-reject), then tuning batches for the

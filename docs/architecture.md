@@ -26,8 +26,10 @@ Last reviewed 2026-11-22.
   unit ids remain in `korean/generation/` and `korean/concord/` (e.g. `isUnitEligibleForSlot`). Stage 0 catches only the `unitId: <n>` and
   `unitById.get(<n>)` patterns.
   Treat every such literal as code debt with interest: it hides a rule from the data tools and from the owner, and it drifts from the data.
-  Do not pay it down as a standalone sweep. When a change already touches how the code handles a word or rule, move that knowledge into the
-  data in the same change, pinned by a fixture, and never add new literals.
+  Pay it down actively (owner, 2026-12-12: "it should have been done earlier"): standalone sweeps are wanted, one function or table group
+  per commit, each with the bench fingerprint unchanged and `node test.js` green, following the migration order below. When a change
+  already touches how the code handles a word or rule, also move that knowledge into the data in the same change, pinned by a fixture.
+  Never add new literals. `unfinished_work.txt` shows the remaining count.
 - **Hangul constants scheme (agreed 2026-11-22, migration in progress).** Every Hangul literal that engine code depends on lives in
   `data/hangul_constants.js` (`HANGUL_CONSTANTS`, loaded right after `data/constants.js`). Each entry's comment states the rule and either
   `Data fix: <tag or SemanticData field>` or `Mechanics` (grammar machinery that legitimately lives in code). Regexes are built from these
@@ -178,8 +180,11 @@ Entry point: `shared/sentence_adapter.js generateSentencesForUnit(unitId, count,
   Frames cannot express yet: counter plurals ("{n} hour(s)"), `{n:is}` agreement, country adjectives ("songs from {0|Korea}"), a
   verb's or time noun's own preposition (`getVerbEnForms` has an unused `prep` field). Two natural words were denied for English
   reasons before the brief forbade it (얼마나 in vs_119 slot 2, 재미없다 in vs_235 slot 1); remove those denies once frames handle them.
-- **Two generators, decided 2026-11-20.** Keep the free AST generator (`unit_sentence_generator.js`) as the fallback; its large functions
-  may be replaced, refactored or deleted once verified-sentence generation is strong. Do not refactor it before then. Upgrading its AST
+- **Two generators, decided 2026-11-20, made permanent 2026-12-12.** Verified templates (high-quality human input) define the core
+  experience; the free AST generator (`unit_sentence_generator.js`) fills the gaps with plausible mechanical sentences. They look like
+  duplicates but do different jobs, and the split is the low-cost model the owner wants: no plan to make either redundant, so no
+  refactor that merges or replaces one with the other. Paying down code debt inside either one (Hangul literals, magic unit ids,
+  dead code; see section 1) is wanted, and makes both easier to reason about. Upgrading its AST
   English realizer (`korean/translation/natural_realizer.js`: relative clauses, quotes, 3+ clauses) waits until template tuning settles;
   then decide whether it replaces the frames. Two English generators at once are too much for an agent to keep in view.
 
