@@ -108,6 +108,11 @@ const scenes = {
 		show(app, 'menu');
 		app.telFailed('sample: the phone is offline (debug scene)');
 	} },
+	'cloud-save': { desc: 'Menu > Cloud save with a slot made and a name typed (nothing is uploaded)', expect: '#cloud-panel [data-act="cloud-upload"]', setup(app) {
+		reset(app); own(app, 6);
+		app.cloud = { id: 'mj0k3x9aq7', key: 'debugscenekeynotreal00000', name: 'Debug player', at: Date.now() - 3600e3, bytes: 52000 };
+		show(app, 'menu'); app.act('cloud-open');
+	} },
 	'names': { desc: 'Menu > Names in examples: course names to tick, your own names to add', expect: '[data-name-id]', setup(app) { reset(app); show(app, 'menu'); app.act('names-open'); } }
 };
 

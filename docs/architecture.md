@@ -289,6 +289,14 @@ Rules that keep them exact:
   incrementally by push key, skipping duplicates; `import` takes a saved file, `summary` reports per device.
   Enforced: `fc2_game_test` (format, submit with a fake fetch), `fc2_sim_test` (records per answer, no Hangul), scene `telemetry`,
   `fc2_telemetry_test` (the tool against a fake database).
+- **Cloud save** (2026-12-11, `fc2/cloudsave.js`): Menu > Data > Cloud save PUTs the Backup / restore text to `saves/<id>` in the
+  same database (`saves_dbg/` from a ?debug page), with an optional player name, level and units unlocked. One slot per phone,
+  replaced by each upload. The id (clock in base 36 + 2 random characters) and a random 24-character owner key are made on the first
+  upload and kept in localStorage `<ns>cloud`, outside the backup (a restored backup on another phone gets its own slot). Ownership
+  is enforced by the database rules, not the app: a write is accepted only when the slot is new or carries the slot's key, and
+  nobody can read, so the key stays secret. Losing localStorage loses the key: the old slot stays, the phone gets a new one.
+  `tools/fc2_telemetry.js saves` lists slots (never keys), `save <id|name>` writes one to `local/fc2_saves/<id>.json`.
+  Enforced: `fc2_game_test` (id, key, payload, PUT with a fake fetch), scene `cloud-save`, `fc2_telemetry_test` (saves, save).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
   So reviews cannot starve: `nextCard` interleaves a due review (wilted, then ripe; study units first) every `T.REVIEW_EVERY` (4)
   cards, ahead of waiting learning cards (sim, 600 cards: 0 -> 58 harvests, 74 -> 0 dormant). Study tab option `opts.studyOnly`

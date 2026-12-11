@@ -397,6 +397,34 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	}).then(r => {
 		assert(!r.ok && r.error === 'offline', 'telemetry submit never rejects: a network error comes back as { ok: false }');
 		return Tel.submit(null, [ln]);
-	}).then(r => { assert(!r.ok, 'telemetry submit without fetch fails cleanly'); console.log(`\nfc2 game rules: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); });
+	}).then(r => { assert(!r.ok, 'telemetry submit without fetch fails cleanly'); return cloudSaveChecks(); })
+		.then(() => { console.log(`\nfc2 game rules: ${passed} passed, ${failed} failed`); process.exit(failed ? 1 : 0); });
 }
-// (the telemetry block above prints the result and exits once its async submit checks are done)
+/** Cloud save (fc2/cloudsave.js): slot id and owner key, the PUT body, refusals. Runs after the telemetry checks. */
+function cloudSaveChecks() {
+	const C = require('../fc2/cloudsave.js'), at = Date.UTC(2026, 11, 11, 9, 0, 0);
+	let seed = 7;
+	const rnd = n => Array.from({ length: n }, () => (seed = (seed * 131 + 17) % 251));
+	const id = C.newId(at, rnd), key = C.newKey(rnd);
+	assert(C.ID_RE.test(id) && id.startsWith(at.toString(36).slice(-8)) && id.length === 10, `cloud id: the clock in base 36 + 2 random characters (${id})`);
+	assert(/^[a-z0-9]{24}$/.test(key) && key !== C.newKey(rnd), 'cloud key: 24 random base-36 characters, a new one each time');
+	assert(C.cleanName('  Mike\tV.\n ') === 'Mike V.' && C.cleanName('x'.repeat(99)).length === C.NAME_MAX && C.cleanName(null) === '', 'cloud name: one trimmed line, capped');
+	const p = C.payload({ id, key, name: '' }, '{"v":1}', { b: 'b1', at, lv: 3, ow: 40 });
+	assert(p.key === key && p.data === '{"v":1}' && p.lv === 3 && p.ow === 40 && !('name' in p) && p.at === new Date(at).toISOString(), 'cloud payload: key, data, level, unlocked; no name when none was typed');
+	let sent = null;
+	const okFetch = async (url, init) => { sent = { url, method: init.method, body: JSON.parse(init.body) }; return { ok: true, status: 200, json: async () => ({}) }; };
+	return C.upload(okFetch, { id, key, name: 'Mike' }, 'DATA', { b: 'b1', at }).then(r => {
+		assert(r.ok && r.id === id && sent.method === 'PUT' && sent.url === `${C.DB_URL}/saves/${id}.json` && sent.body.name === 'Mike' && sent.body.data === 'DATA', 'cloud upload: one PUT to <db>/saves/<id>.json that replaces the slot');
+		return C.upload(okFetch, { id, key }, 'DATA', {}, { path: 'saves_dbg' });
+	}).then(r => {
+		assert(r.ok && sent.url.endsWith(`/saves_dbg/${id}.json`), 'cloud upload: a ?debug page writes saves_dbg/');
+		return C.upload(async () => ({ ok: false, status: 401 }), { id, key }, 'DATA');
+	}).then(r => {
+		assert(!r.ok && r.status === 401 && /another key/.test(r.error), 'cloud upload: a refused write (other key or no rules) says why');
+		return C.upload(okFetch, { id: 'BAD/../x', key }, 'DATA');
+	}).then(r => {
+		assert(!r.ok && /no valid cloud id/.test(r.error), 'cloud upload refuses an id that is not a plain slot name (no path tricks)');
+		return C.upload(async () => { throw new Error('offline'); }, { id, key }, 'DATA');
+	}).then(r => assert(!r.ok && r.error === 'offline', 'cloud upload never rejects'));
+}
+// (the telemetry block above prints the result and exits once its async submit and cloud save checks are done)

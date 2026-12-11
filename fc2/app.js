@@ -292,6 +292,43 @@ class FC2App {
 		else this.telRefresh('Saved as a file. The records stay here too.');
 	}
 
+	// ---------- cloud save (fc2/cloudsave.js): the Backup / restore text in the owner's database, one slot per phone ----------
+	/** This phone's slot { id, key, name, at, bytes }, kept in localStorage (not in the backup). create: make one if there is none. */
+	cloudIdent(create = false) {
+		if (!this.cloud) this.cloud = ls.get(LS + 'cloud', null);
+		const C = window.FC2CloudSave, rnd = n => window.crypto.getRandomValues(new Uint8Array(n));
+		if (!this.cloud && create && C) { this.cloud = { id: C.newId(Date.now(), rnd), key: C.newKey(rnd), name: '' }; ls.set(LS + 'cloud', this.cloud); }
+		return this.cloud;
+	}
+	cloudHtml(msg = '') {
+		const c = this.cloudIdent(), C = window.FC2CloudSave;
+		return `<div id="cloud-panel"><p class="muted">Uploads this phone's Backup / restore text (game, options, notes, scores of unlocked units) to the app developer's
+			database. Each phone has its own slot; uploading again replaces it, and only this phone can replace it. Nobody can read the
+			database except the developer.</p>
+			<label class="row">Name (optional) <input id="cloud-name" type="text" maxlength="${C ? C.NAME_MAX : 60}" placeholder="so the developer can find your save" value="${escapeHtml(c && c.name || '')}"></label>
+			<p class="muted small">Your save id: <b id="cloud-id">${c ? escapeHtml(c.id) : 'made on the first upload'}</b>${c && c.at ? ` · last upload ${escapeHtml(new Date(c.at).toLocaleString())} (${fmt(Math.round((c.bytes || 0) / 1024))} KB)` : ''}</p>
+			<div class="btn-row"><button type="button" class="btn" data-act="cloud-upload" ${C ? '' : 'disabled'}>☁ Upload save</button></div>
+			<div id="cloud-msg" class="muted">${C ? msg : 'Cloud save needs a fresh page: reload.'}</div></div>`;
+	}
+	cloudRefresh(msg) { const p = this.$('#cloud-panel'); if (p) p.outerHTML = this.cloudHtml(msg); }
+	/** Menu > Data > Cloud save > Upload: PUT the backup text to saves/<id> (saves_dbg/ from a ?debug page). */
+	async cloudUpload() {
+		const C = window.FC2CloudSave;
+		if (!C) return null;
+		const input = this.$('#cloud-name'), c = this.cloudIdent(true);
+		if (input) c.name = C.cleanName(input.value);
+		let data;
+		try { data = this.core.backupJson(); } catch (e) { this.cloudRefresh(`<p class="tel-fail">Could not make the backup: ${escapeHtml(e.message || String(e))}</p>`); return null; }
+		ls.set(LS + 'cloud', c);
+		this.cloudRefresh('Uploading…');
+		const g = this.core.g, r = await C.upload(window.fetch ? window.fetch.bind(window) : null, c, data,
+			{ b: window.FC2Version ? window.FC2Version.hash : '-', at: Date.now(), dbg: DEBUG !== null, lv: g && g.level, ow: g && g.owned.length },
+			{ path: DEBUG === null ? 'saves' : 'saves_dbg' });
+		if (r.ok) { c.at = Date.now(); c.bytes = r.bytes; ls.set(LS + 'cloud', c); this.cloudRefresh(`Uploaded${DEBUG === null ? '' : ' (test slot: ?debug page)'}.`); FX.sfx('tap'); }
+		else this.cloudRefresh(`<p class="tel-fail">Could not upload: ${escapeHtml(r.error)}.</p>`);
+		return r;
+	}
+
 	debugScene(name) { if (DEBUG === null) throw new Error('debug scenes need ?debug in the URL'); this.debug = name; window.FC2Debug.apply(this, name); }
 	unitOf(id) { return this.core.unitOf(id); }
 	saveCell(id, colKey, value) { this.queueMirror(); if (this.db) this.db.saveBulkUnitCellValues([{ unitId: id, colKey, value }]).catch(e => reportError('Saving unit data failed', e)); }
@@ -1302,7 +1339,8 @@ class FC2App {
 			<section class="panel"><h2>Data</h2><div class="btn-row"><button type="button" class="btn" data-act="flags-open">Flagged sentences (${this.flags.length})</button>
 				<button type="button" class="btn" data-act="backup-open">Backup / restore</button>
 				<button type="button" class="btn" data-act="recover-open">Recover progress</button>
-				<button type="button" class="btn" data-act="force-save">💾 Force save</button></div>
+				<button type="button" class="btn" data-act="force-save">💾 Force save</button>
+				<button type="button" class="btn" data-act="cloud-open">☁ Cloud save</button></div>
 				${EPHEMERAL ? '<p class="muted"><b>?debug page: nothing is saved here.</b> Use the normal page for real play.</p>' : ''}
 				${window.FC2Telemetry ? this.telHtml() : ''}
 				<div class="btn-row"><a class="btn" href="../webapp/index.html">Spreadsheet (webapp)</a><a class="btn" href="../flashcards/index.html">Old flashcards</a></div>
@@ -1518,6 +1556,8 @@ class FC2App {
 			case 'force-save': this.forceSave(); break;
 			case 'tel-submit': this.telSubmit(); break;
 			case 'tel-save': this.telSaveFile(); break;
+			case 'cloud-open': this.openModal('Cloud save', this.cloudHtml()); break;
+			case 'cloud-upload': this.cloudUpload(); break;
 			case 'tally-clear': if (this.card && window.confirm('Clear the right/wrong count of this unit?')) { this.core.clearTally(this.card.id); this.renderScreen(false); } break;
 			case 'unit-edit': this.tileModal(Number(el.dataset.id), el.dataset.on === '1'); break;
 			case 'unit-now': this.applyUnitEdit(Number(el.dataset.id), el.dataset.col, 1); break;

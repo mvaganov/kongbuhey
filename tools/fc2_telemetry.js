@@ -7,6 +7,10 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                                                page's fc2_dbg/ instead of fc2/); prints what was added
  *   node tools/fc2_telemetry.js import <file.tsv> a file saved by Menu > Data > "Save as a file instead"
  *   node tools/fc2_telemetry.js summary [--dbg]  per device: days, sessions, cards, right %, think time, quizzes passed
+ *   node tools/fc2_telemetry.js saves [--dbg]    cloud saves (Menu > Data > Cloud save, fc2/cloudsave.js): id, upload time, level,
+ *                                                units, size, the player's optional name; newest first
+ *   node tools/fc2_telemetry.js save <id|name> [--dbg]  one save's backup text -> local/fc2_saves/<id>.json (a name matches as a
+ *                                                case-insensitive substring and must pick one slot)
  *
  * Storage (local/ is gitignored): local/fc2_telemetry/records.tsv (records_dbg.tsv for --dbg), one record per line in the app's
  * shape plus dv=<device label>; duplicates (a file imported and also submitted) are skipped. state.json keeps the last pulled
@@ -134,6 +138,28 @@ function summaryText(lines) {
 		...rows.map(([d, x]) => `${d.padEnd(7)} ${String(x.days).padStart(4)} ${String(x.sessions).padStart(8)} ${String(x.cards).padStart(5)} ${pct(x.right, x.wrong).padStart(6)} ${(x.ms === null ? '-' : (x.ms / 1000).toFixed(1)).padStart(9)} ${String(x.quiz).padStart(8)} ${String(x.quizOk).padStart(6)}`)].join('\n');
 }
 
+// ---------------------------------------------------------------- cloud saves (fc2/cloudsave.js)
+/** All slots of saves/ (saves_dbg/ with dbg) -> [{ id, name, at, lv, ow, b, bytes, data }], newest upload first. Keys are not returned. */
+async function listSaves({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL } = {}) {
+	const q = new URLSearchParams(await authParam(repo, fetchFn, env));
+	const res = await fetchFn(`${url}/${dbg ? 'saves_dbg' : 'saves'}.json?${q}`);
+	if (!res.ok) throw new Error(`the database answered ${res.status}${res.status === 401 ? ' (permission denied: check the credentials)' : ''}`);
+	const data = (await res.json()) || {};
+	return Object.entries(data).map(([id, s]) => ({ id, name: s.name || '', at: s.at || '', lv: s.lv, ow: s.ow, b: s.b || '-', bytes: String(s.data || '').length, data: String(s.data || '') }))
+		.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+/** One save by id, or by name (case-insensitive substring; must match one slot) -> local/fc2_saves/<id>.json. Returns { save, file }. */
+async function fetchSave(which, opts = {}) {
+	const repo = opts.repo || ROOT, all = await listSaves(opts), w = String(which).toLowerCase();
+	const hits = all.filter(s => s.id === which).concat(all.filter(s => s.id !== which && s.name.toLowerCase().includes(w)));
+	if (!hits.length) throw new Error(`no save with id or name "${which}" (list them: node tools/fc2_telemetry.js saves)`);
+	if (hits.length > 1 && hits[0].id !== which) throw new Error(`"${which}" matches ${hits.length} saves: ${hits.map(s => `${s.id} (${s.name})`).join(', ')}; give the id`);
+	const save = hits[0], dir = path.join(repo, 'local', 'fc2_saves'), file = path.join(dir, `${save.id}${opts.dbg ? '_dbg' : ''}.json`);
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(file, save.data);
+	return { save, file };
+}
+
 async function main(argv) {
 	const [cmd, ...rest] = argv, dbg = rest.includes('--dbg'), args = rest.filter(a => !a.startsWith('--'));
 	if (cmd === 'pull') {
@@ -144,8 +170,15 @@ async function main(argv) {
 		const r = importFile(args[0], { dbg });
 		console.log(`${r.records} record(s) in the file, ${r.added} new -> ${path.relative(ROOT, recordsFile(ROOT, dbg))}`);
 	} else if (cmd === 'summary') console.log(summaryText(readLines(recordsFile(ROOT, dbg))));
-	else { console.log('usage: node tools/fc2_telemetry.js pull|import <file>|summary [--dbg] (details: --help)'); if (cmd) process.exitCode = 1; }
+	else if (cmd === 'saves') {
+		const all = await listSaves({ dbg });
+		console.log(all.length ? all.map(s => `${s.id}  ${s.at.slice(0, 16).replace('T', ' ')}  lv ${String(s.lv ?? '-').padStart(2)}  units ${String(s.ow ?? '-').padStart(4)}  ${String(Math.round(s.bytes / 1024)).padStart(5)} KB  ${s.name || '(no name)'}`).join('\n') : 'no cloud saves yet');
+	} else if (cmd === 'save') {
+		if (!args[0]) throw new Error('save needs an id or name: node tools/fc2_telemetry.js save <id|name> [--dbg]');
+		const r = await fetchSave(args[0], { dbg });
+		console.log(`${r.save.id} ${r.save.name ? `(${r.save.name}) ` : ''}uploaded ${r.save.at} -> ${path.relative(ROOT, r.file)}\n  load it: Menu > Data > Backup / restore (paste), or node tools/save_inspect.js summary ${path.relative(ROOT, r.file)}`);
+	} else { console.log('usage: node tools/fc2_telemetry.js pull|import <file>|summary|saves|save <id|name> [--dbg] (details: --help)'); if (cmd) process.exitCode = 1; }
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(String(e && e.message || e)); process.exitCode = 1; });
-module.exports = { pull, importFile, summarize, summaryText, toStored, authParam, serviceAccountToken, recordsFile };
+module.exports = { pull, importFile, summarize, summaryText, toStored, authParam, serviceAccountToken, recordsFile, listSaves, fetchSave };

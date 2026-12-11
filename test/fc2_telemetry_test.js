@@ -75,6 +75,15 @@ function fakeServer(db) {
 	assert(s.devA.cards === 2 && s.devA.right === 1 && s.devA.wrong === 1 && s.devA.ms === 4000 && s.devA.sessions === 1, `summary per device: cards, right, wrong, median think time (${JSON.stringify(s.devA)})`);
 	assert(s.devB.cards === 3 && s.devB.quiz === 1 && s.devB.quizOk === 1 && s.devB.right === 2 && s.devB.wrong === 1, 'summary counts quizzes and trials as answers');
 	assert(/2 device\(s\)/.test(T.summaryText(lines())), 'summary text');
+
+	const C = require('../fc2/cloudsave.js');
+	db.data.saves = { mj0aaaaa01: C.payload({ key: 'k'.repeat(24), name: 'Mike' }, '{"save":"A"}', { at: at, lv: 3 }), mj0bbbbb02: C.payload({ key: 'q'.repeat(24), name: 'Mina K' }, '{"save":"B"}', { at: at + 5000 }) };
+	const all = await T.listSaves({ repo, fetchFn: srv.fetchFn, env: {} });
+	assert(all.length === 2 && all[0].id === 'mj0bbbbb02' && all[1].name === 'Mike' && all[1].lv === 3 && !('key' in all[0]), 'saves: every slot newest first, with name and level, never the owner key');
+	const got = await T.fetchSave('mike', { repo, fetchFn: srv.fetchFn, env: {} });
+	assert(got.save.id === 'mj0aaaaa01' && fs.readFileSync(got.file, 'utf8') === '{"save":"A"}' && /fc2_saves/.test(got.file), 'save <name>: a case-insensitive name match writes that backup text to local/fc2_saves/<id>.json');
+	let amb = null; try { await T.fetchSave('m', { repo, fetchFn: srv.fetchFn, env: {} }); } catch (e) { amb = e; }
+	assert(amb && /matches 2 saves/.test(amb.message), 'save <name> matching two slots asks for the id');
 	fs.rmSync(repo, { recursive: true, force: true });
 	console.log(`\nfc2 telemetry tool: ${passed} passed, ${failed} failed`);
 	process.exit(failed ? 1 : 0);
