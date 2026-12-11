@@ -620,6 +620,7 @@ function runTests(options = {}) {
 		suite("Pronunciation Exceptions", 'pronunciation_exceptions_test.js'),
 		suite("English Phonemes Transliteration", 'english_phonemes_test.js'),
 		suite("Text Analyzer Modular Subsystem", 'analyzer_modular_test.js'),
+		suite("Conjugator pin (characterization golden)", 'conjugation_pin_test.js'),
 		suite("Golden Sentences (flag + slot fixtures, tuning ledger)", 'golden_sentences_test.js')
 	]);
 
