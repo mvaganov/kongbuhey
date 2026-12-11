@@ -12,12 +12,15 @@
  * - clausal_validation.js (Inter-clausal connective concordance)
  */
 
-const argumentConcord = (typeof require !== 'undefined') ? require('./argument_concord.js') : (typeof window !== 'undefined' ? window : {});
-const adverbialConcord = (typeof require !== 'undefined') ? require('./adverbial_concord.js') : (typeof window !== 'undefined' ? window : {});
-const classifierConcord = (typeof require !== 'undefined') ? require('./classifier_concord.js') : (typeof window !== 'undefined' ? window : {});
-const spatialConcord = (typeof require !== 'undefined') ? require('./spatial_concord.js') : (typeof window !== 'undefined' ? window : {});
-const moodConcord = (typeof require !== 'undefined') ? require('./mood_concord.js') : (typeof window !== 'undefined' ? window : {});
-const clausalValidation = (typeof require !== 'undefined') ? require('./clausal_validation.js') : (typeof window !== 'undefined' ? window : {});
+// In the browser each engine already copies its own exports onto `window` (Object.assign(window, ...Exports)),
+// so there is nothing left to merge: fall back to {}. Falling back to `window` spread `window` into itself and
+// Object.assign(window, ...) threw a TypeError on the read-only `window` key in Chrome.
+const argumentConcord = (typeof require !== 'undefined') ? require('./argument_concord.js') : {};
+const adverbialConcord = (typeof require !== 'undefined') ? require('./adverbial_concord.js') : {};
+const classifierConcord = (typeof require !== 'undefined') ? require('./classifier_concord.js') : {};
+const spatialConcord = (typeof require !== 'undefined') ? require('./spatial_concord.js') : {};
+const moodConcord = (typeof require !== 'undefined') ? require('./mood_concord.js') : {};
+const clausalValidation = (typeof require !== 'undefined') ? require('./clausal_validation.js') : {};
 
 const concordExports = {
 	...argumentConcord,
