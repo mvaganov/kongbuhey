@@ -29,18 +29,13 @@ const {
 	isClassifier,
 	getClassifierNumeralType,
 	getMatchingClassifier,
-	getMatchingNounsForClassifier,
-	getClassifierCandidatesForNoun,
 	isCompatibleNounAndClassifier,
 	buildCountingPhrase,
 	buildClockTimePhrase,
 	getMonthName,
 	applyCounterConcord,
 	validateCounterConcord,
-	applyMorphology,
-	generateSemanticSentence,
-	getKoreanNumber,
-	getSinoNumber
+	applyMorphology
 } = korean;
 const { KR_EN_languageUnits, DATA_SCHEMA } = require('../data/data.js');
 

@@ -32,7 +32,6 @@ var { K } = (typeof require !== 'undefined') ? require('../data/constants.js') :
  */
 
 const {
-	KR_EN_languageUnits,
 	DATA_SCHEMA
 } = require('../data/data.js');
 
@@ -43,15 +42,10 @@ const {
 	CONTRAST_CONNECTIVES,
 	PURPOSE_CONNECTIVES,
 	CONDITION_CONNECTIVES,
-	SIMULTANEOUS_CONNECTIVES,
 	MOTION_VERBS,
 	getConnectiveSpecs,
-	isClausalConnective,
 	detectClauseMood,
 	detectClauseTense,
-	isMotionPredicate,
-	parseSentenceToClauses,
-	canConnectiveJoin,
 	validateClausalConcord,
 	generateClausalDistractor,
 	applyClausalConcord,

@@ -25,7 +25,7 @@
   "korean/generation/unit_sentence_generator.js": 201,
   "korean/generation/verified_sentence_generator.js": 266,
   "korean/phonetics/pronunciation.js": 16,
-  "korean/state.js": 80,
+  "korean/state.js": 79,
   "korean/translation/literal_realizer.js": 119,
   "korean/translation/natural_realizer.js": 122,
   "korean/utils/lut_serializer.js": 9

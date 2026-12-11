@@ -229,11 +229,11 @@ function toEnglishPhonemes(text, options = {}) {
 	const phoneticText = phoneticInput ? text : getPronunciation(text, pronunciationOptions);
 
 	// Stage 2: Tokenization preserving word boundaries and punctuation
-	const tokens = phoneticText.split(/(\s+|[.,?!~:;"'()\[\]{}]+)/);
+	const tokens = phoneticText.split(/(\s+|[.,?!~:;"'()[\]{}]+)/);
 
 	const convertedTokens = tokens.map(token => {
 		// Whitespace or punctuation tokens passed through directly
-		if (/^[\s.,?!~:;"'()\[\]{}]+$/.test(token)) {
+		if (/^[\s.,?!~:;"'()[\]{}]+$/.test(token)) {
 			return token;
 		}
 

@@ -66,7 +66,7 @@ function parseAndValidateCollocationFilter(filterVal, verbId = "unknown") {
 		throw new Error(`Invalid collocation_filter on unit ${verbId}: expected object or string, got ${typeof filterVal}.`);
 	}
 	const trimmed = filterVal.trim();
-	const headerMatch = trimmed.match(/^\/\*\s*([a-zA-Z0-9_-]+)(?::([^\*]+))?\s*\*\/\s*([\s\S]*)$/);
+	const headerMatch = trimmed.match(/^\/\*\s*([a-zA-Z0-9_-]+)(?::([^*]+))?\s*\*\/\s*([\s\S]*)$/);
 	if (!headerMatch) {
 		throw new Error(`Invalid collocation_filter on unit ${verbId}: missing or malformed header comment. Expected /*js:...*/ or /*js*/.`);
 	}

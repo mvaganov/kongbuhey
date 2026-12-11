@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-const { Deck, placementIndex, scoreColor, gridLayout } = require('../flashcards/deck.js');
+const { Deck, scoreColor, gridLayout } = require('../flashcards/deck.js');
 
 let passed = 0, failed = 0;
 const assert = (c, m) => { if (c) { passed++; console.log(`  [PASS] ${m}`); } else { failed++; console.error(`  [FAIL] ${m}`); } };

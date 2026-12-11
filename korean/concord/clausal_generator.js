@@ -18,17 +18,6 @@ var { K } = (typeof require !== 'undefined') ? require('../../data/constants.js'
  * 3. Curriculum quiz item banks and randomized question generation.
  */
 
-let dataModule;
-if (typeof require !== 'undefined') {
-	try {
-		dataModule = require('../../data/data.js');
-	} catch (e) {
-		dataModule = typeof window !== 'undefined' ? window : {};
-	}
-} else {
-	dataModule = typeof window !== 'undefined' ? window : {};
-}
-
 const state = (typeof require !== 'undefined' ? require('../state.js') : window);
 const { decomposeHangul, composeHangul, hasBatchim, getStem } =
 	(typeof require !== 'undefined' ? require('../core/primitives.js') : window);

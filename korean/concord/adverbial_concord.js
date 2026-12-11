@@ -13,17 +13,6 @@ const { K } = (typeof require !== 'undefined') ? require('../../data/constants.j
  * 4. Adverbial placement and concord validation and automatic repair.
  */
 
-let dataModule;
-if (typeof require !== 'undefined') {
-	try {
-		dataModule = require('../../data/data.js');
-	} catch (e) {
-		dataModule = typeof window !== 'undefined' ? window : {};
-	}
-} else {
-	dataModule = typeof window !== 'undefined' ? window : {};
-}
-
 const state = (typeof require !== 'undefined' ? require('../state.js') : window);
 const { DATA_SCHEMA, hasTag } = (typeof require !== 'undefined' ? require('../core/primitives.js') : window);
 const { ERROR_CODES } = (typeof require !== 'undefined' ? require('../constants/error_codes.js') : window);

@@ -26,7 +26,7 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  */
 
 const fs = require('fs');
-const { getPartOfSpeechCached, DATA_SCHEMA, cache, KR_EN_languageUnits, hasTag } = require('../data/data.js');
+const { getPartOfSpeechCached, DATA_SCHEMA, cache, KR_EN_languageUnits } = require('../data/data.js');
 const {
 	applyMorphology,
 	getFilteredWords,
@@ -41,13 +41,11 @@ const {
 	reconstructFromLanguageUnitTree,
 	encodeLanguageUnitIds,
 	findGrammarUnitForTemplate,
-	parseSemanticVector,
 	getPronunciation,
 	generateSentencesForUnit,
 	validateSentenceAST,
 	validateSentenceString,
-	setRandomSeed,
-	getRandomSeed
+	setRandomSeed
 } = require('../korean/index.js');
 
 function printHelp() {
@@ -882,7 +880,6 @@ function generateCoverageReport(filter) {
 	const usedCount = usedInScope.length;
 	const unusedCount = unusedInScope.length;
 	const usedPct = totalInScope > 0 ? ((usedCount / totalInScope) * 100).toFixed(1) : "0.0";
-	const unusedPct = totalInScope > 0 ? ((unusedCount / totalInScope) * 100).toFixed(1) : "0.0";
 
 	const reportLines = [];
 	reportLines.push("==================================================");

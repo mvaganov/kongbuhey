@@ -1298,7 +1298,7 @@ class FC2App {
 	}
 
 	nbPick(v, el) {
-		const n = this.nb, g = this.g;
+		const n = this.nb;
 		if (!n || n.done || this.modalHidden()) return;
 		n.done = true; n.picked = v; n.total++;
 		window.speakKorean(G.numberWord(n.q.sys, v));   // say the tapped number in the question's own system

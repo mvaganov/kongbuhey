@@ -557,8 +557,6 @@ function analyzeSentence(sentText, sentenceIndex = 1, explicitIndex = null) {
 		}
 
 		// Standard single token analysis
-		const prev = i > 0 ? rawWords[i - 1] : "";
-		const next = i < rawWords.length - 1 ? rawWords[i + 1] : "";
 		const res = single;   // same word, neighbours and context as computed above
 		if (res) { tokens.push(res); lastWord.push(i); }
 		i++;

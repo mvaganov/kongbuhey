@@ -1,7 +1,4 @@
 (function() {
-// Universal Constants
-const { K } = (typeof require !== 'undefined') ? require('../data/constants.js') : (typeof window !== 'undefined' ? window : {});
-
 /**
  * webapp/decks_view.js
  *

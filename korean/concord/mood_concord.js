@@ -10,17 +10,6 @@
  * 5. Mood concord validation and automatic repair.
  */
 
-let dataModule;
-if (typeof require !== 'undefined') {
-	try {
-		dataModule = require('../../data/data.js');
-	} catch (e) {
-		dataModule = typeof window !== 'undefined' ? window : {};
-	}
-} else {
-	dataModule = typeof window !== 'undefined' ? window : {};
-}
-
 const state = (typeof require !== 'undefined' ? require('../state.js') : window);
 const { DATA_SCHEMA } = (typeof require !== 'undefined' ? require('../core/primitives.js') : window);
 const { ERROR_CODES } = (typeof require !== 'undefined' ? require('../constants/error_codes.js') : window);
@@ -170,7 +159,7 @@ function applyMoodConcord(input, options = {}) {
 	});
 
 	// 4. Repair [DV]-지 못하다 -> [DV]-지 않다
-	for (const [form, dvKo] of state.FORBIDDEN_DV_LONG_INABILITY_FORMS.entries()) {
+	for (const form of state.FORBIDDEN_DV_LONG_INABILITY_FORMS.keys()) {
 		if (!str.includes(form)) continue;   // a regex match needs the literal form (plain Hangul + spaces): skip building ~3000 regexes per call
 		const formRegex = new RegExp(`(^|\\s)${form}(?=[^가-힣]|$)`, 'g');
 		if (formRegex.test(str)) {

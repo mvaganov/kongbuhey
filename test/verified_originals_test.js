@@ -7,7 +7,6 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const cp = require('child_process');
 
@@ -50,7 +49,6 @@ assert(privateRows.every(r => /^\[[^\]]*\]$/.test(r[T.Title]) || r[T.Title] === 
 // Writer: must keep the helpers/K import (the code outside the data block), blank private text, and keep the real overlay untouched when given another path.
 const realOverlay = path.join(ROOT, 'local', 'verified_originals.js');
 const overlayBefore = fs.existsSync(realOverlay) ? fs.statSync(realOverlay).mtimeMs : null;
-const tmpDir = null;
 const tmpFile = path.join(ROOT, 'data', '_hygiene_tmp_verified_sentences.js'); // beside the original so relative requires resolve
 try {
 	fs.copyFileSync(path.join(ROOT, 'data/verified_sentences.js'), tmpFile);

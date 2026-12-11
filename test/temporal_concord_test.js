@@ -43,9 +43,7 @@ const path = require('path');
 const {
 	KR_EN_languageUnits,
 	DATA_SCHEMA,
-	getWords,
-	getFilteredWords,
-	hasTag
+	getWords
 } = require('../data/data.js');
 
 const korean = require('../korean/index.js');

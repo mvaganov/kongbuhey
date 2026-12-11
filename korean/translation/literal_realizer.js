@@ -21,17 +21,6 @@ const { K } = (typeof require !== 'undefined') ? require('../../data/constants.j
  * Platform: Node.js & Browser (Vanilla JS, zero dependencies).
  */
 
-let dataModule;
-if (typeof require !== 'undefined') {
-	try {
-		dataModule = require('../../data/data.js');
-	} catch (e) {
-		dataModule = typeof window !== 'undefined' ? window : {};
-	}
-} else {
-	dataModule = typeof window !== 'undefined' ? window : {};
-}
-
 const {
 	DATA_SCHEMA,
 	hasTag,

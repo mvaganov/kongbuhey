@@ -74,8 +74,8 @@ const classifierConcord = require('./concord/classifier_concord.js');
 const spatialConcord = require('./concord/spatial_concord.js');
 const moodConcord = require('./concord/mood_concord.js');
 const adverbialConcord = require('./concord/adverbial_concord.js');
-const argumentConcord = require('./concord/argument_concord.js');
-const concordIndex = require('./concord/index.js');
+require('./concord/argument_concord.js');
+require('./concord/index.js');
 const clausalValidation = require('./concord/clausal_validation.js');
 const clausalGenerator = require('./concord/clausal_generator.js');
 

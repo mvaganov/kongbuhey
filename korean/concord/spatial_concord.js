@@ -12,17 +12,6 @@ const { K } = (typeof require !== 'undefined') ? require('../../data/constants.j
  * 4. Determiner bare particle prohibition validation and repair (*이가 -> 이게, *이를 -> 이걸).
  */
 
-let dataModule;
-if (typeof require !== 'undefined') {
-	try {
-		dataModule = require('../../data/data.js');
-	} catch (e) {
-		dataModule = typeof window !== 'undefined' ? window : {};
-	}
-} else {
-	dataModule = typeof window !== 'undefined' ? window : {};
-}
-
 const state = (typeof require !== 'undefined' ? require('../state.js') : window);
 const { DATA_SCHEMA, hasTag, parseSemanticVector } = (typeof require !== 'undefined' ? require('../core/primitives.js') : window);
 const { ERROR_CODES } = (typeof require !== 'undefined' ? require('../constants/error_codes.js') : window);
@@ -47,7 +36,7 @@ function getDeicticDemonstratives(options = {}) {
 	if (!filterType || filterType === K.DIRECTION) mapsToSearch.push(state.DEICTIC_DIRECTIONS);
 
 	for (const m of mapsToSearch) {
-		for (const [ko, entry] of m.entries()) {
+		for (const entry of m.values()) {
 			if (filterProx && entry.proximity !== filterProx) continue;
 			results.push(entry);
 		}

@@ -10,7 +10,6 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
-const { K } = require('./data/constants.js');
 const { KR_EN_languageUnits, DATA_SCHEMA } = require('./data/data.js');
 const state = require('./korean/state.js');
 const { generateVerifiedSentencesForUnit } = require('./korean/generation/verified_sentence_generator.js');

@@ -59,15 +59,12 @@ const {
 	getNounCandidatesForVerb,
 	getSubjectCandidatesForDescriptiveVerb,
 	getTemporalPolarity,
-	filterWordsByTense,
 	isElderNoun,
-	isDeicticTimeWord,
 	canTakeMood
 } = (typeof require !== 'undefined' ? require('../core/morphology.js') : window);
 
 const {
 	getClassifierNumeralType,
-	getMatchingClassifier,
 	getMatchingNounsForClassifier,
 	canAdverbPrecede,
 	pickRandom,
@@ -86,12 +83,6 @@ const {
 } = (typeof require !== 'undefined' ? require('../concord/index.js') : window);
 
 const {
-	getGrammarRegistry,
-	resolveParticleUnit,
-	resolveEndingUnit,
-	makeSegment,
-	splitNounAndParticleSegments,
-	splitSingleVerbWordSegments,
 	realizeKoreanFromAST
 } = (typeof require !== 'undefined' ? require('./sentence_ast.js') : window);
 
@@ -2575,9 +2566,7 @@ function buildASTForGrammarUnit(grammarUnit, variationIndex = 0, options = {}) {
 			: hasTag(grammarUnit, K.INFORMAL) ? "intimate"
 				: "polite";
 
-	// Expand formula tokens while recording AST constituents and predicate
-	const constituents = [];
-	let mainPredicate = null;
+	// Expand formula tokens while recording AST clauses
 	const clauses = [];
 
 	// Special handling for Noun-Conjunction + DV patterns (#276 (이)랑, #367 하고)
@@ -3307,7 +3296,6 @@ function expandFormulaIntoClause(formula, grammarUnit, tense, politeness, option
 				};
 				break;
 			} else {
-				const gKo = grammarUnit[DATA_SCHEMA.Korean] || "";
 				const inferredRole = (hasTag(grammarUnit, K.TOPIC) || suffix.includes("은/는")) ? K.TOPIC
 					: (hasTag(grammarUnit, K.SUBJECT) || HC.UNITGEN_EXPAND_FORMULA_INTO_CLAUSE_SUFFIX_INCLUDES_ONE_OF_2.some(_w => suffix.includes(_w))) ? K.SUBJECT
 					: (hasTag(grammarUnit, K.OBJECT) || suffix.includes("을/를")) ? K.OBJECT

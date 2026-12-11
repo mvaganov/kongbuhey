@@ -21,7 +21,7 @@ if (typeof require !== 'undefined') {
 	dataModule = typeof window !== 'undefined' ? window : {};
 }
 
-const { DATA_SCHEMA, hasTag, parseSemanticData, parseSemanticVector, getStem, decomposeHangul, composeHangul, setFinal, getVowelHarmony } =
+const { DATA_SCHEMA, hasTag, parseSemanticVector, getStem } =
 	(typeof require !== 'undefined' ? require('./core/primitives.js') : window);
 
 const { getConjugatedStem, resolvePureMorphology } =
@@ -181,15 +181,10 @@ let DYNAMIC_SUFFIX_RULES = [];
 // Morphology Engine State
 let PARTICLE_PAIRS = {};
 let PRONOUN_REPLACEMENTS = [];
-let particlePairsRegex = null;
 
 // Template Engine State
 let TEMPLATE_TO_GRAMMAR_ID = new Map();
 let GRAMMAR_ID_TO_TEMPLATE = new Map();
-
-// Lookup Caches
-let verbLookupMap = null;
-let nounLookupMap = null;
 
 // =========================================================================
 // Lifecycle Methods
@@ -297,7 +292,6 @@ function initMorphologyData(dm = dataModule) {
 		delete PARTICLE_PAIRS[k];
 	}
 	PRONOUN_REPLACEMENTS.length = 0;
-	particlePairsRegex = null;
 	if (typeof stateExports !== 'undefined') {
 		stateExports.particlePairsRegex = null;
 	}
@@ -334,18 +328,6 @@ function initMorphologyData(dm = dataModule) {
 			}
 		}
 	}
-
-	const keys = Object.keys(PARTICLE_PAIRS).sort((a, b) => b.length - a.length);
-	if (keys.length > 0) {
-		const escaped = keys.map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
-		particlePairsRegex = new RegExp(`([가-힣])(${escaped})`, 'g');
-	}
-}
-
-let morphologyEngine = null;
-
-function registerMorphologyEngine(engine) {
-	morphologyEngine = engine;
 }
 
 function initSemanticSets(dm = dataModule) {
@@ -994,8 +976,7 @@ const stateExports = {
 	initSemanticSets,
 	initMorphologyData,
 	initTemplateToGrammarMap,
-	initAllDataSets,
-	registerMorphologyEngine
+	initAllDataSets
 };
 
 if (typeof window !== 'undefined') {

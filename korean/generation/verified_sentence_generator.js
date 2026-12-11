@@ -113,8 +113,7 @@ const {
 } = (typeof require !== 'undefined' ? require('./sentence_ast.js') : window);
 
 const {
-	generateSentenceForUnit,
-	generateSentencesForUnit
+	generateSentenceForUnit
 } = (typeof require !== 'undefined' ? require('./unit_sentence_generator.js') : window);
 
 let sentenceValidatorModule;
@@ -143,7 +142,6 @@ if (typeof require !== 'undefined') {
 const getNounCandidatesForVerb = (morphologyModule && morphologyModule.getNounCandidatesForVerb) || (typeof window !== 'undefined' ? window.getNounCandidatesForVerb : null);
 const getSubjectCandidatesForDescriptiveVerb = (morphologyModule && morphologyModule.getSubjectCandidatesForDescriptiveVerb) || (typeof window !== 'undefined' ? window.getSubjectCandidatesForDescriptiveVerb : null);
 const validateTemporalConcord = (morphologyModule && morphologyModule.validateTemporalConcord) || (typeof window !== 'undefined' ? window.validateTemporalConcord : null);
-const validateHonorificConcord = (morphologyModule && morphologyModule.validateHonorificConcord) || (typeof window !== 'undefined' ? window.validateHonorificConcord : null);
 
 let spatialModule;
 if (typeof require !== 'undefined') {

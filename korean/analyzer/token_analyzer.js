@@ -179,7 +179,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		let nUnit = nounUnits.length > 0 ? nounUnits[0] : null;
 		let isNumeric = false;
 		if (!nUnit) {
-			const numM = stem.match(/^(\d[\d\*]*(?:[~-]\d+)?)([가-힣]+)$/);
+			const numM = stem.match(/^(\d[\d*]*(?:[~-]\d+)?)([가-힣]+)$/);
 			if (numM) {
 				isNumeric = true;
 				const cText = numM[2];
@@ -381,7 +381,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		};
 	}
 	// 3. Number + Counter + Particle (e.g. 1년쯤, 2년 동안, 3시에, 6~7분, 20**년, 5호선으로, 4개의)
-	const numCounterMatch = word.match(/^(\d[\d,\*]*(?:[~-]\d+)?)(%|[가-힣]+?)(에게서|에게는|에게도|에게나|에게만|에게|한테서|한테는|한테도|한테나|한테만|한테|에서는|에서도|에서|으로|부터|까지|이나|의|로|쯤|에|은|는|이|가|을|를|도|만|과|와|나)?$/);
+	const numCounterMatch = word.match(/^(\d[\d,*]*(?:[~-]\d+)?)(%|[가-힣]+?)(에게서|에게는|에게도|에게나|에게만|에게|한테서|한테는|한테도|한테나|한테만|한테|에서는|에서도|에서|으로|부터|까지|이나|의|로|쯤|에|은|는|이|가|을|를|도|만|과|와|나)?$/);
 	if (numCounterMatch) {
 		const numVal = numCounterMatch[1];
 		const counterText = numCounterMatch[2];

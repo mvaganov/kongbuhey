@@ -53,17 +53,13 @@ const path = require('path');
 const {
 	KR_EN_languageUnits,
 	DATA_SCHEMA,
-	getWords,
-	hasTag
+	getWords
 } = require('../data/data.js');
 
 const korean = require('../korean/index.js');
 const {
 	attachParticle,
-	hasBatchim,
-	hasRieulBatchim,
 	getStem,
-	getConjugatedStem,
 	applyMorphology,
 	isElderNoun,
 	getHonorificVerb,
@@ -71,7 +67,6 @@ const {
 	getHonorificNoun,
 	getHumblePronoun,
 	getPlainCounterpart,
-	isHonorificWord,
 	isHumbleWord,
 	isForbiddenForElder,
 	getHonorificPredicate,
@@ -83,9 +78,7 @@ const {
 	HONORIFIC_VERB_SUPPLETIONS,
 	HUMBLE_VERB_SUPPLETIONS,
 	HONORIFIC_NOUN_SUPPLETIONS,
-	HUMBLE_PRONOUN_SUPPLETIONS,
-	PLAIN_COUNTERPARTS,
-	ELDER_NOUN_TITLES
+	HUMBLE_PRONOUN_SUPPLETIONS
 } = korean;
 
 let totalTests = 0;

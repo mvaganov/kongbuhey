@@ -41,13 +41,7 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
 
 const fs = require('fs');
 const path = require('path');
-const {
-	KR_EN_languageUnits,
-	DATA_SCHEMA,
-	getWords,
-	getFilteredWords,
-	hasTag
-} = require('../data/data.js');
+require('../data/data.js');
 
 const korean = require('../korean/index.js');
 const {
@@ -56,15 +50,11 @@ const {
 	DEICTIC_PRONOUNS,
 	DEICTIC_LOCATIVES,
 	DEICTIC_DIRECTIONS,
-	STATIC_EXISTENCE_VERBS,
-	getSpatialPositions,
-	getDeicticDemonstratives,
 	buildSpatialPhrase,
 	buildDeicticPhrase,
 	isStaticExistenceVerb,
 	validateSpatialConcord,
 	applySpatialConcord,
-	attachParticle,
 	applyMorphology,
 	generateSemanticSentence,
 	hasBatchim,

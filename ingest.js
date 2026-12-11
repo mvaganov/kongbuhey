@@ -27,7 +27,6 @@ const path = require('path');
 const readline = require('readline');
 const child_process = require('child_process');
 
-const DATA_PATH = path.resolve(__dirname, 'data/data.js');
 const TEST_PATH = path.resolve(__dirname, 'test.js');
 const STUDYTEXTS_PATH = path.resolve(__dirname, 'local/studytexts.js');
 const HOMONYMS_PATH = path.resolve(__dirname, 'data/homonyms.js');
@@ -43,10 +42,9 @@ const {
 	generateVerbSuffixSnippet,
 	detectProperNameCandidate,
 	scaffoldUnit,
-	getSchemaSummary,
 	updateSchemaSummary
 } = require(SCHEMA_ANALYSIS_PATH);
-const { recognizeCompoundParticle, decomposeCompoundParticle } = require('./korean/analyzer/particles.js');
+const { recognizeCompoundParticle } = require('./korean/analyzer/particles.js');
 const textAnalyzer = require(TEXT_ANALYZER_PATH);
 
 function getIngestedPassages() {

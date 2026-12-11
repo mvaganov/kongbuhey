@@ -67,7 +67,6 @@ const state = (typeof require !== 'undefined' ? require('../state.js') : window)
 const {
 	DATA_SCHEMA,
 	hasTag,
-	parseSemanticData,
 	getStem,
 	hasBatchim
 } = (typeof require !== 'undefined' ? require('../core/primitives.js') : window);
@@ -789,7 +788,6 @@ function realizeConstituentKo(constituent, clauseContext = {}) {
 	if (!constituent) return { surfaceKo: "", eojeols: [] };
 
 	const {
-		role = "modifier",
 		nounUnit = null,
 		unit = null,
 		determinerUnit = null,

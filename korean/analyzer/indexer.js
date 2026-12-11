@@ -22,7 +22,7 @@ if (typeof require !== 'undefined') {
 	dataModule = typeof window !== 'undefined' ? window : {};
 }
 
-const { DATA_SCHEMA, parseSemanticVector, getStem, decomposeHangul, composeHangul } =
+const { DATA_SCHEMA, parseSemanticVector, getStem } =
 	(typeof require !== 'undefined' ? require('../core/primitives.js') : window);
 
 const { deriveConnectiveEndings } =
@@ -206,7 +206,7 @@ function getIndex(languageUnits) {
 			for (const rule of sv.sandhi) {
 				if (rule.pattern && rule.replacement) {
 					// Identify clean surface replacement (e.g. "$1제가$2" -> "제가", "$1내가$2" -> "내가")
-					const cleanReplacement = rule.replacement.replace(/[\$\d]/g, '').trim();
+					const cleanReplacement = rule.replacement.replace(/[$\d]/g, '').trim();
 					if (cleanReplacement && cleanReplacement.endsWith("가")) {
 						const stemChar = cleanReplacement.slice(0, -1);
 						pronounSandhiMap.set(stemChar, {

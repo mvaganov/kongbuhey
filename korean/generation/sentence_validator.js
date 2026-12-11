@@ -19,22 +19,9 @@ const { K } = (typeof require !== 'undefined') ? require('../../data/constants.j
  * Platform: Node.js & Browser (Vanilla JS, zero external dependencies).
  */
 
-let dataModule;
-if (typeof require !== 'undefined') {
-	try {
-		dataModule = require('../../data/data.js');
-	} catch (e) {
-		dataModule = typeof window !== 'undefined' ? window : {};
-	}
-} else {
-	dataModule = typeof window !== 'undefined' ? window : {};
-}
-
-const state = (typeof require !== 'undefined' ? require('../state.js') : window);
 const {
 	DATA_SCHEMA,
-	hasTag,
-	parseSemanticData
+	hasTag
 } = (typeof require !== 'undefined' ? require('../core/primitives.js') : window);
 
 // Numeral classifier category rules

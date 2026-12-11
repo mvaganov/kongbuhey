@@ -20,7 +20,6 @@ const {
 	composeHangul,
 	setFinal,
 	hasBatchim,
-	hasRieulBatchim,
 	getVowelHarmony
 } = (typeof require !== 'undefined' ? require('./primitives.js') : window);
 

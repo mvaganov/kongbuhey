@@ -431,8 +431,6 @@ function detectUndifferentiatedHomonym(unit, schemaCols = SCHEMA_COLUMNS) {
 	};
 
 	const posIdx = getIdx("PartofSpeech");
-	const koIdx = getIdx("Korean");
-	const idIdx = getIdx("Id");
 	const enIdx = getIdx("English");
 	const disIdx = getIdx("Disambiguation");
 	const tagsIdx = getIdx("SemanticTags");
@@ -441,8 +439,6 @@ function detectUndifferentiatedHomonym(unit, schemaCols = SCHEMA_COLUMNS) {
 	const pos = posIdx >= 0 ? unit[posIdx] : K.NOUN;
 	if (pos !== K.ACTION_VERB && pos !== K.DESCRIPTIVE_VERB) return null;
 
-	const id = idIdx >= 0 ? unit[idIdx] : "?";
-	const ko = koIdx >= 0 ? unit[koIdx] : "?";
 	const en = (enIdx >= 0 ? unit[enIdx] : "") || "";
 	const dis = (disIdx >= 0 ? unit[disIdx] : "") || "";
 	const tagsVal = tagsIdx >= 0 ? unit[tagsIdx] : [];
@@ -786,18 +782,6 @@ function auditSemanticRules(options = {}) {
 }
 
 // --- WHERE Clause Evaluation ---
-function parseWhereTokens(clauseStr) {
-	if (!clauseStr || !clauseStr.trim()) return [];
-	// Split into tokens: words, quoted strings, operators
-	const regex = /([`'"].*?[`'"]|\bAND\b|\bOR\b|<=|>=|!=|<>|=|<|>|\bLIKE\b|\bNOT\s+LIKE\b|\bCONTAINS\b|\bIN\b|\bNOT\s+IN\b|[(),]|[\w.-]+)/gi;
-	const tokens = [];
-	let match;
-	while ((match = regex.exec(clauseStr)) !== null) {
-		tokens.push(match[0]);
-	}
-	return tokens;
-}
-
 function matchLike(str, pattern) {
 	if (str === null || str === undefined) return false;
 	const regexPattern = "^" + String(pattern)
@@ -1909,7 +1893,7 @@ function executeAddColumn(commandStr, options = {}) {
 	const fileContent = fs.readFileSync(dataPath, 'utf8');
 	const lines = fileContent.split('\n');
 
-	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(dataPath);
+	const { DATA_SCHEMA } = loadData(dataPath);
 
 	let canonicalCol = normalizeColumnName(colName);
 	if (!canonicalCol) {

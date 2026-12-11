@@ -41,13 +41,7 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *   node test/adverb_test.js
  */
 
-const {
-	KR_EN_languageUnits,
-	DATA_SCHEMA,
-	getWords,
-	getFilteredWords,
-	hasTag
-} = require('../data/data.js');
+require('../data/data.js');
 
 const korean = require('../korean/index.js');
 const {
@@ -67,9 +61,7 @@ const {
 	applyAdverbConcord,
 	getTokenOptions,
 	generateSemanticSentence,
-	applyMorphology,
-	isDescriptiveVerb,
-	isActionVerb
+	applyMorphology
 } = korean;
 
 let totalTests = 0;
@@ -402,8 +394,6 @@ assert(applyMorphology("열심히 예뻐요") === "아주 예뻐요", "applyMorp
 // -----------------------------------------------------------------------------
 console.log("\n[10/10] Exhaustive Dataset Coverage & Collocation Stress Test");
 
-const allDescriptiveUnits = getWords(K.DESCRIPTIVE_VERB);
-const allActionUnits = getWords(K.ACTION_VERB);
 
 // 1. Validate that all manner adverbs reject all descriptive verbs
 const mannerAdverbList = Array.from(MANNER_ADVERBS.keys()).filter(m => !isDegreeAdverb(m));

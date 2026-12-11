@@ -44,13 +44,9 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *   node test/grammar_mood_test.js
  */
 
-const fs = require('fs');
-const path = require('path');
 const {
 	KR_EN_languageUnits,
 	DATA_SCHEMA,
-	getWords,
-	getFilteredWords,
 	hasTag
 } = require('../data/data.js');
 
@@ -59,21 +55,12 @@ const {
 	IMPERATIVE_GRAMMAR_IDS,
 	PROPOSITIVE_GRAMMAR_IDS,
 	INABILITY_NEGATION_IDS,
-	GENERAL_NEGATION_IDS,
 	VOLITIONAL_GRAMMAR_IDS,
 	FORBIDDEN_NEGATIVE_ROOTS,
 	NEGATION_SUPPLETIONS,
 	AFFIRMATIVE_COUNTERPARTS,
-	SHORT_NEGATION_WORDS,
 	SHORT_INABILITY_WORDS,
 	SHORT_GENERAL_WORDS,
-	DESCRIPTIVE_SURFACE_MAP,
-	FORBIDDEN_DV_IMPERATIVE_FORMS,
-	FORBIDDEN_DV_PROPOSITIVE_FORMS,
-	FORBIDDEN_DV_LONG_INABILITY_FORMS,
-	FORBIDDEN_DV_VOLITIONAL_FORMS,
-	isDescriptiveVerb,
-	isActionVerb,
 	canTakeMood,
 	getNegationSuppletion,
 	getAffirmativeCounterpart,
@@ -81,9 +68,7 @@ const {
 	buildNegatedPredicate,
 	buildMoodPredicate,
 	validateMoodConcord,
-	applyMoodConcord,
-	applyMorphology,
-	generateSemanticSentence
+	applyMoodConcord
 } = korean;
 
 let totalTests = 0;

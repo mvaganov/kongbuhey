@@ -19,28 +19,22 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
 const {
 	KR_EN_languageUnits,
 	DATA_SCHEMA,
-	getWords,
 	hasTag
 } = require('../data/data.js');
 
 const {
 	getNounCandidatesForVerb,
 	getSubjectCandidatesForDescriptiveVerb,
-	getVerbParticleType,
 	buildActionVerbPhrase,
 	buildDescriptiveVerbPhrase,
 	getTokenOptions,
 	getStem,
 	hasBatchim,
-	parseSemanticVector,
 	parseAndValidateCollocationFilter,
-	DESCRIPTIVE_VERB_SPECS,
-	ACTION_VERB_SPECS
+	DESCRIPTIVE_VERB_SPECS
 } = require('../korean/index.js');
 
 const KoreanWord = DATA_SCHEMA.Korean;
-const EnglishDef = DATA_SCHEMA.English;
-const Idx = DATA_SCHEMA.Id;
 
 let totalTests = 0;
 let passedTests = 0;
@@ -352,8 +346,6 @@ console.log("\n[7/13] Taste & Flavor Predicate Selection");
 const deliciousVerb = KR_EN_languageUnits[43];  // 맛있다
 const spicyVerb = KR_EN_languageUnits[287];    // 맵다
 const sweetVerb = KR_EN_languageUnits[314];    // 달다
-const unpalatableVerb = KR_EN_languageUnits[311]; // 맛없다
-const freshVerb = KR_EN_languageUnits[870];    // 신선하다
 
 const spicyCands = getSubjectCandidatesForDescriptiveVerb(spicyVerb);
 assert(spicyCands.length > 0, "맵다 has matching subject candidates", `Found ${spicyCands.length}`);
@@ -378,9 +370,6 @@ console.log("\n[8/13] Weather vs. Tactile Temperature Selection");
 
 const hotWeatherVerb = KR_EN_languageUnits[125];  // 덥다
 const coldWeatherVerb = KR_EN_languageUnits[131]; // 춥다
-const warmWeatherVerb = KR_EN_languageUnits[713]; // 따뜻하다
-const clearWeatherVerb = KR_EN_languageUnits[718]; // 맑다
-const cloudyWeatherVerb = KR_EN_languageUnits[721]; // 흐리다
 const hotTouchVerb = KR_EN_languageUnits[1414];   // 뜨겁다
 
 const hotWeatherCands = getSubjectCandidatesForDescriptiveVerb(hotWeatherVerb);
@@ -410,15 +399,10 @@ console.log("\n[9/13] Physical Dimensions & Scale");
 
 const narrowVerb = KR_EN_languageUnits[415];  // 좁다
 const longVerb = KR_EN_languageUnits[312];    // 길다
-const shortVerb = KR_EN_languageUnits[529];   // 짧다
 const highVerb = KR_EN_languageUnits[1316];   // 높다
-const lowVerb = KR_EN_languageUnits[1315];    // 낮다
 const heavyVerb = KR_EN_languageUnits[547];   // 무겁다
-const lightVerb = KR_EN_languageUnits[545];   // 가볍다
 const thickVerb = KR_EN_languageUnits[546];   // 두껍다
-const thinVerb = KR_EN_languageUnits[549];    // 얇다
 const bigVerb = KR_EN_languageUnits[42];      // 크다
-const smallVerb = KR_EN_languageUnits[128];   // 작다
 
 // 좁다 (spatial)
 const narrowCands = getSubjectCandidatesForDescriptiveVerb(narrowVerb);
@@ -461,11 +445,8 @@ assert(bigCands.some(n => hasTag(n, K.ROOM) || hasTag(n, K.CLOTHING) || hasTag(n
 console.log("\n[10/13] Price, Cleanliness & Acoustic Predicates");
 
 const expensiveVerb = KR_EN_languageUnits[392]; // 비싸다
-const cheapVerb = KR_EN_languageUnits[548];     // 싸다
 const cleanVerb = KR_EN_languageUnits[191];     // 깨끗하다
-const dirtyVerb = KR_EN_languageUnits[192];     // 더럽다
 const noisyVerb = KR_EN_languageUnits[127];     // 시끄럽다
-const quietVerb = KR_EN_languageUnits[130];     // 조용하다
 
 const expCands = getSubjectCandidatesForDescriptiveVerb(expensiveVerb);
 assert(expCands.length > 0, "비싸다 has matching subject candidates", `Found ${expCands.length}`);
@@ -487,14 +468,8 @@ console.log("\n[11/13] Personal Traits, Emotions & Cognitive Difficulty");
 
 const kindVerb = KR_EN_languageUnits[197];       // 친절하다
 const smartVerb = KR_EN_languageUnits[821];      // 똑똑하다
-const handsomeVerb = KR_EN_languageUnits[833];   // 잘생기다
-const goodNaturedVerb = KR_EN_languageUnits[834];// 착하다
-const busyVerb = KR_EN_languageUnits[193];       // 바쁘다
-const gladVerb = KR_EN_languageUnits[882];       // 기쁘다
 const happyVerb = KR_EN_languageUnits[890];      // 행복하다
-const lonelyVerb = KR_EN_languageUnits[888];     // 외롭다
 const easyVerb = KR_EN_languageUnits[413];       // 쉽다
-const difficultVerb = KR_EN_languageUnits[414];  // 어렵다
 const fastVerb = KR_EN_languageUnits[394];       // 빠르다
 
 // Personal traits

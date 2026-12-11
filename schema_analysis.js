@@ -23,7 +23,7 @@ const { K } = (typeof require !== 'undefined') ? require('./data/constants.js') 
 
 const fs = require('fs');
 const path = require('path');
-const { decomposeHangul, composeHangul, setFinal, hasBatchim } = require('./korean/core/primitives.js');
+const { decomposeHangul, setFinal, hasBatchim } = require('./korean/core/primitives.js');
 const { recognizeCompoundParticle, decomposeCompoundParticle } = require('./korean/analyzer/particles.js');
 
 const DEFAULT_DATA_PATH = path.resolve(__dirname, 'data/data.js');

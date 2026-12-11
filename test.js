@@ -220,7 +220,6 @@ function runSuiteStage(n, suites) {
 
 function runTests(options = {}) {
 	const targetSource = options.targetSource || null;
-	const verbose = options.verbose || false;
 	const full = options.full || false;
 	const repoDir = options.repoDir || __dirname;
 	flagRepo = repoDir; flagBefore = readFlagFiles(repoDir);
@@ -335,7 +334,6 @@ function runTests(options = {}) {
 			failFast("Stage 1 (Data Integrity)", "KR_EN_languageUnits is missing or not an array in data.js");
 		}
 
-		const expectedColCount = Object.keys(DATA_SCHEMA).length;
 		const idSet = new Set();
 		const validPosSet = new Set([K.NOUN, K.PRONOUN, K.EXCLAMATION, K.DESCRIPTIVE_VERB, K.POS_GRAMMAR, K.ACTION_VERB, K.POS_ADVERB, K.NUMBER, K.DETERMINER, K.ALIAS]);
 

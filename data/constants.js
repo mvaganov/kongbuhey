@@ -340,16 +340,6 @@
 
   const K = Object.freeze(flattenedK);
 
-  // Shorthand Aliases for data.js rows and compact scripts
-  const N = POS.NOUN;
-  const AV = POS.ACTION_VERB;
-  const DV = POS.DESCRIPTIVE_VERB;
-  const G = POS.GRAMMAR;
-  const ADV = POS.ADVERB;
-  const NUM = POS.NUMBER;
-  const PRON = POS.PRONOUN;
-  const DET = POS.DETERMINER;
-  const EXCL = POS.EXCLAMATION;
 
   // Browser global export
   if (typeof window !== 'undefined') {

@@ -32,9 +32,7 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
 
 const {
 	KR_EN_languageUnits,
-	DATA_SCHEMA,
-	getWords,
-	hasTag
+	DATA_SCHEMA
 } = require('../data/data.js');
 
 const {
@@ -42,8 +40,7 @@ const {
 	hasRieulBatchim,
 	hasBatchim,
 	buildActionVerbPhrase,
-	getTokenOptions,
-	getStem
+	getTokenOptions
 } = require('../korean/index.js');
 
 const KoreanWord = DATA_SCHEMA.Korean;
@@ -189,7 +186,6 @@ const teacherUnit = findUnit("선생님", K.NOUN);
 const parentsUnit = findUnit("부모님", K.NOUN);
 const fatherUnit = findUnit("아버지", K.NOUN);
 const motherUnit = findUnit("어머니", K.NOUN);
-const grandpaUnit = findUnit("할아버지", K.NOUN);
 const grandmaUnit = findUnit("할머니", K.NOUN);
 
 const giveHumble = findUnit("드리다", K.ACTION_VERB);

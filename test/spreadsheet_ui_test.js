@@ -22,11 +22,10 @@ const path = require('path');
 const { K } = require('../data/constants.js');
 
 const { KR_EN_languageUnits, DATA_SCHEMA } = require('../data/data.js');
-const { DEFAULT_COLUMNS_SPEC, INITIAL_ADDITIONAL_COLUMNS, KongbuheyDB } = require('../webapp/db.js');
+const { DEFAULT_COLUMNS_SPEC, KongbuheyDB } = require('../webapp/db.js');
 const { SpreadsheetEngine } = require('../webapp/spreadsheet.js');
 const {
 	renderMarkdownWithHtml,
-	formatPithyTime,
 	formatHudTelemetry,
 	generateSentencesForUnit,
 	buildFlagEntry,

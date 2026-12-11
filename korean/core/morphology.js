@@ -28,20 +28,15 @@ const state = (typeof require !== 'undefined' ? require('../state.js') : window)
 const {
 	DATA_SCHEMA,
 	hasTag,
-	parseSemanticData,
 	parseSemanticVector,
 	getStem,
 	decomposeHangul,
-	composeHangul,
-	setFinal,
 	hasBatchim,
-	hasRieulBatchim,
-	getVowelHarmony
+	hasRieulBatchim
 } = (typeof require !== 'undefined' ? require('./primitives.js') : window);
 
 const {
 	getConjugatedStem,
-	conjugateAoStem,
 	resolvePureMorphology
 } = (typeof require !== 'undefined' ? require('./stem_engine.js') : window);
 
@@ -62,16 +57,6 @@ const {
 	getLexiconIndex,
 	getCompiledCollocationFilter
 } = (typeof require !== 'undefined' ? require('./lexicon_index.js') : window);
-
-const {
-	FINAL_TO_INITIAL,
-	TENSIFY_INITIAL,
-	NASAL_VERB_ROOTS,
-	DOUBLE_CODA_LIAISON,
-	DOUBLE_CODA_SIMPLIFY,
-	H_ONSET_MAP,
-	NASAL_CODA
-} = (typeof require !== 'undefined' ? require('../../data/pronunciation_rules.js') : window);
 
 const { ACTION_VERB_SPECS, DESCRIPTIVE_VERB_SPECS } =
 	(typeof require !== 'undefined' ? require('../../data/verb_argument_specs.js') : window);
@@ -1678,9 +1663,5 @@ if (typeof window !== 'undefined') {
 
 if (typeof module !== 'undefined' && module.exports) {
 	module.exports = morphologyExports;
-}
-
-if (state && typeof state.registerMorphologyEngine === 'function') {
-	state.registerMorphologyEngine({ applyMorphology });
 }
 })();

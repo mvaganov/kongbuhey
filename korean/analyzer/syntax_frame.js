@@ -90,7 +90,6 @@ function evaluateSyntaxFrame(unit, context = {}, index = null) {
 	}
 
 	const {
-		tokenSurface,
 		attachedParticle,
 		attachedEnding,
 		prevWord,

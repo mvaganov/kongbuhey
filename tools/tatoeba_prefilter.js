@@ -25,7 +25,7 @@ const HANGUL = /[가-힣]/g;
 // Frequent Tatoeba names (transliterated Tom/Mary/John...). Names add nothing to the lexicon.
 const NAMES = /(톰|메리|메어리|존|앨리스|켄|다나카|스미스|보브|제인|마이크|수잔|사라|리사|조지|데이비드|토니|캐시|마리아|피터|폴|제임스|켈리|윌리엄|리처드|로버트|에밀리|사무엘|사미|레일라)(은|는|이|가|을|를|의|도|와|과|에게|한테|씨)?(\s|$|[,.?!])/;
 // Common spelling/spacing errors in user-contributed Korean (see docs: 올께요 is the canonical example).
-const BAD = [/[ㄱ-ㅎㅏ-ㅣ]/, /께요|할께|갈께|올께|줄께|볼께/, /됬|됫/, /몇일/, /않돼|안되요|않되요/, /웬지|어떻게든지|바램|금새|왠만|역활|희안/, /\.{2,}|!{2,}|\?{2,}|~/, /["“”'‘’()\[\]{}<>]/];
+const BAD = [/[ㄱ-ㅎㅏ-ㅣ]/, /께요|할께|갈께|올께|줄께|볼께/, /됬|됫/, /몇일/, /않돼|안되요|않되요/, /웬지|어떻게든지|바램|금새|왠만|역활|희안/, /\.{2,}|!{2,}|\?{2,}|~/, /["“”'‘’()[\]{}<>]/];
 
 function stageA() {
   const rows = fs.readFileSync(IN, 'utf8').split('\n').filter(Boolean).map(l => l.split('\t'));
