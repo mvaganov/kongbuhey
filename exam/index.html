@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Mock exam</title>
+<link rel="stylesheet" href="style.css?v=7434df7c">
+</head>
+<body>
+<header class="top">
+	<select id="paper" aria-label="Exam paper"></select>
+	<div class="bar"><span id="clock" class="clock">0:00</span><span id="progress"></span></div>
+</header>
+
+<section id="summary" class="summary" hidden></section>
+<main id="sheet" class="sheet"></main>
+
+<section class="actions" id="actions">
+	<button id="handin" class="btn primary">Hand in</button>
+	<button id="again" class="btn" hidden>Start again</button>
+</section>
+
+<footer class="foot">
+	<p id="dstatus"></p>
+	<p id="history"></p>
+	<p id="flags"></p>
+	<p id="build" class="build"></p>
+	<label class="btn small file">Import exam data<input type="file" id="import" accept=".json,.js,application/json"></label>
+	<button id="forget" class="btn small" hidden>Forget imported data</button>
+	<button id="exportFlags" class="btn small" hidden>Export ⚐ flags</button>
+</footer>
+
+<script src="version.js?v=7434df7c"></script>
+<!-- Private exam data (gitignored): present only when the page is opened from the repo on this computer. -->
+<script src="../local/exam_sets.js?v=7434df7c"></script>
+<script src="../listen_practice/compare.js?v=7434df7c"></script>
+<script src="exam.js?v=7434df7c"></script>
+<script src="app.js?v=7434df7c"></script>
+</body>
+</html>

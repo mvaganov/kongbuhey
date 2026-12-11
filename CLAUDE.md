@@ -9,7 +9,7 @@ Experiment in a small separate project, not in a branch.
 caches and the invariants that keep them exact, fc2 persistence layers, test architecture, performance record. Update it when a design changes.
 
 ## Commands
-- `node test.js`: default suite, ~50 s on a local disk (2026-12-10; ESLint, data integrity, smoke generation, all test/ suites, then the build stamp of fc2 and listen_practice if all passed). Run before every commit.
+- `node test.js`: default suite, ~50 s on a local disk (2026-12-10; ESLint, data integrity, smoke generation, all test/ suites, then the build stamp of fc2, listen_practice and exam if all passed). Run before every commit.
 - Agents running through `device_bash` on a mounted folder: file opens there are very slow (`require('jsdom')` took 25 s vs 0.4 s on the owner's host, so the suite took ~75 s). Run tests from a local copy instead (~30 s):
   `mkdir -p /tmp/kb && [ -d /tmp/kb/node_modules ] || cp -r node_modules /tmp/kb/` (once per session, ~45 s), then
   `rsync -a --delete --exclude .git --exclude node_modules ./ /tmp/kb/ && (R=$PWD; cd /tmp/kb && node test.js --repo "$R")` (sync 0.3 s), then `node tools/stamp.js` in the real repo (the stamp inside the copy is discarded; `--repo` reads and writes flags and check state in the real repo).
@@ -45,7 +45,7 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
 - fc2 screens: `fc2/index.html?debug` lists scenes; `?debug=trial-listen` (etc.) opens a ready-made state in seconds, that NEVER SAVES (scenes replace the whole game; a `?debug` page that saved once wiped a player's progress, see docs/architecture.md). Tests load `?debug&persist` to exercise saving. Never send the owner to a `?debug` URL for real play.
   Scenes live in `fc2/debug.js`; `test/fc2_ui_test.js` renders every one in jsdom. A new fc2 screen gets a scene (with an `expect` selector) instead of a hand-built test setup or a phone check.
 - A new script in `fc2/` must be added to `fc2/index.html`; `test/fc2_pages_test.js` (default suite, <1 s) fails if a tag is missing, duplicated or dangling, or if a `window.FC2*` global is used but never defined. A phone can cache a stale `index.html` next to a fresh `app.js`, so keep `app.js` tolerant of a missing optional module.
-- Build stamp: `tools/stamp.js` hashes everything `fc2/index.html` (and `listen_practice/index.html`, each its own hash; `local/` files are not hashed) loads, writes `?v=<hash>` onto every local script/css tag (so a phone never mixes stale and fresh files) and generates `fc2/version.js` (hash + build time, shown at the bottom of the Menu and in the error panel). `node test.js` runs it as its last step, only when every stage passed (the stamp of approval), so run the suite right before committing; `test/fc2_pages_test.js` checks the tags agree with `version.js`. Never hand-edit `version.js` or the `?v=` values. Add new script tags without `?v=`: the stamp adds it. A new page folder (`<dir>/index.html`) goes in `PAGES` in `tools/stamp.js`, or in `UNSTAMPED` with a reason; the pages test fails otherwise.
+- Build stamp: `tools/stamp.js` hashes everything `fc2/index.html` (and `listen_practice/index.html`, `exam/index.html`, each its own hash; `local/` files are not hashed) loads, writes `?v=<hash>` onto every local script/css tag (so a phone never mixes stale and fresh files) and generates `fc2/version.js` (hash + build time, shown at the bottom of the Menu and in the error panel). `node test.js` runs it as its last step, only when every stage passed (the stamp of approval), so run the suite right before committing; `test/fc2_pages_test.js` checks the tags agree with `version.js`. Never hand-edit `version.js` or the `?v=` values. Add new script tags without `?v=`: the stamp adds it. A new page folder (`<dir>/index.html`) goes in `PAGES` in `tools/stamp.js`, or in `UNSTAMPED` with a reason; the pages test fails otherwise.
 
 ## Tools and endpoints (search the source for details)
 Many CLIs exist; prefer one over ad-hoc scripts. Each source file is the source of truth: examples and use cases live there,
@@ -67,7 +67,8 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/text_analyzer.js`: study-text morphology and curriculum-gap report.
 - `tools/tatoeba_prefilter.js`: deterministic Tatoeba candidate filter.
 - `tools/merge_units.js`: merge duplicate language units.
-- `tools/stamp.js`: build stamp for the phone pages (fc2, listen_practice).
+- `tools/stamp.js`: build stamp for the phone pages (fc2, listen_practice, exam).
+- `exam/`: mock exam page (paper replay of the class handouts, private data imported from `local/exam_sets.js`); design in docs/exam_design.md.
 - `tools/listen_build.js`: `listen_practice/` data: `index` scrapes the publisher's mp3 list, `transcripts` builds the private dictation answers in `local/`.
 - `tools/expeditor.js`: refreshes `unfinished_work.txt` (`--lint` fresh warning count, `--print` writes nothing).
 - `local/how_to_*.md` (private, untracked): step-by-step guides for this project's untracked workflows (e.g. ingesting a book chapter); check there first.

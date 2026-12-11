@@ -16,7 +16,7 @@ Last reviewed 2026-11-22.
 - **Browser-safe directories** (`korean/`, `shared/`, `fc2/`, `flashcards/`, `webapp/`): no `fs`, `process`, console output. ESLint enforces
   this only for `korean/analyzer/` and `korean/core/`.
 - **The only build step is the stamp.** `tools/stamp.js` hashes everything `fc2/index.html` loads, writes `?v=<hash>` on each tag and
-  generates `fc2/version.js` (same for `listen_practice/`, its own hash; private `local/` files are tagged but not hashed). It runs as the last step of a green `node test.js`. Reason: phones cached a stale `index.html` beside a fresh
+  generates `fc2/version.js` (same for `listen_practice/` and `exam/`, each its own hash; private `local/` files are tagged but not hashed). It runs as the last step of a green `node test.js`. Reason: phones cached a stale `index.html` beside a fresh
   `app.js`; `app.js` still tolerates a missing optional module (`store()` / `NO_STORE`).
 - **Goal: linguistic knowledge lives in data, not code.** Facts about particular words (which verbs take which objects, which adverbs
   need a negative predicate, which units are exceptions) belong in `data/data.js` tags and `SemanticData`, so a fix is a data edit with a

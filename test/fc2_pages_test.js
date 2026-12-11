@@ -5,7 +5,7 @@
  *  - every <script src> in fc2/index.html points at a file that exists, with no duplicates;
  *  - every fc2/*.js file is loaded by index.html (a new module that was never added);
  *  - every FC2-prefixed window global that fc2 scripts read is assigned (window.X = ...) by some script index.html loads.
- * Also listen_practice/index.html, the other page tools/stamp.js stamps: consistent ?v= hash, own scripts exist (local/ is private, may be absent),
+ * Also listen_practice/ and exam/, the other pages tools/stamp.js stamps: consistent ?v= hash, own scripts exist and are all loaded (local/ is private, may be absent),
  * and every top-level folder with an index.html is either stamped (stamp.js PAGES) or exempt with a reason (UNSTAMPED).
  */
 'use strict';
@@ -49,16 +49,21 @@ for (const f of files.filter(f => f.startsWith(PAGE_DIR + path.sep))) {
 }
 assert(problems.length === 0, `every FC2-prefixed window global that fc2 scripts use is defined by a loaded script${problems.length ? '\n    ' + problems.join('\n    ') : ''}`);
 
-// listen_practice: stamp consistency and existing own scripts (../local/listen_transcripts.js is private and optional).
-const LP = path.join(ROOT, 'listen_practice');
-const lpHtml = fs.readFileSync(path.join(LP, 'index.html'), 'utf8');
-const lpVersion = path.join(LP, 'version.js');
-const lpHash = ((fs.existsSync(lpVersion) ? fs.readFileSync(lpVersion, 'utf8') : '').match(/hash: '([0-9a-f]+)'/) || [])[1];
-const lpVers = [...lpHtml.matchAll(/(?:src|href)="(?!https?:)[^"]*\?v=([0-9a-f]+)"/g)].map(m => m[1]);
-assert(Boolean(lpHash) && lpVers.length > 0 && lpVers.every(v => v === lpHash), `listen_practice: every stamped tag carries the build hash in version.js (${lpHash}, ${lpVers.length} tags)`);
-const lpMissing = [...lpHtml.matchAll(/<script[^>]*\ssrc="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1])
-	.filter(s => !s.includes('local/') && !fs.existsSync(path.resolve(LP, s)));
-assert(lpMissing.length === 0, `listen_practice: every non-private script tag points at an existing file${lpMissing.length ? ' (missing: ' + lpMissing.join(', ') + ')' : ''}`);
+// The other stamped pages (listen_practice, exam): stamp consistency, existing own scripts (../local/ files are private and optional),
+// and every own *.js file loaded.
+for (const dir of ['listen_practice', 'exam']) {
+	const LP = path.join(ROOT, dir);
+	const lpHtml = fs.readFileSync(path.join(LP, 'index.html'), 'utf8');
+	const lpVersion = path.join(LP, 'version.js');
+	const lpHash = ((fs.existsSync(lpVersion) ? fs.readFileSync(lpVersion, 'utf8') : '').match(/hash: '([0-9a-f]+)'/) || [])[1];
+	const lpVers = [...lpHtml.matchAll(/(?:src|href)="(?!https?:)[^"]*\?v=([0-9a-f]+)"/g)].map(m => m[1]);
+	assert(Boolean(lpHash) && lpVers.length > 0 && lpVers.every(v => v === lpHash), `${dir}: every stamped tag carries the build hash in version.js (${lpHash}, ${lpVers.length} tags)`);
+	const lpSrcs = [...lpHtml.matchAll(/<script[^>]*\ssrc="([^"?]+)(?:\?[^"]*)?"/g)].map(m => m[1]);
+	const lpMissing = lpSrcs.filter(s => !s.includes('local/') && !fs.existsSync(path.resolve(LP, s)));
+	assert(lpMissing.length === 0, `${dir}: every non-private script tag points at an existing file${lpMissing.length ? ' (missing: ' + lpMissing.join(', ') + ')' : ''}`);
+	const lpUnloaded = fs.readdirSync(LP).filter(f => f.endsWith('.js') && !lpSrcs.some(s => path.resolve(LP, s) === path.join(LP, f)));
+	assert(lpUnloaded.length === 0, `${dir}: every ${dir}/*.js file is loaded by index.html${lpUnloaded.length ? ' (not loaded: ' + lpUnloaded.join(', ') + ')' : ''}`);
+}
 
 // Every page folder decides on the stamp: a new phone page without it would let the phone mix stale and fresh files.
 const { PAGES, UNSTAMPED } = require('../tools/stamp.js');

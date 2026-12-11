@@ -2,7 +2,7 @@
 if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('./exit_log.js').watch('tools/stamp.js'); // failed runs -> test.js report
 /**
  * Build stamp for the phone pages (no build step needed, just run it): `node tools/stamp.js` (test.js runs it last, once all passed).
- * Pages: fc2/ (window.FC2Version) and listen_practice/ (window.ListenVersion); add one to PAGES below. Every top-level folder with an
+ * Pages: fc2/ (window.FC2Version), listen_practice/ (window.ListenVersion), exam/ (window.ExamVersion); add one to PAGES below. Every top-level folder with an
  * index.html must be in PAGES or UNSTAMPED (test/fc2_pages_test.js fails otherwise), so a new phone page gets cache busting. For each page:
  * 1. Hashes every file its index.html loads (plus index.html itself, ignoring the ?v= values). Files under local/ (private,
  *    gitignored) are not hashed, so the hash is the same on every machine and only changes with committed code.
@@ -22,6 +22,7 @@ const ROOT = path.resolve(__dirname, '..');
 const PAGES = [
 	{ dir: 'fc2', global: 'FC2Version' },
 	{ dir: 'listen_practice', global: 'ListenVersion' },
+	{ dir: 'exam', global: 'ExamVersion' },
 ];
 /** Page folders deliberately left unstamped, with the reason. A new page goes in PAGES unless it has a reason to be here. */
 const UNSTAMPED = {

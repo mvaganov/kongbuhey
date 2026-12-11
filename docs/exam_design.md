@@ -1,72 +1,92 @@
-# fc2 mock exam (Part B): design proposal
+# Mock exam (Part B): design
 
-Status: proposed 2026-12-09, saved for later; not built. Part A (exam readiness score, Study tab) is built: `docs/architecture.md`
-section 4. Owner decisions so far: the exam never changes game progress (score, tier, timestamps, coins) but may queue missed units
-for review; length is decided after seeing question quality. Real exams: 1-5 questions per chapter, weighted to tricky and
-hard-to-conjugate grammar, long and stressful; a casual long practice exam is the point.
+Status: revised 2026-12-12 after the class's 2급 midterm practice handout (writing + reading, transcribed in gitignored
+`local/exam_sets.js`); phase 1 is being built. Part A (exam readiness score, fc2 Study tab) is built: `docs/architecture.md` section 4.
+Owner decisions: the exam is its own phone page `exam/` (decided 2026-12-12; it was planned inside fc2), so it can never touch the
+fc2 save; it may later hand missed units to fc2 for review. Real exams: 1-5 questions per chapter, weighted to tricky and
+hard-to-conjugate grammar, long and stressful; a casual long practice exam is the point. Listening is one of the hardest parts of
+the midterm (second hardest of the final), but its practice audio is not available.
+
+## What the paper exam tests (from the practice handout)
+The midterm is a set of papers: 쓰기 (writing and grammar), 읽기 (reading), 듣기 (listening). Mostly production, not recognition:
+- 쓰기 I, word box: 12 words, 10 blanks, each word once; the student writes the word conjugated for the printed ending
+  (마음에 들다 -> 마음에 드는데).
+- 쓰기 II, dialog choice: a 가/나 exchange with one blank, 4 grammar forms of the same verb.
+- 쓰기 III/IV, error spotting: pick the correct (or the wrong) underlined form. Traps: irregular conjugations applied regularly
+  (하얜, 듣어, 맵은데), -(으)ㄴ 지 / -(으)ㄴ 적 written with -는, -아지다 on a verb, and the wrong verb from a lesson's word set
+  (cooking verbs).
+- 쓰기 V, combining: join two clauses with a grammar box (each pattern once, 2 extra).
+- 쓰기 VI, 반말: rewrite underlined lines of a polite dialog in casual speech (씨 -> 아/야, 네 -> 응, 제가 -> 내가, -지 마십시오 -> -지 마).
+- 쓰기 VII, dialog completion: answer a question with a printed pattern frame (____어서 ____게 되었어요); any fitting answer counts.
+- 읽기: an email, first-person essays, casual text messages; questions: purpose of the text, pick the true one, pick the false one,
+  O/X statements, short answers (언제/왜/무엇).
+- 듣기 (27 questions; options only, in `local/practice_midterm/listening.json`): hear a question and pick the fitting reply
+  (1-7: tests -(으)ㄴ 지 얼마나 됐어요 -> ~ 됐어요, -아 봤어요?, 어떤 사람이에요 -> personality, 반말 offers like 내가 들어 줄게);
+  where the dialog happens (8-10: shops and places); what it is about (11-14); pick the true / the false statement about a dialog
+  (15-19); longer dialogs and announcements with topic, purpose, true statement and short written answers (20-27).
+No "who said it" or "put the lines in order" questions, and no plain multiple-choice vocabulary.
 
 ## Guardrail
-A question's answer key comes only from book sentences (verified templates as ingested, slots locked), which are correct by
-construction. Generated Korean appears only as a wrong option, and only where the validator rejects it or it is semantically distant.
-Every question has "⚐ This question is wrong", exported like "⚐ Bad sentence" into the triage -> fixture loop (`CLAUDE.md`).
+A question's answer key comes only from authored sources: the class handouts (answers proposed by an agent are marked `proposed`
+until the owner confirms them with the teacher), or book sentences (verified templates as ingested, slots locked), which are correct
+by construction. Generated Korean appears only as a wrong option, and only where it is wrong by construction: a form the validator
+rejects, a semantically distant one, or an irregular stem conjugated by the regular rule (굽다 -> 굽어서, 듣다 -> 듣어, 하얗다 -> 하얜).
+Every question has "⚐ This question is wrong"; the flags are exported for the triage -> fixture loop (`CLAUDE.md`).
+Handout and book text are private: exam data lives in gitignored `local/` and reaches the phone by import, like listen_practice.
 
-## Question types
-**Vocabulary fill-in-the-blank.** 5-10 book sentences from the ticked groups, one content-word slot blanked in each, a word box of
-N+3 words.
-- Ambiguity is a fit matrix, not a search problem: fit(blank i, word j) = realize template i with slot i forced to unit j
-  (`forcedUnits` in `generateSentenceFromTemplate`, as `tools/exhaustive.js --permute` uses) and validate. Valid exam: each blank
-  accepts exactly one box word, its own.
-- Build greedily: add candidate sentences one at a time, drop any whose word fits an earlier blank or whose blank accepts an earlier
-  word. Distractors: same part of speech, fit no blank, ideally the same domain as some blank (near misses).
-- The validator also rejects natural sentences (most open golden fixtures are that kind), so "does not fit" also requires no shared
-  specific semantic tag with the blank's own word (the BROAD_TAGS test in `tools/only_expansion.js`). Errs toward dropping good
-  questions, which only costs variety.
-- Cost: ~40 candidates x 13 words = ~500 checks at ~10 ms = up to ~5 s. Time-sliced like the availability sweep, with a progress
-  animation ("checking 212 of 500 word pairs"); build the next section while the current one is answered.
+## Grading
+- Exact: choices, O/X, word box (whole conjugated word; the dictionary form scores half: right word, not conjugated).
+- Typed sentences (combining, 반말, short answers): compared syllable by syllable with `listen_practice/compare.js` against the
+  key and its `accept` alternatives; an exact match is right, anything else shows the diff and the student may count it as right
+  (Korean has other valid answers the key does not list).
+- Open answers (dialog completion): self-graded against an example answer. Later: the analyzer checks the required pattern is used.
+- No feedback until the paper is handed in; then score per section and per grammar point.
 
-**Grammar fill-in-the-blank.** The same matrix with the grammar slot blanked.
-- First: the box shows abstract forms (-아서/어서, -(으)니까, -는데), testing meaning.
-- After the conjugator refactor (handoff priority 4): conjugated choices (와서, 오니까). Until then the conjugator can produce
-  malformed forms (받가지고), so it must not supply answer options.
-- Best distractors: forms a specific validator rule rejects in that sentence (e.g. -아서 before an imperative, where such a rule
-  exists): these are the exam's traps. Forms that are merely different are dropped (they may be grammatical too).
+## Question builders (phase 2: new questions from book sentences of the ticked chapters)
+**Word box.** 5-10 book sentences, one content-word slot blanked in each, a box of N+2 words; answered by typing the conjugated
+surface. Ambiguity is a fit matrix: fit(blank i, word j) = realize template i with slot i forced to unit j (`forcedUnits` in
+`generateSentenceFromTemplate`, as `tools/exhaustive.js --permute` uses) and validate; a valid set has each blank accepting exactly
+one box word. Build greedily, dropping candidates whose word fits an earlier blank or whose blank accepts an earlier word.
+"Does not fit" also requires no shared specific semantic tag (the BROAD_TAGS test in `tools/only_expansion.js`), because the
+validator also rejects natural sentences. Cost ~500 checks at ~10 ms: time-slice with a progress line.
 
-**Reading comprehension**, using book dialogs (no semantic understanding needed):
-- Who said it: the speaker is stored per sentence.
-- Which statement is true: the true option is one sentence's English; false ones are the sentence test's close variants
-  (`FC2Core.buildSentenceTest`: one noun swapped), only when the swapped noun appears nowhere in the passage.
-- Put the lines in order; fill the connective in context.
-- Out of reach: inference ("why does she...").
-- Constraint: dialog structure (speaker, order) is private book data: the overlay's `ref` (`p<page> <lesson> <part> <item> <speaker>`,
-  written by `vs_tune.js ingest --pairs`) in gitignored `local/verified_originals.js`, not on GitHub Pages. The phone needs an import,
-  like listen_practice's transcripts (Menu > Import).
+**Dialog choice.** A book dialog pair, the grammar slot blanked, 4 forms of the same verb with other taught grammar; distractors
+only where a validator rule rejects them in that sentence (the traps), or forms that change the answer's meaning. Conjugated
+options need the conjugator refactor (handoff priority 4); until then it must not supply them (it can produce 받가지고).
 
-**Writing**, graded by existing checks:
-- Conjugation drill: "가다 + -(으)면 -> ____" inside a book sentence; typed answer graded against the book surface with
-  `listen_practice/compare.js` (syllable by syllable, one-jamo slips "near"). Correct by construction; targets hard-to-conjugate
-  grammar. Highest exam value of all types.
-- English -> Korean sentence: diff against the book sentence, self-graded (practice, not scored).
-- Word-order arrangement: later (Korean order is flexible; a second valid order would be marked wrong).
+**Error spotting.** The correct sentence is a book sentence; the wrong ones are book sentences with one form replaced by a
+regular-rule conjugation of an irregular stem (wrong by construction), or -는 for -(으)ㄴ in -(으)ㄴ 지/적. Needs a list of the
+irregular classes per unit (ㅂ, ㄷ, ㅎ, 르, ㅅ, ㄹ-drop) in the data, not in code.
 
-**Listening** (the hard part is catching words at normal speed):
-1. Hear a line once at normal speed; pick the words heard from a box (heard words + same-POS distractors).
-2. The indirection question with the text hidden (who said it, which statement is true).
-Real book audio beats TTS: this section belongs in `listen_practice/` (its mp3s and transcripts). TTS dialogs in fc2 later.
+**Combining.** A book sentence whose connective is a taught grammar unit, split back into two clauses (dictionary form of the
+first predicate); the box is that unit plus others.
 
-## Exam frame
-- Sections 듣기 / 어휘 / 문법 / 읽기 / 쓰기, 1-5 questions per chapter, optional timer, no feedback until the end.
-- Result: score per section and per chapter; misses -> `queueNext` (queueing only); history list `g.exams`.
-- Code: pure question builders in a new `fc2/exam.js` (tag in `fc2/index.html`; tested directly), flow in `FC2Core`
-  (`startExam`, `examAnswer`, `examResult`), simulator `exam` command (an agent reviews question quality before the owner plays,
-  like the simulator sentence QA in `docs/architecture.md` section 5), debug scenes per question type.
+**반말.** From book dialogs with a casual counterpart, or the handout's; the generator has no speech levels yet (`architecture.md`
+section 3), so it does not build these.
+
+**Reading.** Book reading passages; "which is true / false" uses one sentence's paraphrase against the sentence test's close
+variants (`FC2Core.buildSentenceTest`: one noun swapped) when the swapped noun appears nowhere in the passage. O/X the same way.
+Purpose and why-questions are out of reach (inference).
+
+**Listening** (the hard part is catching words at normal speed): book audio from `listen_practice/` with its private transcripts;
+hear a line once, then answer from the transcript-derived questions above with the text hidden. Highest-value first: "pick the
+reply" from book question/answer pairs (the question spoken, the book's answer against the answers to other questions with the same
+verb or time phrase); then true/false over a whole dialog; place and topic need a place/topic tag per dialog (data, not inference).
+
+## Page and code
+- `exam/index.html`, stamped by `tools/stamp.js` (PAGES). `exam/exam.js`: pure grading, scoring and data checks (browser global
+  `ExamCore`, `require()` in Node, tested by `test/exam_test.js`); `exam/app.js`: the view. Reuses `listen_practice/compare.js`.
+- Data: `local/exam_sets.js` (`window.EXAM_SETS = { sets: [...] }`, present only on this computer), or the same file imported on
+  the phone (Import button, kept in localStorage `kb.exam.*`). Format: header comment of `exam/exam.js`.
+- One paper at a time, scrolling like the sheet; answers saved as typed; "Hand in" grades; results per section; "Again" clears.
+- Phase 2 builders run in the browser with the generator (`korean/` scripts), so the page will then load the engine like `webapp/`.
 
 ## Order
-1. Frame + vocabulary blanks (nouns first) + grammar blanks with abstract forms + the ⚐ button.
-2. Conjugation drill.
-3. Who-said and true-statement reading questions.
-4. Listening word capture (listen_practice).
-5. Conjugated grammar choices (after the conjugator refactor), arrangement.
+1. Replay of the handout papers (all 쓰기 and 읽기 types), grading, ⚐ flags export.
+2. Listening (after the owner's scan), on listen_practice audio.
+3. Word box and dialog choice built from book sentences; error spotting from irregular classes.
+4. Combining, reading O/X from book passages; missed units handed to fc2 for review.
 
 ## Open questions
+- Which validator rules encode real exam traps (dialog-choice distractors)? List them before building that builder.
 - Does every ingested chapter keep usable speaker/order data in `ref` (the grammar book and teacher slides may not be dialogs)?
-- Which validator rules encode real exam traps (grammar distractors)? List them before building the grammar section.
