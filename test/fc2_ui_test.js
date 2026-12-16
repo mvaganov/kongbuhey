@@ -503,6 +503,38 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		app.go('map');
 	});
 
+	await step('line review from listen_practice: ?review=<ids>&back=<url> starts it on Play; an off-site back is dropped', async () => {
+		const openWith = async (query, mem) => {
+			const dom = await JSDOM.fromFile(page, {
+				url: require('url').pathToFileURL(page).href + query, runScripts: 'dangerously', resources: 'usable', pretendToBeVisual: true, virtualConsole: new VirtualConsole(),
+				beforeParse(w) {
+					Object.defineProperty(w, 'localStorage', { value: { getItem: k => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, String(v)); }, removeItem: k => mem.delete(k) }, configurable: true, writable: true });
+					w.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: () => () => {}, set: () => true });
+					w.SpeechSynthesisUtterance = function(t) { this.text = t; };
+					Object.defineProperty(w, 'speechSynthesis', { value: { speak() {}, cancel() {}, getVoices: () => [] }, configurable: true });
+				}
+			});
+			await new Promise(r => dom.window.addEventListener('load', r));
+			await dom.window.fc2App.ready;
+			return dom.window;
+		};
+		const mem = new Map([['kb.fc2.v1.game', JSON.stringify({ v: 1, coins: 7, owned: [] })]]);
+		const back = require('url').pathToFileURL(path.join(path.dirname(page), '..', 'listen_practice', 'index.html')).href + '#line=1';
+		let w = await openWith('?' + new URLSearchParams({ review: '2,16', back, title: 'Invented · Line 2' }), mem);
+		let a = w.fc2App;
+		assert(a.core.review && a.core.review.ids.join() === '2,16' && a.core.review.back === back, 'the review starts with its units and the way back');
+		assert(a.tab === 'play' && w.document.querySelector('.review-bar') && [2, 16].includes(a.card && a.card.id), 'Play opens on a card of the line');
+		assert(a.g.owned.includes(2) && a.g.owned.includes(16), 'the line\'s units are unlocked');
+		assert(JSON.parse(mem.get('kb.fc2.v1.review')).ids.length === 2, 'the review is saved (a reload continues it)');
+		w.close();
+		w = await openWith('', mem); a = w.fc2App;
+		assert(a.core.review && a.tab === 'play', 'a reload without the parameters continues the review');
+		w.close();
+		w = await openWith('?' + new URLSearchParams({ review: '2', back: 'https://elsewhere.invalid/x' }), mem); a = w.fc2App;
+		assert(a.core.review && a.core.review.back === '', 'a back address on another site is never used');
+		w.close();
+	});
+
 	await step('debug pages never save', async () => {
 		// Regression: opening ?debug=<scene> staged a fake game and the debug page then saved it over the real progress.
 		const writes = [], prog = JSON.stringify({ 5: [7, 2, 100, 100] }), mem = new Map([['kb.fc2.dbg.prog', prog], ['kb.fc2.dbg.game', JSON.stringify({ v: 1, coins: 4242, owned: [5] })]]);

@@ -256,7 +256,7 @@
 		store.set('pos.' + t.track.url, Math.floor(audio.currentTime || 0));
 		const back = location.href.split('#')[0] + '#' + new URLSearchParams({ t: t.track.url, line: String(i) });
 		const q = new URLSearchParams({ review: line.units.join(','), back, title: `${t.page.title} · ${t.track.label} · Line ${i + 1}` });
-		location.href = '../fc2/index.html?' + q;
+		window.ListenPractice.go('../fc2/index.html?' + q);
 	}
 
 	function lineCard(key, i, line) {
@@ -313,6 +313,8 @@
 		const t = new Date(v.built);
 		$('build').textContent = `build ${v.hash} · ${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`;
 	})();
+	// go: leaving the page (test/listen_practice_test.js replaces it to see where the page would go; jsdom cannot navigate).
+	window.ListenPractice = { go: url => { location.href = url; } };
 	loadTranscripts();
 	setRate(rate);
 	buildSelect();

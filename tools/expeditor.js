@@ -69,9 +69,9 @@ const SOURCES = [
 	},
 	{
 		id: 'lint_warnings',
-		what: 'ESLint warnings (mostly no-unused-vars: dead code to delete)',
+		what: 'ESLint warnings (no-unused-vars: dead code to delete; max-lines: a file to split)',
 		count: ({ lintWarnings }) => lintWarnings,
-		how: 'npm run lint; delete the dead code (CLAUDE.md: prefer error-or-delete over a growing warning count)',
+		how: 'npm run lint; delete dead code, split an over-long file along a seam (CLAUDE.md: prefer error-or-delete over a growing warning count)',
 	},
 	{
 		// Owner request 2026-12-12: this debt stalled unseen for three weeks, so it shows its exact count (progress is visible

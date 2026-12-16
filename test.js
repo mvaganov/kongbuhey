@@ -631,6 +631,7 @@ function runTests(options = {}) {
 		suite("fc2 telemetry tool (offline)", 'fc2_telemetry_test.js'),
 		suite("Flashcard Deck Logic", 'flashcard_deck_test.js'),
 		suite("listen_practice dictation grading", 'listen_compare_test.js'),
+		suite("listen_practice page (jsdom: checks, progress, line review)", 'listen_practice_test.js'),
 		suite("exam page: grading and jsdom playthrough", 'exam_test.js'),
 		suite("Spreadsheet UI & Database", 'spreadsheet_ui_test.js')
 	]);
