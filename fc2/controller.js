@@ -65,6 +65,7 @@ class FC2Core {
 		this.notes = {};
 		this.opts = {};
 		this.card = null;
+		this.review = null;   // line review (startReview): { ids, ok, back, title, at }
 		this.recent = [];
 		this.session = this.newSession();
 		// Telemetry (fc2/telemetry.js): record lines of this page load, oldest first. The app loads stored ones in front and saves them.
@@ -113,6 +114,7 @@ class FC2Core {
 		}
 		this.session = this.newSession();
 		this.card = null;
+		this.review = null;
 		this.ensureCoreUnlocked();
 		this.persist.game();
 	}
@@ -135,6 +137,7 @@ class FC2Core {
 		for (const [k, text] of Object.entries(data.notes)) this.notes[k] = text;
 		this.session = this.newSession();
 		this.card = null;
+		this.review = null;
 		return { ids: [...data.prog.keys()], noteIds: Object.keys(data.notes).map(Number), flags: data.flags };
 	}
 
@@ -270,6 +273,31 @@ class FC2Core {
 		});
 		return rows.sort((a, b) => (b.core - a.core) || (a.done - b.done) || (a.score - b.score) || (a.id - b.id));
 	}
+
+	// ---------- line review (listen_practice/ "Review language": the units of one transcript line) ----------
+	/**
+	 * Start a focused review of the given units (meta: { back, title }: where the "Back to listening" card returns, and a label).
+	 * Unknown ids and people's names are dropped; the rest are unlocked without a pull. While a review is on, Play shows only its
+	 * units that have not had a positive answer yet; scoring works as usual. Returns { ids, added }. With no ids left the review is
+	 * complete at once (the view says the line had nothing to review and offers the way back).
+	 */
+	startReview(ids, meta = {}) {
+		const names = this.nameIds(), keep = [...new Set(ids.map(Number))].filter(id => this.units.has(id) && !names.has(id));
+		const before = this.g.owned.length;
+		G.ensureUnlocked(this.g, keep);
+		this.review = { ids: keep, ok: [], back: meta.back || '', title: meta.title || '', at: this.clock.sec() };
+		this.session.front = [];
+		this.card = null;
+		this.persist.game();
+		return { ids: keep, added: this.g.owned.length - before };
+	}
+	/** Review units still waiting for a positive answer (retired ones are skipped: they never come up as cards). */
+	reviewLeft(st = this.classify()) { const r = this.review; return r ? r.ids.filter(id => !r.ok.includes(id) && st.has(id)) : []; }
+	/** True when a review is on and every one of its units has had a positive answer: the view shows the "Back" card. */
+	reviewComplete() { return Boolean(this.review) && !this.reviewLeft().length; }
+	/** A positive answer (self-score > 0, a passed trial, a sentence-quiz credit) for a review unit. */
+	reviewMark(id) { const r = this.review; if (r && r.ids.includes(id) && !r.ok.includes(id)) r.ok = [...r.ok, id]; }
+	endReview() { this.review = null; this.card = null; this.persist.game(); }
 
 	// ---------- example sentences ----------
 	templateIds() { return this.env.templateIds ? this.env.templateIds() : null; }
@@ -422,7 +450,12 @@ class FC2Core {
 
 	/** The next card (or null when nothing is owned), with its trial and example sentences. */
 	pickCard() {
-		const st = this.playSet(), pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo());
+		let st = this.playSet(), pick;
+		if (this.review) {   // line review: only its units still waiting for a positive answer; none left = no card (the view shows "Back")
+			const all = this.classify(), left = this.reviewLeft(all);
+			st = new Map(left.map(id => [id, all.get(id)]));
+			pick = G.nextCard(this.g, this.prog, st, this.session, null) || (left.length ? { id: left[0], mode: G.modeOf(st.get(left[0])) } : null);
+		} else pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo());
 		if (!pick) { this.card = null; return null; }
 		const s = st.get(pick.id), u = this.unitOf(pick.id), trial = G.isTrial(u, this.g.h[pick.id] || 0, s);
 		this.card = { id: pick.id, mode: trial ? 'trial' : pick.mode, st: s, side: 'front', shownAt: this.clock.ms(), trial: trial ? this.buildTrial(pick.id, u.tier) : null, ...this.generateFor(pick.id) };
@@ -431,7 +464,7 @@ class FC2Core {
 		if (pick.spotlight) this.card.spotlight = true;
 		this.card.rev = this.reversedFor(pick.id);
 		// Victory card: the first time the due cards run out (only practice is left), show one of the player's messages.
-		if (pick.mode === 'practice' && !trial) {
+		if (pick.mode === 'practice' && !trial && !this.review) {
 			const wins = G.slotTexts(this.g, 'victory');
 			if (wins.length && !this.session.victory) { this.card.victory = wins[Math.floor(this.rand() * wins.length)].text; this.session.victory = true; }
 		} else this.session.victory = false;
@@ -463,6 +496,7 @@ class FC2Core {
 		this.prog.set(id, res.unit);
 		if (res.h) g.h[id] = res.h; else delete g.h[id];
 		G.tallyAdd(g, id, v);
+		if (v > 0) this.reviewMark(id);
 		this.persist.unit(id);
 		const streak = G.touchStreak(g, this.clock.day(), this.clock.day(-1));
 		s.combo++;
@@ -694,6 +728,7 @@ class FC2Core {
 		const res = G.answer(u, h, 1, now, st), ev = res.ev;
 		this.prog.set(id, res.unit);
 		if (res.h) g.h[id] = res.h; else delete g.h[id];
+		this.reviewMark(id);
 		this.persist.unit(id);
 		ss.combo++;
 		const coins = G.payout(g, ev, u.tier, { combo: ss.combo, swift: false, crit: false }), xp = G.xpFor(ev);

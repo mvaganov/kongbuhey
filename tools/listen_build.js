@@ -12,6 +12,8 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                                              local/listen_transcripts.json  to import on the phone (Menu > Import transcripts)
  *   node tools/listen_build.js transcripts --print   summary per lesson/section, writes nothing
  *
+ * Every line also gets "units": the ids of the data.js units korean/analyzer finds in it (vocabulary, then grammar), which the
+ * page's "Review language" button sends to fc2/ (?review=<ids>) for a focused flashcard review of that line.
  * Transcripts are textbook text: they stay in gitignored local/ and never go into listen_practice/.
  * Sections are keyed "<lesson>|<section>", e.g. "3-2|3~4" (the mp3 labelled 들어 봅시다 3~4 of 제3과 <2>) or "6-R|review"
  * (the single mp3 of the 제5~6과 복습 page). The proof files (PROOF FORMAT in local/ocr/book_pages.py) mark lessons with
@@ -151,6 +153,13 @@ function parseCh1(file) {
 	return sections;
 }
 
+/** Unit ids (data.js) in one line of Korean, vocabulary then grammar, each once, as korean/analyzer finds them. */
+function lineUnits(ko, analyzer = require('../korean/analyzer/index.js')) {
+	const { DATA_SCHEMA } = require('../data/data.js');
+	const r = analyzer.analyzePassage(ko, 'line');
+	return [...new Set([...r.knownVocab, ...r.knownGrammar].map(x => x.unit[DATA_SCHEMA.Id]))];
+}
+
 function buildTranscripts(print) {
 	const sections = Object.assign(parseCh1(path.join(BOOK, 'ch1_pairs.tsv')), parseProofs(path.join(BOOK, 'pages')));
 	const keys = Object.keys(sections);
@@ -159,6 +168,8 @@ function buildTranscripts(print) {
 		if (!keys.length) { console.error('no transcripts found under ' + path.relative(REPO, BOOK)); process.exitCode = 1; }
 		return;
 	}
+	const analyzer = require('../korean/analyzer/index.js');
+	for (const k of keys) for (const line of sections[k]) line.units = lineUnits(line.ko, analyzer);
 	const data = { built: new Date().toISOString(), sections };
 	const json = JSON.stringify(data);
 	fs.writeFileSync(path.join(REPO, 'local', 'listen_transcripts.json'), json);
@@ -176,4 +187,4 @@ if (require.main === module) {
 	else { console.error('usage: node tools/listen_build.js index|transcripts [--print]   (--help for details)'); process.exit(1); }
 }
 
-module.exports = { lessonFromTitle, sectionFromLabel, parseIndexPage, parseProofs, parseCh1 };
+module.exports = { lineUnits, lessonFromTitle, sectionFromLabel, parseIndexPage, parseProofs, parseCh1 };

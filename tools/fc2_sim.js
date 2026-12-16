@@ -20,6 +20,8 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
  *                      study [newest|off|<id>[,<id>...]] (no argument: the selected groups' units, their state and exam readiness; setting unlocks them)
  *                      study-only on|off (Study tab "Study cards only": Play shows the group's units and nothing else)
+ *                      review [<id>[,<id>...] | off] (line review from listen_practice/: only these units until each had a right
+ *                      answer, then no card; no argument: how many are done)
  *                      tally [<id> | clear <id>] (right/wrong per unit) | bonus (Bonus Points) | tel [n] (last telemetry records)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
@@ -239,7 +241,7 @@ function makeRunner(sim, logPath) {
 		/** Self-score the current learn/harvest card (flips it first). */
 		answer(v) {
 			const k = ensureCard();
-			if (!k) return 'no card (nothing unlocked: pull)';
+			if (!k) return core.reviewComplete() ? 'no card: line review complete (review off to go on)' : 'no card (nothing unlocked: pull)';
 			if (k.mode === 'trial') return 'this card is a trial: use trial right|wrong|<i>';
 			core.flip();
 			const r = core.answerSelf(v);
@@ -319,6 +321,19 @@ function makeRunner(sim, logPath) {
 			const r = core.setStudy(v === 'newest' ? '' : v === 'off' ? 'off' : v.split(','));
 			afterAction(`study ${v}`);
 			return r.id ? `study ${r.id}: ${r.added} units unlocked` : 'study off';
+		},
+		/** Line review (listen_practice/ "Review language"): "review 2,16,193" starts one, "review off" ends it, "review" reports. */
+		review(v) {
+			if (v === undefined) {
+				const r = core.review;
+				if (!r) return 'review: off';
+				const left = core.reviewLeft();
+				return `review: ${r.ids.length - left.length}/${r.ids.length} right${left.length ? ', waiting: ' + left.map(ko).join(' ') : ', complete'}`;
+			}
+			if (v === 'off') { core.endReview(); return 'review off'; }
+			const r = core.startReview(v.split(','), { back: '../listen_practice/index.html', title: 'sim' });
+			afterAction(`review ${v}`);
+			return `review: ${r.ids.length} units, ${r.added} unlocked`;
 		},
 		'study-only'(v) {
 			core.opts.studyOnly = v === 'on';

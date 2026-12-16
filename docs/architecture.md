@@ -328,6 +328,14 @@ Rules that keep them exact:
   credited by sentence tests; `addressOne` turns one addressable example into "Name 씨, ..." and `buildSentenceTest` addresses the wrong
   answers the same way; `pickCard` sets `card.listen` / `card.victory`). Sim: `slot`, `retire`, `unretire` commands. Tests: `fc2_game_test`
   (rules), `fc2_sim_test` (controller), `fc2_ui_test` (Slots tab, 🎒 on a card, sparkle, victory HTML, Unspecialize).
+- **Line review** (2026-12-16): listen_practice/ "📚 Review language" on a transcript line opens
+  `fc2/index.html?review=<ids>&back=<url>&title=<text>`. The ids come from `tools/listen_build.js transcripts` (korean/analyzer per
+  line, `units` in the private transcripts). `FC2Core.startReview` unlocks them; while `core.review` is on, `pickCard` picks only its
+  units that have had no positive answer yet (self-score > 0, a passed trial, a sentence-quiz credit: `reviewMark`), scoring as usual.
+  None left = no card, and the view shows a big "Back to the listening test" card. `back` must be a page of the same site. The app keeps
+  the review in localStorage `<ns>review` and removes the parameters from the address, so a reload continues it. The listening page
+  keeps per-line Check results in `kb.listen.chk.<key>` (first and latest %, done = all green); the track list shows ✅ / 📝 / ✎.
+  Sim: `review [<ids> | off]`. Enforced: `fc2_sim_test` (line review), `fc2_ui_test` (scenes `line-review`, `line-review-done`).
 - **Parity rule:** a new gameplay feature goes into `FC2Core` (not `app.js`), gets a simulator command or batch behaviour, and a
   `test/fc2_sim_test.js` case. Exempt from full parity: speech, sound, haptics, animation, layout. Stub them instead (e.g. `canSpeak`
   decides whether listening trials exist; the simulator answers them like reading trials).

@@ -43,6 +43,12 @@ button, select, textarea, input { font: inherit; color: inherit; }
 .line { background: var(--panel); border-radius: 12px; padding: 10px; margin: 10px 0; }
 .line h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--dim); display: flex; justify-content: space-between; }
 .line h3 .score { color: var(--text); }
+.line h3 .lh { display: flex; align-items: center; gap: 8px; }
+.btn.tiny { padding: 4px 10px; min-height: 32px; min-width: 0; font-size: 13px; font-weight: 500; color: var(--text); }
+.pills { display: flex; gap: 6px; margin-top: 6px; }
+.pill { font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--panel2); border: 1px solid #3a3f4c; font-variant-numeric: tabular-nums; }
+.pill.last { border-color: var(--accent); }
+.pill.done { border-color: var(--ok); color: var(--ok); }
 .line textarea { width: 100%; min-height: 64px; resize: vertical; background: var(--bg); border: 1px solid #333846; border-radius: 8px; padding: 8px; font-size: 19px; }
 .line .row { display: flex; gap: 8px; margin-top: 6px; }
 .line .row .btn { flex: 1; }

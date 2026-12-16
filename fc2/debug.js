@@ -14,7 +14,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 function reset(app, coins = 500) {
 	app.g = G.blankGame(now()); app.g.coins = coins;
-	app.prog = new Map(); app.session = app.newSession(); app.card = null; app.stest = null; app.nb = null;
+	app.prog = new Map(); app.session = app.newSession(); app.card = null; app.stest = null; app.nb = null; app.core.review = null;
 	app.opts = { ...app.opts, reverse: false };
 	app.closeModal(); app.applyCosmetics();
 }
@@ -112,6 +112,17 @@ const scenes = {
 		reset(app); own(app, 6);
 		app.cloud = { id: 'mj0k3x9aq7', key: 'debugscenekeynotreal00000', name: 'Debug player', at: Date.now() - 3600e3, bytes: 52000 };
 		show(app, 'menu'); app.act('cloud-open');
+	} },
+	'line-review': { desc: 'Line review from listen_practice/ ("Review language"): only that line\'s units, with a progress bar', expect: '.review-bar', setup(app) {
+		reset(app); const ids = own(app, 6);
+		app.core.startReview(ids.slice(0, 3), { back: '../listen_practice/index.html', title: '1-1 · Line 2' });
+		show(app, 'play');
+	} },
+	'line-review-done': { desc: 'Line review finished: the big "Back to the listening test" card', expect: '.review-done [data-act="review-back"]', setup(app) {
+		reset(app); const ids = own(app, 6);
+		app.core.startReview(ids.slice(0, 2), { back: '../listen_practice/index.html', title: '1-1 · Line 2' });
+		ids.slice(0, 2).forEach(id => app.core.reviewMark(id));
+		show(app, 'play');
 	} },
 	'names': { desc: 'Menu > Names in examples: course names to tick, your own names to add', expect: '[data-name-id]', setup(app) { reset(app); show(app, 'menu'); app.act('names-open'); } }
 };

@@ -206,6 +206,39 @@ test('study-only (Study tab option, default off): Play shows only the study grou
 	assert.ok(core.playSet().has(outside), 'off: everything is back');
 });
 
+test('line review (listen_practice "Review language"): only its units, each until a right answer, then no card; scores book as usual', () => {
+	const s = sim.createSim({ seed: 4, opts: { study: 'off' } }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	const name = core.nameRows[0] && core.nameRows[0][core.C.Id];
+	const ids = core.pullCandidates().slice(0, 4).map(c => c.id);
+	assert.ok(ids.every(id => !core.g.owned.includes(id)), 'the units start locked');
+	const r = core.startReview([...ids, ids[0], 999999, ...(name ? [name] : [])], { back: '../listen_practice/index.html', title: 'L1' });
+	assert.deepStrictEqual(r.ids, ids, 'unknown ids, duplicates and names are dropped');
+	assert.strictEqual(r.added, ids.length, 'review units are unlocked without a pull');
+	const seen = new Set();
+	for (let i = 0; i < 40 && !core.reviewComplete(); i++) {
+		const k = core.pickCard();
+		assert.ok(k && ids.includes(k.id), `card ${i} is a review unit`);
+		assert.ok(!core.review.ok.includes(k.id), 'a unit with a right answer does not come back');
+		seen.add(k.id);
+		const v = i === 0 ? -1 : 1, answers = core.g.totals.answers;   // the first answer is wrong
+		core.flip();
+		core.answerSelf(v);
+		assert.strictEqual(core.g.totals.answers, answers + 1, 'the answer is booked as in normal play');
+		if (v < 0) assert.ok(!core.review.ok.includes(k.id), 'a wrong answer does not count');
+	}
+	assert.ok(core.reviewComplete(), 'every unit got a right answer');
+	assert.ok(ids.every(id => core.tallyOf(id)[0] >= 1), 'right answers are tallied as in normal play');
+	assert.strictEqual(core.pickCard(), null, 'complete: no card (the view shows the way back)');
+	const api = sim.makeRunner(s, null);
+	assert.strictEqual(sim.runCommand(api, 'review'), `review: ${ids.length}/${ids.length} right, complete`);
+	assert.strictEqual(sim.runCommand(api, 'review off'), 'review off');
+	assert.ok(core.pickCard(), 'after the review, play goes on as usual');
+	assert.strictEqual(core.startReview([999999], {}).ids.length, 0);
+	assert.ok(core.reviewComplete(), 'a line with no course units is complete at once (nothing to review, only the way back)');
+	core.endReview();
+});
+
 test('sense labels ("에 (location)") never reach a trial: no homonym sibling as a distractor, recall choices without the label', () => {
 	const G = require('../fc2/game.js'), D = require('../data/data.js').DATA_SCHEMA;
 	const s = sim.createSim({ seed: 7 }), core = s.core;

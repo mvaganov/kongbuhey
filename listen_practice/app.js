@@ -5,7 +5,11 @@
  * Data: window.LISTEN_INDEX (audio_index.js, committed; tools/listen_build.js index) and the transcripts, either
  * window.LISTEN_TRANSCRIPTS (../local/listen_transcripts.js, only on this computer) or a copy imported on the phone from
  * local/listen_transcripts.json and kept in localStorage. Never put transcript text in this folder: it is published.
- * localStorage keys: kb.listen.*  (track, rate, pos.<url>, ans.<section key>, transcripts).
+ * localStorage keys: kb.listen.*  (track, rate, pos.<url>, ans.<section key>, chk.<section key>, transcripts).
+ * chk.<key> = { <line index>: { first, last, done } }: the score (%) of the first and the latest Check, and whether the latest one
+ * had every transcript syllable right (all green). The track list marks a track ✅ when every line is done, 📝 when started.
+ * "Review language" on a line opens ../fc2/index.html?review=<unit ids>&back=<this page>#t=<track url>&line=<i>: a flashcard
+ * review of that line's units (ids from tools/listen_build.js transcripts) that ends with a card leading back here.
  */
 (function () {
 	'use strict';
@@ -77,19 +81,34 @@
 		});
 		labelOptions();
 		if (!tracks.length) { $('lines').innerHTML = '<p class="note">audio_index.js is missing or empty: run node tools/listen_build.js index.</p>'; return; }
+		// Back from a line review in fc2/: #t=<track url>&line=<i> picks the track (and scrolls to the line in selectTrack).
+		const hash = new URLSearchParams(location.hash.slice(1));
+		if (hash.get('t')) store.set('track', hash.get('t'));
+		scrollToLine = hash.has('line') ? Number(hash.get('line')) : null;
+		if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { /* file:// in some browsers */ }
 		const last = tracks.findIndex(t => t.track.url === store.get('track', ''));
 		sel.value = String(last >= 0 ? last : 0);
 		sel.addEventListener('change', () => selectTrack(true));
 		selectTrack(false);
 	}
-	/** Option text; ✎ marks tracks that have a transcript to write against. */
+	/** 'done' (every line's latest Check all green), 'started' (something written or checked), 'open' (a transcript, untouched), '' (none). */
+	function trackState(t) {
+		const lines = transcripts && transcripts[t.key];
+		if (!lines) return '';
+		const chk = store.get('chk.' + t.key, {}), ans = store.get('ans.' + t.key, {});
+		if (lines.length && lines.every((_, i) => chk[i] && chk[i].done)) return 'done';
+		return Object.keys(chk).length || Object.values(ans).some(a => String(a || '').trim()) ? 'started' : 'open';
+	}
+	const STATE_MARK = { done: '  ✅', started: '  📝', open: '  ✎', '': '' };
+	/** Option text with the track's progress: ✅ complete, 📝 started, ✎ a transcript to write against. */
 	function labelOptions() {
 		Array.from($('track').options).forEach(opt => {
 			const t = tracks[Number(opt.value)];
-			if (t) opt.textContent = `${t.page.title} · ${t.track.label}` + (transcripts && transcripts[t.key] ? '  ✎' : '');
+			if (t) opt.textContent = `${t.page.title} · ${t.track.label}` + STATE_MARK[trackState(t)];
 		});
 	}
 	const current = () => tracks[Number($('track').value)] || null;
+	let scrollToLine = null;
 
 	function selectTrack(autoplay) {
 		const t = current();
@@ -208,6 +227,36 @@
 		}
 		box.insertAdjacentHTML('beforeend', `<p class="note">${lines.length} lines. Write what you hear for each, then Check.</p>`);
 		lines.forEach((line, i) => box.appendChild(lineCard(t.key, i, line)));
+		if (scrollToLine !== null) {
+			const card = box.querySelectorAll('.line')[scrollToLine];
+			scrollToLine = null;
+			// Just below the sticky player (it would cover a line scrolled to the top).
+			if (card) setTimeout(() => window.scrollBy(0, card.getBoundingClientRect().top - $('player').getBoundingClientRect().bottom - 8), 50);
+		}
+	}
+
+	/** Remember a Check of line i: the first score stays, the latest replaces the last; done = every transcript syllable right. */
+	function recordCheck(key, i, r) {
+		const all = store.get('chk.' + key, {}), pct = Math.round(r.score * 100), prev = all[i];
+		all[i] = { first: prev ? prev.first : pct, last: pct, n: (prev ? prev.n || 1 : 0) + 1, done: r.counts.total > 0 && r.counts.ok === r.counts.total };
+		store.set('chk.' + key, all);
+		return all[i];
+	}
+	/** At most two pills: the first Check (the first attempt) and, after more Checks, the latest one (where you stopped). */
+	function pillsHtml(c) {
+		if (!c) return '';
+		const pill = (label, pct, cls) => `<span class="pill ${cls}">${label} ${pct}%</span>`;
+		return `<div class="pills">${pill('1st', c.first, 'first')}${(c.n || 1) > 1 ? pill('last', c.last, c.done ? 'last done' : 'last') : ''}</div>`;
+	}
+
+	/** Leave for a flashcard review of this line's units (fc2/); the answers are already saved, the audio position is saved now. */
+	function reviewLanguage(t, i, line) {
+		if (!line.units) { alert('These transcripts have no unit lists yet. On the computer run "node tools/listen_build.js transcripts", then import local/listen_transcripts.json again.'); return; }
+		audio.pause();
+		store.set('pos.' + t.track.url, Math.floor(audio.currentTime || 0));
+		const back = location.href.split('#')[0] + '#' + new URLSearchParams({ t: t.track.url, line: String(i) });
+		const q = new URLSearchParams({ review: line.units.join(','), back, title: `${t.page.title} · ${t.track.label} · Line ${i + 1}` });
+		location.href = '../fc2/index.html?' + q;
 	}
 
 	function lineCard(key, i, line) {
@@ -215,7 +264,7 @@
 		const card = document.createElement('div');
 		card.className = 'line';
 		const who = line && line.speaker ? ` · ${escapeHtml(line.speaker)}` : '';
-		card.innerHTML = `<h3><span>${line ? `Line ${i + 1}${who}` : 'Notes'}</span><span class="score"></span></h3>
+		card.innerHTML = `<h3><span class="lh">${line ? `Line ${i + 1}${who}<button class="btn tiny review" title="Flashcards for this line's words and grammar">📚 Review language</button>` : 'Notes'}</span><span class="score"></span></h3>
 			<textarea lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${line ? '들은 대로 써 보세요' : ''}"></textarea>
 			<div class="row"><button class="btn small replay"></button>${line ? '<button class="btn small check">Check</button><button class="btn small show">Show answer</button>' : ''}</div>
 			<div class="result"></div>`;
@@ -228,17 +277,28 @@
 		replay.addEventListener('mousedown', e => e.preventDefault());
 		replay.addEventListener('click', () => { if (audio.paused) { seekBy(-3); play(); } else audio.pause(); });
 		ta.value = answers[i] || '';
-		ta.addEventListener('input', () => { const a = store.get('ans.' + key, {}); a[i] = ta.value; store.set('ans.' + key, a); });
+		let started = Boolean(ta.value.trim());
+		ta.addEventListener('input', () => {
+			const a = store.get('ans.' + key, {}); a[i] = ta.value; store.set('ans.' + key, a);
+			if (!started && ta.value.trim()) { started = true; labelOptions(); }   // the track is now 📝 started
+		});
 		if (!line) return card;
 		const result = card.querySelector('.result'), score = card.querySelector('.score');
+		card.querySelector('.review').addEventListener('click', () => reviewLanguage(current(), i, line));
+		const showCheck = (r, c) => {
+			score.textContent = c.last + '%';
+			result.innerHTML = `<span class="lbl">Transcript</span>${spans(r.expected)}
+				<span class="lbl">You wrote</span>${spans(r.typed)}${LEGEND}
+				${line.en ? `<div class="en">${escapeHtml(line.en)}</div>` : ''}${pillsHtml(c)}`;
+		};
 		card.querySelector('.check').addEventListener('click', () => {
 			if (!ta.value.trim()) { result.innerHTML = '<span class="note">Write something first (or use Show answer).</span>'; return; }
 			const r = window.ListenCompare.compare(line.ko, ta.value);
-			score.textContent = Math.round(r.score * 100) + '%';
-			result.innerHTML = `<span class="lbl">Transcript</span>${spans(r.expected)}
-				<span class="lbl">You wrote</span>${spans(r.typed)}${LEGEND}
-				${line.en ? `<div class="en">${escapeHtml(line.en)}</div>` : ''}`;
+			showCheck(r, recordCheck(key, i, r));
+			labelOptions();
 		});
+		const saved = store.get('chk.' + key, {})[i];   // checked before (e.g. back from a line review): show where it stood
+		if (saved && ta.value.trim()) showCheck(window.ListenCompare.compare(line.ko, ta.value), saved);
 		card.querySelector('.show').addEventListener('click', () => {
 			result.innerHTML = `<span class="lbl">Transcript</span>${escapeHtml(line.ko)}${line.en ? `<div class="en">${escapeHtml(line.en)}</div>` : ''}`;
 		});

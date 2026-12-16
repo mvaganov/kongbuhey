@@ -12,6 +12,11 @@ const { escapeHtml } = R;
 const C = window.DATA_SCHEMA;
 // ?debug[=scene]: see fc2/debug.js. Debug mode keeps its own localStorage namespace and skips the unit database.
 const DEBUG = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('debug');
+/** url when it is a page of this site (same protocol and host, so file:// pages too), else ''. Used for the line review's way back. */
+function sameSiteUrl(url) {
+	if (!url) return '';
+	try { const u = new URL(url, location.href); return u.protocol === location.protocol && u.host === location.host ? u.href : ''; } catch (_) { return ''; }
+}
 const LS = DEBUG === null ? 'kb.fc2.v1.' : 'kb.fc2.dbg.', OLD = 'kb.fc.v1.';
 // ?debug scenes REPLACE the whole save (coins, units, progress) with a staged state, so a ?debug page must never write anything:
 // otherwise opening a scene silently overwrites whatever was saved under the debug namespace. Tests add &persist to exercise saving.
@@ -190,6 +195,9 @@ class FC2App {
 		for (const [id, text] of Object.entries(this.notes)) if (text !== notesBefore[id]) this.saveCell(Number(id), 'notes', text);
 		const sess = store().unpackSession(ls.get(LS + 'session', null), this.clock.sec(), 3 * 3600);
 		if (sess) this.session = { ...this.newSession(), ...sess, round: sess.round || this.newRound() };
+		this.core.review = ls.get(LS + 'review', null) || null;   // a line review in progress (listen_practice/ "Review language")
+		this.reviewFromUrl();
+		if (this.core.review) { this.tab = 'play'; this.pickCard(); }
 		this.applyCosmetics();
 		this.findRecoverable();
 		this.telStart();
@@ -224,7 +232,7 @@ class FC2App {
 		return g;
 	}
 
-	save() { this.ensureCoreUnlocked(); this.syncAvail(); ls.set(LS + 'game', this.g); this.telWrite(); if (window.FC2Store) ls.set(LS + 'session', window.FC2Store.packSession(this.session, this.clock.sec())); else store(); this.queueMirror(); }
+	save() { this.ensureCoreUnlocked(); this.syncAvail(); ls.set(LS + 'game', this.g); ls.set(LS + 'review', this.core.review); this.telWrite(); if (window.FC2Store) ls.set(LS + 'session', window.FC2Store.packSession(this.session, this.clock.sec())); else store(); this.queueMirror(); }
 	/** Write the progress mirror soon (debounced); flush() writes everything now (page hide, tab switch). */
 	queueMirror() { if (this.mirrorTimer) return; this.mirrorTimer = setTimeout(() => { this.mirrorTimer = null; this.writeMirror(); }, 250); }
 	/**
@@ -245,7 +253,7 @@ class FC2App {
 	flush() {
 		if (!this.g) return;
 		if (this.mirrorTimer) { clearTimeout(this.mirrorTimer); this.mirrorTimer = null; }
-		this.writeMirror(); ls.set(LS + 'game', this.g); this.telWrite();
+		this.writeMirror(); ls.set(LS + 'game', this.g); ls.set(LS + 'review', this.core.review); this.telWrite();
 		if (window.FC2Store) ls.set(LS + 'session', window.FC2Store.packSession(this.session, this.clock.sec()));
 	}
 	// ---------- telemetry (fc2/telemetry.js; records come from FC2Core.logEvent) ----------
@@ -844,15 +852,48 @@ class FC2App {
 		return `<div class="tally" id="tally"><span class="t-right" title="Right answers">✔ ${r}</span><span class="t-wrong" title="Wrong answers">✘ ${w}</span>${b ? `<span class="t-bonus" title="Bonus Points: sentence quizzes passed">✨ ${b}</span>` : ''}${r + w ? '<button type="button" class="btn small ghost" data-act="tally-clear" title="Start this unit\'s right/wrong count again">Clear</button>' : ''}</div>`;
 	}
 
+	// ---------- line review (listen_practice/ "Review language" opens ?review=<ids>&back=<url>&title=<text>) ----------
+	/**
+	 * Start the review a listening page asked for, then drop the parameters from the address so a reload continues this review
+	 * (kept in localStorage) instead of starting it again. back must be a page of this site: never send the player elsewhere.
+	 */
+	reviewFromUrl() {
+		if (typeof location === 'undefined') return;
+		const q = new URLSearchParams(location.search);
+		if (!q.has('review')) return;
+		const ids = (q.get('review') || '').split(',').map(Number).filter(n => n > 0);
+		this.core.startReview(ids, { back: sameSiteUrl(q.get('back')), title: (q.get('title') || '').slice(0, 80) });
+		['review', 'back', 'title'].forEach(k => q.delete(k));
+		try { window.history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (_) { /* file:// in some browsers */ }
+	}
+	reviewBarHtml() {
+		const r = this.core.review, total = r.ids.length, left = this.core.reviewLeft().length;
+		return `<div class="review-bar"><span>🎧 ${escapeHtml(r.title || 'Line review')} · <b>${total - left}/${total}</b> right</span>${r.back ? '<button type="button" class="btn small" data-act="review-back">↩ Listening</button>' : ''}<button type="button" class="btn small ghost" data-act="review-end" aria-label="End the line review">✕</button></div>`;
+	}
+	/** The special card once every unit of the line had a positive answer (or the line had none in the course). */
+	reviewDoneHtml() {
+		const r = this.core.review, n = r.ids.length;
+		const msg = n ? `All ${n} units of ${escapeHtml(r.title || 'this line')} had a right answer.` : `No course units were found in ${escapeHtml(r.title || 'this line')}.`;
+		return `<article class="card review-done" id="review-done"><div class="rd-icon">${n ? '✅' : '🤷'}</div><h2>${n ? 'Line reviewed' : 'Nothing to review'}</h2><p class="muted">${msg}</p>
+			${r.back ? '<button type="button" class="btn primary rd-back" data-act="review-back">🎧 Back to the listening test</button>' : ''}
+			<button type="button" class="btn ghost" data-act="review-end">Keep playing here</button></article>`;
+	}
+	reviewBack() {
+		const back = this.core.review && this.core.review.back;
+		this.core.endReview(); this.flush();
+		if (back) location.href = back; else { this.pickCard(); this.renderTabs(); this.renderScreen(true); }
+	}
+
 	playHtml() {
 		const s = this.session, k = this.card;
+		if (this.core.review && !k && this.core.reviewComplete()) return this.reviewDoneHtml();
 		if (!k) return '<div class="empty"><h2>Nothing to study yet</h2><p class="muted">Pull your first units in the Shop. The first pull is free.</p><button type="button" class="btn primary wide" data-act="tab" data-tab="shop">🛒 Open the Shop</button></div>';
 		const p = this.unitOf(k.id), cap = G.comboCap(this.g), combo = Math.min(s.combo, cap);
 		const mode = k.mode === 'trial' ? '<span class="mode m-trial">⚔ Trial</span>' : k.mode === 'harvest' ? `<span class="mode m-harvest">${STATUS_LABEL[k.st]} · ${T.HARVEST_PAY[p.tier]} 냥</span>`
 			: k.mode === 'learn' ? `<span class="mode m-learn">🌱 Learning ${Math.max(0, p.score)}/${T.ESTABLISHED}</span>` : '<span class="mode m-practice">Practice · nothing ripe</span>';
 		const pips = Array.from({ length: T.ROUND }, (_, i) => `<i class="${i < s.round.n ? 'on' : ''}"></i>`).join('');
 		const scorebar = k.mode === 'trial' ? (k.side === 'back' ? '<nav class="scorebar one"><button type="button" class="btn primary wide" data-act="continue">Continue ▶</button></nav>' : '') : k.side === 'back' ? `<nav class="scorebar">${SCORES.map(([v, label]) => `<button type="button" class="score" data-act="score" data-v="${v}" style="--h:${SCORE_HUE[v]}"><b>${v > 0 ? '+' : ''}${v}</b>${label}</button>`).join('')}</nav>` : '';
-		return `<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
+		return `${this.core.review ? this.reviewBarHtml() : ''}<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
 			<article class="card ${k.side} k-${k.mode}" id="card">${this.cardHtml()}</article>${scorebar}`;
 	}
 
@@ -1569,6 +1610,8 @@ class FC2App {
 			case 'continue': if (this.card && this.card.done && !this.card.left) { this.card.left = true; this.advance(0); } break;
 			case 'claim': this.claim(Number(el.dataset.i), el); break;
 			case 'ascend': this.ascend(); break;
+			case 'review-back': this.reviewBack(); break;
+			case 'review-end': this.core.endReview(); this.save(); this.pickCard(); this.renderTabs(); this.renderScreen(true); break;
 			case 'next-round': this.closeModal(); if (this.tab !== 'play') this.go('play'); else this.maybeSpeak('front'); break;
 			case 'speak-unit': if (this.card) window.speakKorean(G.shownKo(this.units.get(this.card.id)[C.Korean]), el); break;
 			case 'speak-sent': { const s = this.card && this.card.sentences[Number(el.dataset.i)]; if (s) { window.speakKorean(s.ko, el); this.markSeen(R.unitIdsOf(s)); } break; }
