@@ -147,6 +147,7 @@ if (require.main === module) require('./cli_help.js').exitWithHelp(() => subcomm
 
 const fs = require('fs');
 const path = require('path');
+const JsLiteral = require('./js_literal.js');
 
 const ROOT = path.resolve(__dirname, '..');
 const REAL_VS_PATH = path.join(ROOT, 'data', 'verified_sentences.js');
@@ -224,48 +225,10 @@ const shortUnit = (u) => u ? `${u[D.Korean]}(${u[D.Id]})` : '?';
 // Edits replace one element of one row in place, so diffs stay one line and K.* constants survive.
 function readSrc() { return fs.readFileSync(VS_PATH, 'utf8'); }
 
-function matchClose(src, start) {
-	let depth = 0;
-	let inStr = false;
-	for (let i = start; i < src.length; i++) {
-		const c = src[i];
-		if (inStr) {
-			if (c === '\\') i++;
-			else if (c === '"') inStr = false;
-			continue;
-		}
-		if (c === '"') inStr = true;
-		else if (c === '[' || c === '{') depth++;
-		else if (c === ']' || c === '}') { depth--; if (depth === 0) return i; }
-	}
-	throw new Error('unbalanced brackets at ' + start);
-}
-
-// Top-level element spans of the array literal src[start..end] (start '[' and end ']').
-function splitTop(src, start, end) {
-	const spans = [];
-	let depth = 0;
-	let inStr = false;
-	let elStart = start + 1;
-	for (let i = start + 1; i < end; i++) {
-		const c = src[i];
-		if (inStr) {
-			if (c === '\\') i++;
-			else if (c === '"') inStr = false;
-			continue;
-		}
-		if (c === '"') inStr = true;
-		else if (c === '[' || c === '{') depth++;
-		else if (c === ']' || c === '}') depth--;
-		else if (c === ',' && depth === 0) { spans.push([elStart, i]); elStart = i + 1; }
-	}
-	if (src.slice(elStart, end).trim()) spans.push([elStart, end]);
-	return spans.map(([s, e]) => {
-		while (/\s/.test(src[s])) s++;
-		while (e > s && /\s/.test(src[e - 1])) e--;
-		return { s, e };
-	});
-}
+// Bracket-aware scanning is shared (tools/js_literal.js): the closing bracket of a row, and the top-level element spans
+// { s, e } of the array literal src[start..end] (start '[' and end ']').
+const matchClose = JsLiteral.closeIndex;
+const splitTop = JsLiteral.arrayElementSpans;
 
 function locateRow(src, id) {
 	const marker = `\n\t[${JSON.stringify(id)},`;

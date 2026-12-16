@@ -55,9 +55,8 @@ one a `printHelp()` or `require('./tools/cli_help.js').exitWithHeaderHelp(__file
 statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text search for `process.argv` and enforces this.
 - `select.js`: query, UPDATE and INSERT language units, with schema validation.
 - `ingest.js`: curriculum ingestion pipeline for a passage or `--text`.
-- `verify_sentences_cli.js`: interactive per-unit review of generated verified sentences.
+- `verify_sentences_cli.js`: verified templates: interactive per-unit review loop, `--locate` (line ranges), `--find`, `--list`, `--status`, `<unitId> <seed>`.
 - `schema_analysis.js`: data.js taxonomy report; generates `data/schema_summary.json`.
-- `verify_sentences_cli.js`: verified templates: `--locate` (line ranges), `--find`, `--list`, `--status`, `<unitId> <seed>`, the verification loop.
 - `tools/vs_tune.js`: verified-sentence templates: slot tags and rules, gaps, slot fixtures, `fixtures --unsure` (native-speaker
   review list, written to `local/native_review.txt`), `human <gid> right|wrong` to record the answers.
 - `tools/triage_flags.js`: "⚐ Bad sentence" flags -> golden fixtures.

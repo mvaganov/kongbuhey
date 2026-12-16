@@ -1140,7 +1140,7 @@ async function runSuite() {
 	);
 
 	// 14f. PriorityScore Validation & Tier 0.5 Support
-	const selectModule = require('../select.js');
+	const selectModule = require('../tools/data_file.js');
 	let threwOnPlaceholder = false;
 	try {
 		selectModule.buildUnitFromRecord({
@@ -1150,13 +1150,13 @@ async function runSuite() {
 	} catch (e) {
 		threwOnPlaceholder = true;
 	}
-	assert(threwOnPlaceholder, 'select.js buildUnitFromRecord rejects unassigned scaffold PriorityScore string');
+	assert(threwOnPlaceholder, 'data_file.js buildUnitFromRecord rejects unassigned scaffold PriorityScore string');
 
 	const unitWithHalf = selectModule.buildUnitFromRecord({
 		Korean: '가다',
 		PriorityScore: 0.5
 	}, 'test_source');
-	assert(unitWithHalf[DATA_SCHEMA.PriorityScore] === 0.5, 'select.js buildUnitFromRecord accepts PriorityScore 0.5');
+	assert(unitWithHalf[DATA_SCHEMA.PriorityScore] === 0.5, 'data_file.js buildUnitFromRecord accepts PriorityScore 0.5');
 
 	const psCol = DEFAULT_COLUMNS_SPEC.find(c => c.key === 'PriorityScore');
 	assert(psCol && psCol.type === 'number', 'webapp/db.js defines PriorityScore with type number to support decimal tiers');

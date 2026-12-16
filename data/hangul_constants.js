@@ -78,7 +78,7 @@ const HANGUL_CONSTANTS = Object.freeze({
 	TAGS_SEMANTIC_TAG_SELECTION_WHITELIST: Object.freeze({
 		"SUPPRESS_SEMANTIC_DIVERSITY_WARNING": {
 			rationale: "Directive tag on verbs with < 3 curriculum arguments (e.g. 닦다, 부르다, 차다, 끼다, 누르다, 긋다, 벌다) to explicitly exempt them from diversity starvation alerts when curriculum vocabulary is inherently bounded.",
-			checkedBy: "select.js (auditSemanticRules / validateLanguageUnitSemanticSelection)"
+			checkedBy: "tools/unit_semantics.js (auditSemanticRules / validateLanguageUnitSemanticSelection)"
 		},
 		"cosmetics": {
 			rationale: "Selection constraint tag queried by collocation_filter on topical hygiene and beauty verbs such as 바르다 (to apply/smear lotion, cream, makeup).",

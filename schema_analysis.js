@@ -829,7 +829,7 @@ function auditSemanticTaxonomy(dataPath = DEFAULT_DATA_PATH, options = {}) {
 	// Lazy require specs & rules
 	const { ACTION_VERB_SPECS, DESCRIPTIVE_VERB_SPECS } = require('./data/verb_argument_specs.js');
 	const { GRAMMAR_TAGS, CURRICULUM_TAXONOMY_TAGS, SEMANTIC_TAG_SELECTION_WHITELIST } = require('./korean/constants/tags.js');
-	const { auditSemanticRules } = require('./select.js');
+	const { auditSemanticRules } = require('./tools/unit_semantics.js');
 
 	// 1. Ghost Specs Detection (Consumer-side orphan check)
 	const ghostSpecs = [];

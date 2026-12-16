@@ -137,6 +137,53 @@ try {
 		for (const f of [PEND, DUP_TODO]) fs.rmSync(f, { force: true });
 	}
 
+	// Single-row INSERT takes the INSERT FROMFILE path: an existing Id is an error, a near duplicate is held, the last row keeps no trailing comma
+	{
+		const PEND = path.join(os.tmpdir(), `select_test_pending1_${process.pid}.txt`);
+		const ONE_TODO = path.join(os.tmpdir(), `select_test_one_todo_${process.pid}.json`);
+		const opts = { dataFile: TMP, source: 'selecttest', pendingPath: PEND, expansionTodoPath: ONE_TODO };
+		let threw = false;
+		try { select.execute(`INSERT INTO KR_EN_languageUnits (Id, ko, en, pos, tags, ps, sd) VALUES (${lineId}, '시험한줄', 'x', 'Noun', ["shape"], 3, {"domain": "shape"})`, opts); } catch (e) { threw = /already exists/.test(e.message); }
+		assert(threw, 'single-row INSERT with an existing Id is an error (it used to append a row with that Id)');
+		const n = load().KR_EN_languageUnits.length;
+		const dup = load().KR_EN_languageUnits[lineId][D.Korean];
+		const r = select.execute(`INSERT INTO KR_EN_languageUnits (ko, en, pos, tags, ps, sd) VALUES ('${dup} (x)', 'x', 'Noun', ["shape"], 3, {"domain": "shape"})`, opts);
+		assert(r.inserted === 0 && r.pending.length === 1 && fs.existsSync(PEND) && load().KR_EN_languageUnits.length === n, 'single-row INSERT of a near duplicate is held in the pending file');
+		const text = fs.readFileSync(TMP, 'utf8');
+		const close = text.lastIndexOf('\n];');
+		assert(!/,\s*$/.test(text.slice(text.lastIndexOf('\n', close - 1), close)), 'after INSERTs the last unit row has no trailing comma');
+		for (const f of [PEND, ONE_TODO]) fs.rmSync(f, { force: true });
+	}
+
+	// DELETE and ADD column were removed (Ids are row indices): they fail with the reason, and change nothing
+	{
+		const snap = fs.readFileSync(TMP, 'utf8');
+		for (const cmd of [`DELETE FROM KR_EN_languageUnits WHERE Id = ${lineId}`, 'ADD Extra "" LAST']) {
+			let msg = '';
+			try { select.execute(cmd, { dataFile: TMP }); } catch (e) { msg = e.message; }
+			assert(/ was removed: /.test(msg) &&fs.readFileSync(TMP, 'utf8') === snap, `${cmd.split(' ')[0]} is refused with the reason (${msg.slice(0, 40)})`);
+		}
+	}
+
+	// Semantic checks (tools/unit_semantics.js): each kind is found, strict throws it, and messages name the real spec files
+	{
+		const US = require('../tools/unit_semantics.js');
+		const units = load().KR_EN_languageUnits;
+		const verb = units.find(u => u[D.PartofSpeech] === K.ACTION_VERB && [...u[D.SemanticTags]].some(t => t.startsWith('transitive_')) && !/[(]/.test(u[D.English]));
+		const withTags = (u, tags, sd) => { const c = [...u]; c[D.SemanticTags] = tags; if (sd) c[D.SemanticData] = sd; return c; };
+		const kinds = u => US.semanticIssues(u, D).map(i => i.kind);
+		assert(kinds(verb).length === 0, `a valid action verb has no issues (${verb[D.Korean]})`);
+		const unreg = withTags(verb, [...verb[D.SemanticTags], 'transitive_no_such_selection']);
+		assert(kinds(unreg).includes('unregistered'), 'an unregistered selection tag is found');
+		let msg = '';
+		try { US.validateLanguageUnitSemanticSelection(unreg, null, D, { strict: true }); } catch (e) { msg = e.message; }
+		assert(/ACTION_VERB_SPECS \(data\/verb_argument_specs\.js\)/.test(msg) && !/korean\.js/.test(msg), 'strict validation throws it, naming data/verb_argument_specs.js (not korean.js)');
+		const conflated = withTags(verb, ['weather', 'clothing', 'transitive_clothing']);
+		assert(kinds(conflated).includes('ambiguity'), 'weather + clothing senses in one row are an ambiguity');
+		const badFilter = withTags(verb, [...verb[D.SemanticTags]], { domain: 'x', collocation_filter: 'not a filter' });
+		assert(kinds(badFilter).includes('filter'), 'an unparseable collocation_filter is found');
+	}
+
 	// --dry-run writes nothing
 	const snapshot = fs.readFileSync(TMP, 'utf8');
 	fs.writeFileSync(REC, JSON.stringify([{ Id: lineId, English: 'dry run' }]));

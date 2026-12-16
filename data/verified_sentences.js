@@ -55,41 +55,16 @@ const VERIFIED_SLOT_SCHEMA = {
 
 /**
  * Returns Map<templateId, {start, end}> of 1-based inclusive line numbers for each VERIFIED_SENTENCES
- * entry in this file. Tracks bracket depth (string-aware), so entries split over several lines work.
+ * entry in this file (entries split over several lines included; scanner in tools/js_literal.js).
  * Node-only (reads this source file); returns an empty map in browsers.
  */
 function getTemplateLineRanges() {
 	const ranges = new Map();
 	if (typeof require === 'undefined') return ranges;
 	const lines = require('fs').readFileSync(__filename, 'utf8').split('\n');
-	let inArray = false, start = -1, depth = 0, quote = null, id = null;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i];
-		if (!inArray) {
-			if (/^const VERIFIED_SENTENCES = \[/.test(line)) inArray = true;
-			continue;
-		}
-		if (start === -1) {
-			if (/^\];/.test(line)) break;
-			const m = line.match(/^\s*\["(vs_[^"]+)"/);
-			if (!m) continue;
-			start = i; depth = 0; id = m[1];
-		}
-		for (let c = 0; c < line.length; c++) {
-			const ch = line[c];
-			if (quote) {
-				if (ch === '\\') c++;
-				else if (ch === quote) quote = null;
-				continue;
-			}
-			if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
-			if (ch === '[' || ch === '{' || ch === '(') depth++;
-			else if (ch === ']' || ch === '}' || ch === ')') depth--;
-		}
-		if (depth <= 0 && !quote) {
-			ranges.set(id, { start: start + 1, end: i + 1 });
-			start = -1;
-		}
+	for (const r of require('../tools/js_literal.js').rowLineRanges(lines, line => /^const VERIFIED_SENTENCES = \[/.test(line))) {
+		const m = lines[r.start].match(/^\s*\["(vs_[^"]+)"/);
+		if (m) ranges.set(m[1], { start: r.start + 1, end: r.end + 1 });
 	}
 	return ranges;
 }

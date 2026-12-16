@@ -85,7 +85,7 @@ const SCHEMA_ANALYSIS_PATH = path.resolve(__dirname, 'schema_analysis.js');
 const EXHAUSTIVE_PATH = path.resolve(__dirname, 'tools/exhaustive.js');
 const TEXT_ANALYZER_PATH = path.resolve(__dirname, 'tools/text_analyzer.js');
 const STUDYTEXTS_PATH = path.resolve(__dirname, 'local/studytexts.js');
-const { validateLanguageUnitSemanticSelection } = require('./select.js');
+const { validateLanguageUnitSemanticSelection } = require('./tools/unit_semantics.js');
 
 // Known fully-ingested passages that must ALWAYS have 0 gaps (regression tests)
 const INGESTED_STUDY_TEXTS = ["studytext12", "studytext21", K.STUDYTEXT22, "studytext31", "studytext41", "studytext42", "studytext51", "studytext52", "studytext61", "studytext62", "studytext71", "studytext72", "studytext81", "studytext82", "studytext101", "studytext102", "studytext111", "studytext112", "studytext121", "studytext122", "studytext131", "studytext132", "studytext141", "studytext142", "studytext151", "studytext152", "studytext161", "studytext162"];

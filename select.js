@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 if (typeof require === 'function' && typeof module !== 'undefined' && require.main === module) require('./tools/exit_log.js').watch('select.js'); // failed runs -> test.js report
 
-// Universal Constants
-const { K } = (typeof require !== 'undefined') ? require('./data/constants.js') : (typeof window !== 'undefined' ? window : {});
 /**
  * select.js - SQL-like query and data manipulation CLI tool for kongbuhey's data.js.
  *
@@ -12,7 +10,13 @@ const { K } = (typeof require !== 'undefined') ? require('./data/constants.js') 
  *   - SELECT: Extract subsets of KR_EN_languageUnits by columns, with WHERE, ORDER BY, LIMIT, OFFSET.
  *   - UPDATE: Update language units in data.js from an edited file (JSON, JSONL, TSV) or inline SQL.
  *   - INSERT: Add new language units to data.js from a file or inline SQL.
- *   - DELETE: Remove language units matching WHERE criteria.
+ *   - COUNT, AUDIT (semantic selection rules, tools/unit_semantics.js).
+ * There is no DELETE and no ADD column, on purpose: a unit's Id is its row index, so removing a row would shift every later
+ * Id and break every reference to it (merge duplicates with tools/merge_units.js, which leaves an alias row). Schema
+ * changes are a codemod, agreed with the owner first (CLAUDE.md).
+ *
+ * Library code: tools/data_file.js (schema, rows, data.js as text, input files), tools/js_literal.js (bracket-aware
+ * scanning), tools/unit_semantics.js (validation of each written unit).
  *
  * Output Formats: json (default), jsonl, tsv, table, raw
  */
@@ -32,10 +36,10 @@ COMMANDS:
                                             in pending_confirmation.txt (the rest are inserted; exit 1; commits are blocked while
                                             it exists). Remove the real duplicates there, then INSERT FROMFILE that file --force
                                             (skips the check and deletes the file).
-  INSERT INTO KR_EN_languageUnits (<cols>) VALUES (<vals>)
-  DELETE FROM KR_EN_languageUnits WHERE <cond>
-  ADD <col> <defaultVal> (FIRST|LAST|AFTER <c>|BEFORE <c>)   Alter schema & rows
+  INSERT INTO KR_EN_languageUnits (<cols>) VALUES (<vals>)   One unit, same checks as INSERT FROMFILE
   AUDIT [SEMANTIC]                          Audit verbs for semantic rule coverage and starvation
+  (No DELETE or ADD column: Ids are row indices, so deleting shifts every later Id. Merge duplicates with
+  tools/merge_units.js; change the schema with a codemod, agreed first.)
 
 OPTIONS:
   --source, -s <tag>   Curriculum source for inserted units (default: \`::YYYYMMDD\`)
@@ -70,7 +74,7 @@ LINE LOCATION (--locate, ON by default):
   as written anywhere: ~/- and spaces ignored, each "/" alternative tried, else headwords containing it, e.g. "수 있다")
   Turn the column off: --locate=false | --locate false | --locoff | --noloc | --no-locate
   Line numbers go stale after any edit that adds/removes lines; re-run select.js before the next edit.
-  After hand-editing data.js, run node test.js. UPDATE/DELETE via select.js collapse a split entry to one line.
+  After hand-editing data.js, run node test.js. UPDATE via select.js collapses a split entry to one line.
 
 Examples:
   Find next ID:  node select.js "SELECT Id ORDER BY Id DESC LIMIT 1"
@@ -97,689 +101,13 @@ Examples:
 const fs = require('fs');
 const path = require('path');
 const { findUnitsByText, isOptionArg } = require('./tools/unit_lookup.js');
-
+const { splitTopLevel } = require('./tools/js_literal.js');
 const {
-	ACTION_VERB_SPECS,
-	DESCRIPTIVE_VERB_SPECS,
-	getNounCandidatesForVerb,
-	getSubjectCandidatesForDescriptiveVerb,
-	parseAndValidateCollocationFilter,
-	hasTag
-} = require('./korean/index.js');
-
-const DATA_FILE_PATH = path.resolve(__dirname, 'data/data.js');
-
-// --- Schema Definitions ---
-let SCHEMA_COLUMNS = [
-	{ name: "Id", index: 0, type: "number" },
-	{ name: "Korean", index: 1, type: "string" },
-	{ name: "English", index: 2, type: "string" },
-	{ name: "PartofSpeech", index: 3, type: "string" },
-	{ name: "SemanticTags", index: 4, type: "tags" },
-	{ name: "Disambiguation", index: 5, type: "string" },
-	{ name: "Conjugation", index: 6, type: "conjugation" },
-	{ name: "Source", index: 7, type: "string" },
-	{ name: "PriorityScore", index: 8, type: "number" },
-	{ name: "FormalityLevel", index: 9, type: "string" },
-	{ name: "HonorificRules", index: 10, type: "string" },
-	{ name: "SemanticData", index: 11, type: "json" },
-	{ name: "SyntaxFrame", index: 12, type: "string" }
-];
-
-function getSchemaColumns(DATA_SCHEMA) {
-	if (!DATA_SCHEMA) return SCHEMA_COLUMNS;
-	const cols = [];
-	for (let i = 0; ; i++) {
-		if (DATA_SCHEMA[i] !== undefined) {
-			const name = DATA_SCHEMA[i];
-			let type = "string";
-			if (name === "Id" || name === "PriorityScore") type = "number";
-			else if (name === "SemanticTags") type = "tags";
-			else if (name === "Conjugation") type = "conjugation";
-			else if (name === "SemanticData" || name === "SemanticVector") type = "json";
-			cols.push({ name, index: i, type });
-		} else {
-			break;
-		}
-	}
-	return cols.length > 0 ? cols : SCHEMA_COLUMNS;
-}
-
-try {
-	const initialData = require(DATA_FILE_PATH);
-	if (initialData && initialData.DATA_SCHEMA) {
-		SCHEMA_COLUMNS = getSchemaColumns(initialData.DATA_SCHEMA);
-	}
-} catch (_) { }
-
-// constants-disable
-const COLUMN_ALIASES = {
-	"korean": "Korean", "ko": "Korean",
-	"english": "English", "en": "English",
-	"partofspeech": "PartofSpeech", "pos": "PartofSpeech", "part_of_speech": "PartofSpeech",
-	"semantictags": "SemanticTags", "tags": "SemanticTags", "semantic_tags": "SemanticTags", "tag": "SemanticTags",
-	"disambiguation": "Disambiguation", "disambig": "Disambiguation",
-	"conjugation": "Conjugation", "formula": "Conjugation", "conjugationrules": "Conjugation", "conjugation_rules": "Conjugation",
-	"source": "Source", "src": "Source", "curriculum": "Source",
-	"priorityscore": "PriorityScore", "priority": "PriorityScore", "score": "PriorityScore", "ps": "PriorityScore",
-	"formalitylevel": "FormalityLevel", "formality": "FormalityLevel", "formality_level": "FormalityLevel",
-	"honorificrules": "HonorificRules", "honorific": "HonorificRules", "honorific_rules": "HonorificRules",
-	"semanticdata": "SemanticData", "semantic_data": "SemanticData", "sd": "SemanticData",
-	"semanticvector": "SemanticData", "vector": "SemanticData", "semantic_vector": "SemanticData", "sv": "SemanticData",
-	"id": "Id", "index": "Id", "rowid": "Id", "id_num": "Id",
-	"line": "Line", "lines": "Line", "_line": "Line", "loc": "Line"
-};
-const LINE_COLUMN = "Line"; // virtual column: "start-end" 1-based line range in data.js (not part of DATA_SCHEMA)
-// constants-enable
-
-function normalizeColumnName(col) {
-	if (!col) return null;
-	const clean = col.trim().replace(/^[`'"]+|[`'"]+$/g, '');
-	if (clean === '*') return '*';
-	const lower = clean.toLowerCase();
-	if (COLUMN_ALIASES[lower]) return COLUMN_ALIASES[lower];
-	const found = SCHEMA_COLUMNS.find(c => c.name.toLowerCase() === lower);
-	return found ? found.name : clean;
-}
-
-// --- Default Source Generator (::YYYYMMDD) ---
-function getDefaultSource(date = new Date()) {
-	const yyyy = date.getFullYear();
-	const mm = String(date.getMonth() + 1).padStart(2, '0');
-	const dd = String(date.getDate()).padStart(2, '0');
-	return `::${yyyy}${mm}${dd}`;
-}
-
-// --- Data Loading ---
-function loadData(filePath = DATA_FILE_PATH) {
-	// Clear node cache to get fresh data
-	const resolved = path.resolve(filePath);
-	delete require.cache[resolved];
-	const dataModule = require(resolved);
-	const KR_EN_languageUnits = dataModule.KR_EN_languageUnits;
-	const DATA_SCHEMA = dataModule.DATA_SCHEMA;
-
-	if (DATA_SCHEMA) {
-		SCHEMA_COLUMNS = getSchemaColumns(DATA_SCHEMA);
-	}
-
-	// Ensure Id is assigned to each unit
-	KR_EN_languageUnits.forEach((unit, idx) => {
-		unit[DATA_SCHEMA.Id] = idx;
-	});
-
-	return { KR_EN_languageUnits, DATA_SCHEMA };
-}
-
-// --- Record Formatting & Conversion ---
-function unitToRecord(unit, selectedCols = null, DATA_SCHEMA) {
-	const cols = (selectedCols && selectedCols.length > 0 && selectedCols[0] !== '*')
-		? selectedCols
-		: SCHEMA_COLUMNS.map(c => c.name);
-
-	const record = {};
-	for (const col of cols) {
-		if (col.includes('.')) {
-			const parts = col.split('.');
-			const rootCol = normalizeColumnName(parts[0]);
-			if (rootCol === 'SemanticData' || rootCol === 'SemanticVector') {
-				const raw = unit[DATA_SCHEMA.SemanticData];
-				let parsed = null;
-				if (typeof raw === 'object' && raw !== null) parsed = raw;
-				else if (typeof raw === 'string' && raw.trim()) {
-					try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
-				}
-				let cur = parsed;
-				for (const p of parts.slice(1)) {
-					cur = (cur && typeof cur === 'object') ? cur[p] : undefined;
-				}
-				record[col] = cur !== undefined ? cur : null;
-				continue;
-			}
-		}
-
-		const canonical = normalizeColumnName(col);
-		if (!canonical) continue;
-		if (canonical === 'Id') {
-			record.Id = typeof unit[DATA_SCHEMA.Id] === 'number' ? unit[DATA_SCHEMA.Id] : -1;
-		} else if (canonical === 'SemanticTags') {
-			const raw = unit[DATA_SCHEMA.SemanticTags];
-			record.SemanticTags = raw instanceof Set ? Array.from(raw) : (Array.isArray(raw) ? raw : []);
-		} else {
-			const idx = DATA_SCHEMA[canonical];
-			const rawVal = idx !== undefined && unit[idx] !== undefined ? unit[idx] : "";
-			record[canonical] = typeof rawVal === 'function' ? rawVal.toString() : rawVal;
-		}
-	}
-	return record;
-}
-
-function serializeObjectWithFunctions(obj) {
-	if (typeof obj === 'function') return obj.toString();
-	if (obj === null || typeof obj !== 'object') return JSON.stringify(obj);
-	if (Array.isArray(obj)) return `[${obj.map(serializeObjectWithFunctions).join(', ')}]`;
-	const entries = Object.entries(obj).map(([k, v]) => `${JSON.stringify(k)}: ${serializeObjectWithFunctions(v)}`);
-	return `{${entries.join(', ')}}`;
-}
-
-function formatColumnValue(colName, val) {
-	const canonical = normalizeColumnName(colName);
-	if (canonical === 'Id') {
-		const num = typeof val === 'number' ? val : (parseInt(val, 10) || 0);
-		return String(num);
-	}
-	if (canonical === 'PriorityScore') {
-		const num = typeof val === 'number' ? val : (Number(val) || 99); // clearly erroneous value to force thoughtful priority consideration
-		return String(num);
-	}
-	if (canonical === 'SemanticTags') {
-		let tagsArr = [];
-		if (val instanceof Set) tagsArr = Array.from(val);
-		else if (Array.isArray(val)) tagsArr = val;
-		return tagsArr.length === 0 ? "[]" : `[${tagsArr.map(t => JSON.stringify(t)).join(', ')}]`;
-	}
-	if (canonical === 'Conjugation') {
-		if (Array.isArray(val)) {
-			return val.length === 0 ? "[]" : `[${val.map(c => JSON.stringify(c)).join(', ')}]`;
-		}
-		return JSON.stringify(val ?? "");
-	}
-	if (canonical === 'SemanticData' || canonical === 'SemanticVector') {
-		if (val !== undefined && val !== null && val !== "") {
-			if (typeof val === 'object') {
-				const hasFn = Object.values(val).some(v => typeof v === 'function');
-				return hasFn ? serializeObjectWithFunctions(val) : JSON.stringify(val);
-			}
-			const s = String(val).trim();
-			if (s.startsWith('{') && s.endsWith('}')) {
-				return s;
-			}
-			return JSON.stringify(s);
-		}
-		return '{}';
-	}
-	if (typeof val === 'function') {
-		return val.toString();
-	}
-	if (typeof val === 'number') {
-		return String(val);
-	}
-	return JSON.stringify(val ?? "");
-}
-
-function formatUnitLine(unit, isLast = false, schemaCols = SCHEMA_COLUMNS) {
-	const elements = schemaCols.map(col => {
-		const val = unit[col.index];
-		return formatColumnValue(col.name, val);
-	});
-	return `\t[${elements.join(', ')}]${isLast ? "" : ","}`;
-}
-
-function buildUnitFromRecord(rec, resolvedSource, newId = 0, schemaCols = SCHEMA_COLUMNS) {
-	return schemaCols.map(col => {
-		if (col.name === 'Id') {
-			return (rec.Id !== undefined && rec.Id !== null && rec.Id !== "" && !isNaN(rec.Id))
-				? parseInt(rec.Id, 10)
-				: newId;
-		}
-		if (col.name === 'Source') {
-			return (rec.Source && rec.Source.trim()) || resolvedSource;
-		}
-		if (col.name === 'PriorityScore') {
-			const score = rec.PriorityScore ?? rec.priorityScore ?? rec.FrequencyRank;
-			if (typeof score === 'string' && (score.includes('TODO') || score.includes('PriorityScore') || isNaN(Number(score)))) {
-				throw new Error(`Unassigned scaffold PriorityScore for "${rec.Korean || 'unit'}": "${score}". Please evaluate and assign a valid numeric PriorityScore (0.5, 1, 2, 3, 4, or 5).`);
-			}
-			const num = (score !== undefined && score !== null && score !== "" && !isNaN(score)) ? Number(score) : null;
-			const validScores = [0.5, 1, 2, 3, 4, 5];
-			if (num === null || !validScores.includes(num)) {
-				throw new Error(`Invalid PriorityScore "${score}" for "${rec.Korean || 'unit'}". Must be one of: 0.5, 1, 2, 3, 4, or 5.`);
-			}
-			return num;
-		}
-		if (col.name === 'SemanticTags') {
-			let tagsArr = [];
-			if (rec.SemanticTags instanceof Set) tagsArr = Array.from(rec.SemanticTags);
-			else if (Array.isArray(rec.SemanticTags)) tagsArr = rec.SemanticTags;
-			else if (typeof rec.SemanticTags === 'string') {
-				try {
-					const parsed = JSON.parse(rec.SemanticTags);
-					if (Array.isArray(parsed)) tagsArr = parsed;
-				} catch (_) {
-					tagsArr = rec.SemanticTags.split(',').map(t => t.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
-				}
-			}
-			return tagsArr;
-		}
-		if (col.name === 'PartofSpeech') {
-			return rec.PartofSpeech || rec.PartOfSpeech || rec.pos || K.NOUN;
-		}
-		if (col.name === 'SemanticData') {
-			const rawVal = rec.SemanticData !== undefined ? rec.SemanticData : (rec.SemanticVector !== undefined ? rec.SemanticVector : null);
-			if (rawVal === null || rawVal === undefined || rawVal === "") return {};
-			if (typeof rawVal === 'object') return rawVal;
-			if (typeof rawVal === 'string' && rawVal.trim()) {
-				try { return JSON.parse(rawVal); } catch (_) { return rawVal; }
-			}
-			return {};
-		}
-		return rec[col.name] !== undefined ? rec[col.name] : (col.type === 'number' ? 0 : "");
-	});
-}
-
-/**
- * Resolves the specific semantic constraint tag or mechanism responsible for
- * filtering arguments for a given verb.
- */
-function getVerbSemanticConstraint(unit, schemaCols = SCHEMA_COLUMNS) {
-	if (!unit) return "unknown";
-	const getIdx = (colName) => {
-		const found = schemaCols.find ? schemaCols.find(c => c.name === colName) : null;
-		if (found) return found.index;
-		return schemaCols[colName] !== undefined ? schemaCols[colName] : -1;
-	};
-	const sdIdx = getIdx("SemanticData") >= 0 ? getIdx("SemanticData") : getIdx("SemanticVector");
-	const posIdx = getIdx("PartofSpeech");
-	const tagsIdx = getIdx("SemanticTags");
-	const sdVal = sdIdx >= 0 ? unit[sdIdx] : null;
-
-	let sv = {};
-	try { sv = typeof sdVal === 'string' ? JSON.parse(sdVal) : sdVal; } catch (_) { }
-
-	const pos = posIdx >= 0 ? unit[posIdx] : K.NOUN;
-	const tagsVal = tagsIdx >= 0 ? unit[tagsIdx] : [];
-	const tags = tagsVal instanceof Set ? Array.from(tagsVal) : (Array.isArray(tagsVal) ? tagsVal : []);
-
-	// Prioritize the specific semantic selection tag responsible for the restriction
-	let specTag = null;
-	if (pos === K.DESCRIPTIVE_VERB) {
-		const spec = DESCRIPTIVE_VERB_SPECS.find(s => tags.includes(s.tag));
-		if (spec) specTag = spec.tag;
-	} else if (pos === K.ACTION_VERB) {
-		const spec = ACTION_VERB_SPECS.find(s => tags.includes(s.tag));
-		if (spec) specTag = spec.tag;
-	}
-	if (!specTag) {
-		const anySelTag = tags.find(t => t.startsWith("transitive_") || t.startsWith("descriptive_") || t.startsWith("intransitive_") || t.startsWith("dative_"));
-		if (anySelTag) specTag = anySelTag;
-	}
-
-	if (specTag) {
-		return specTag;
-	}
-
-	if (sv && sv.collocation_filter) return "collocation_filter";
-	if (sv && sv.req && sv.req !== 'any') return `sv.req (${sv.req})`;
-
-	return "global fallback (object)";
-}
-
-/**
- * Detects whether a language unit has conflated multiple distinct homonymous/polysemous
- * senses with divergent semantic selection constraints into a single row.
- *
- * @param {Array} unit - The 12-column language unit array.
- * @param {Object} schemaCols - Schema columns or index map.
- * @returns {string[]|null} List of ambiguity conflict reasons, or null if none.
- */
-function detectUndifferentiatedHomonym(unit, schemaCols = SCHEMA_COLUMNS) {
-	if (!unit) return null;
-	const getIdx = (colName) => {
-		const found = schemaCols.find ? schemaCols.find(c => c.name === colName) : null;
-		if (found) return found.index;
-		return schemaCols[colName] !== undefined ? schemaCols[colName] : -1;
-	};
-
-	const posIdx = getIdx("PartofSpeech");
-	const enIdx = getIdx("English");
-	const disIdx = getIdx("Disambiguation");
-	const tagsIdx = getIdx("SemanticTags");
-	const svIdx = getIdx("SemanticData") >= 0 ? getIdx("SemanticData") : getIdx("SemanticVector");
-
-	const pos = posIdx >= 0 ? unit[posIdx] : K.NOUN;
-	if (pos !== K.ACTION_VERB && pos !== K.DESCRIPTIVE_VERB) return null;
-
-	const en = (enIdx >= 0 ? unit[enIdx] : "") || "";
-	const dis = (disIdx >= 0 ? unit[disIdx] : "") || "";
-	const tagsVal = tagsIdx >= 0 ? unit[tagsIdx] : [];
-	const tags = tagsVal instanceof Set ? Array.from(tagsVal) : (Array.isArray(tagsVal) ? tagsVal : []);
-	const svVal = svIdx >= 0 ? unit[svIdx] : null;
-
-	let sv = {};
-	try { sv = typeof svVal === 'string' ? JSON.parse(svVal) : svVal; } catch (_) { }
-
-	const selTags = tags.filter(t => t.startsWith('transitive_') || t.startsWith('descriptive_') || t.startsWith('intransitive_') || t.startsWith('dative_'));
-	const issues = [];
-
-	// 1. Cross-Domain Conflations in Tags (declarative incompatibility matrix)
-	const DOMAIN_DETECTORS = {
-		weather: (t, s, v) => t.includes(K.WEATHER) || (v && v.domain === K.WEATHER),
-		wearable: (t, s, v) => t.includes(K.WEARABLE) || t.includes(K.CLOTHING) || t.includes('footwear') || t.includes('handwear') || (v && v.domain === K.CLOTHING),
-		food: (t, s, v) => t.includes(K.FOOD) || t.includes(K.DRINK) || t.includes('cooking') || (v && v.domain === K.FOOD),
-		transportation: (t, s, v) => t.includes(K.TRANSPORTATION) || t.includes(K.VEHICLE) || (v && v.domain === K.TRANSPORTATION),
-		sports: (t, s) => t.includes(K.SPORTS) || s.includes('transitive_sports'),
-		instrument: (t, s) => t.includes('instrument') || t.includes('music') || s.includes('transitive_instrument'),
-		postal: (t, s, v) => t.includes('postal') || (v && v.domain === 'postal'),
-		theater: (t) => t.includes('theater') || t.includes('acting'),
-		schedule: (t) => t.includes('schedule')
-	};
-	const INCOMPATIBLE_DOMAIN_PAIRS = [
-		[K.WEATHER, K.WEARABLE, "'weather' + 'wearable/clothing'"],
-		[K.WEATHER, K.FOOD, "'weather' + 'food/cooking'"],
-		[K.WEATHER, K.TRANSPORTATION, "'weather' + 'transportation'"],
-		[K.SPORTS, 'instrument', "'sports' + 'musical instrument'"],
-		['postal', K.FOOD, "'postal' + 'food/cooking'"],
-		['schedule', 'theater', "'schedule' + 'theater/acting'"]
-	];
-	for (const [domA, domB, label] of INCOMPATIBLE_DOMAIN_PAIRS) {
-		if (DOMAIN_DETECTORS[domA](tags, selTags, sv) && DOMAIN_DETECTORS[domB](tags, selTags, sv)) {
-			issues.push(`Contradictory domain tags conflated: ${label}`);
-		}
-	}
-
-	// 2. Domain vs Selection Tag Contradiction
-	if (sv && sv.domain) {
-		if (sv.domain === K.WEATHER && selTags.some(t => t.includes('handwear') || t.includes(K.CLOTHING) || t.includes('footwear') || t.includes('neckwear'))) {
-			issues.push(`SemanticVector domain '${sv.domain}' contradicts wearable selection tag: ${selTags.join(', ')}`);
-		}
-		if (sv.domain === K.CLOTHING && tags.includes(K.WEATHER)) {
-			issues.push(`SemanticVector domain '${sv.domain}' contradicts 'weather' tag`);
-		}
-	}
-
-	// 3. Mutually exclusive specific selection tags
-	const specificTrans = selTags.filter(t =>
-		t.includes('neckwear') || t.includes('handwear') || t.includes('footwear') ||
-		t.includes('headwear') || t.includes('watch') || t.includes(K.SPORTS) ||
-		t.includes('instrument')
-	);
-	if (specificTrans.length > 1) {
-		const hasTwoIncompatible = (
-			(specificTrans.includes('transitive_sports') && specificTrans.includes('transitive_instrument')) ||
-			(specificTrans.some(t => t.includes('wear') || t.includes('watch')) && specificTrans.some(t => t.includes(K.SPORTS) || t.includes('instrument')))
-		);
-		if (hasTwoIncompatible) {
-			issues.push(`Multiple mutually incompatible specific selection tags: ${specificTrans.join(' vs ')}`);
-		}
-	}
-
-	// 4. Divergent senses in definition where a specific constraint only applies to one sense
-	const enLower = en.toLowerCase();
-	const distinctParens = [...new Set(((en + ' ' + dis).match(/\(([^)]+)\)/g) || []).map(p => p.toLowerCase()))];
-	if (distinctParens.length >= 2 && (specificTrans.length > 0 || (sv && sv.collocation_filter))) {
-		const isCrossDomainParen = (
-			(distinctParens.some(p => p.includes(K.WEATHER) || p.includes('rain') || p.includes('fog')) &&
-				distinctParens.some(p => p.includes('cloth') || p.includes('ring') || p.includes('glove') || p.includes('bag') || p.includes('bedding'))) ||
-			(distinctParens.some(p => p.includes('sport') || p.includes('tennis')) &&
-				distinctParens.some(p => p.includes('piano') || p.includes('instrument')))
-		);
-		if (isCrossDomainParen) {
-			issues.push(`Divergent domain senses in definition: ${distinctParens.join(' vs ')} with specific constraint`);
-		}
-	}
-
-	if (specificTrans.length > 0) {
-		for (const st of specificTrans) {
-			if (st === 'transitive_handwear' && (enLower.includes('fog') || enLower.includes('trap'))) {
-				issues.push(`Selection tag '${st}' applies only to handwear, but definition includes '${en}'`);
-			}
-			if (st === 'transitive_watch' && (enLower.includes('kick') || enLower.includes('cold') || enLower.includes('full'))) {
-				issues.push(`Selection tag '${st}' applies only to watch, but definition includes '${en}'`);
-			}
-		}
-	}
-
-	return issues.length > 0 ? issues : null;
-}
-
-/**
- * Validates a language unit against the semantic argument selection rules and taxonomy.
- * Emits actionable error messages with direct pointers to korean.js specifications.
- *
- * @param {Array} unit - The 12-column language unit array.
- * @param {Array[]} allUnits - The full curriculum unit array (for context).
- * @param {Object} schemaCols - The schema column definitions or index map.
- * @param {Object} options - Configuration options ({ strict: boolean, strictAmbiguity: boolean }).
- */
-function validateLanguageUnitSemanticSelection(unit, allUnits, schemaCols = SCHEMA_COLUMNS, options = {}) {
-	if (!unit) return;
-	const getIdx = (colName) => {
-		const found = schemaCols.find ? schemaCols.find(c => c.name === colName) : null;
-		if (found) return found.index;
-		return schemaCols[colName] !== undefined ? schemaCols[colName] : -1;
-	};
-
-	const posIdx = getIdx("PartofSpeech");
-	const koIdx = getIdx("Korean");
-	const idIdx = getIdx("Id");
-	const tagsIdx = getIdx("SemanticTags");
-	const svIdx = getIdx("SemanticData") >= 0 ? getIdx("SemanticData") : getIdx("SemanticVector");
-
-	const pos = posIdx >= 0 ? unit[posIdx] : K.NOUN;
-	const id = idIdx >= 0 ? unit[idIdx] : "?";
-	const ko = koIdx >= 0 ? unit[koIdx] : "?";
-	const tagsVal = tagsIdx >= 0 ? unit[tagsIdx] : [];
-	const tags = tagsVal instanceof Set ? Array.from(tagsVal) : (Array.isArray(tagsVal) ? tagsVal : []);
-
-	// 1. Validate collocation_filter in SemanticData if present
-	const svVal = svIdx >= 0 ? unit[svIdx] : null;
-	if (svVal) {
-		try {
-			const parsed = typeof svVal === 'string' ? JSON.parse(svVal) : svVal;
-			if (parsed && parsed.collocation_filter) {
-				parseAndValidateCollocationFilter(parsed.collocation_filter, id);
-			}
-		} catch (filterErr) {
-			const errMsg = `[SEMANTIC FILTER ERROR] Unit '${ko}' (Id: ${id}) has invalid collocation_filter: ${filterErr.message}\n` +
-				`-> Location: SemanticData column in data.js\n` +
-				`-> Expected format: /*js:filter*/ (noun, hasTag) => ...\n` +
-				`-> See korean.js (parseAndValidateCollocationFilter, lines ~410-465) for specifications.`;
-			if (options.strict) throw new Error(errMsg);
-			else console.error(`\n${errMsg}\n`);
-		}
-	}
-
-	// 2. Check for Undifferentiated Homonym / Ambiguity Conflation
-	const ambiguityIssues = detectUndifferentiatedHomonym(unit, schemaCols);
-	if (ambiguityIssues && ambiguityIssues.length > 0) {
-		const warnMsg = `[SEMANTIC AMBIGUITY WARNING] Verb '${ko}' (Id: ${id}) appears to combine multiple distinct senses with conflicting selection constraints:\n` +
-			ambiguityIssues.map(iss => `  * ${iss}`).join('\n') + '\n' +
-			`-> RECOMMENDATION: A word with definitions implying distinct uses should have separate entries if any use requires distinct semantic tags (e.g. '이' has Id:237 [number], Id:361 [teeth], Id:1618 [determiner]).\n` +
-			`-> Split '${ko}' into distinct entries with differentiated Disambiguations and targeted tags.\n`;
-		if (options.strictAmbiguity) throw new Error(warnMsg);
-		else console.warn(`\n${warnMsg}`);
-	}
-
-	// 3. Validate Descriptive Verbs
-	if (pos === K.DESCRIPTIVE_VERB) {
-		const descriptiveTags = new Set(DESCRIPTIVE_VERB_SPECS.map(s => s.tag));
-		for (const tag of tags) {
-			if (tag.startsWith("descriptive_") && !descriptiveTags.has(tag)) {
-				const errMsg = `[SEMANTIC SELECTION RULE ERROR] Descriptive Verb '${ko}' (Id: ${id}) has unrecognized selection tag '${tag}'.\n` +
-					`-> This tag is NOT registered in DESCRIPTIVE_VERB_SPECS in korean.js!\n` +
-					`-> To establish argument selection rules for '${tag}', register it in korean.js (DESCRIPTIVE_VERB_SPECS, lines ~335-408):\n` +
-					`     { tag: "${tag}", nounTag: "<targetNounTag>", fallbackTag: "<optionalFallback>" }\n` +
-					`-> See korean.js: 'HOW TO ADD A NEW SEMANTIC SELECTION TAG WITH NEW RULES'.`;
-				if (options.strict) throw new Error(errMsg);
-				else console.warn(`\n${errMsg}\n`);
-			}
-		}
-
-		const hasSuppressDiversity = tags.some(t => {
-			const u = String(t).toUpperCase();
-			return u === 'SUPPRESS_SEMANTIC_DIVERSITY_WARNING' || u === 'SUPRESS_SEMANTIC_DIVERSITY_WARNING';
-		});
-
-		try {
-			const cands = getSubjectCandidatesForDescriptiveVerb(unit);
-			const constraint = getVerbSemanticConstraint(unit, schemaCols);
-			if (cands.length === 0) {
-				const errMsg = `[SEMANTIC STARVATION ERROR] Descriptive Verb '${ko}' (Id: ${id}) has ZERO valid candidate subjects under constraint '${constraint}'!\n` +
-					`-> Sentence generation with this verb will be impossible or blocked.\n` +
-					`-> Check korean.js (DESCRIPTIVE_VERB_SPECS, lines ~335-408) to verify target nounTag or add matching nouns in data.js.`;
-				if (options.strict) throw new Error(errMsg);
-				else console.error(`\n${errMsg}\n`);
-			} else if (cands.length < 3 && !hasSuppressDiversity) {
-				console.warn(`\n[SEMANTIC DIVERSITY WARNING] Descriptive Verb '${ko}' (Id: ${id}) has only ${cands.length} valid candidate subject(s) (${cands.map(c => koIdx >= 0 ? c[koIdx] : c[1]).join(', ')}) under constraint '${constraint}'.\n` +
-					`-> Expected at least 3 candidates to ensure diverse sentence generation.\n` +
-					`-> Check korean.js (DESCRIPTIVE_VERB_SPECS) or expand matching nouns in data.js.\n`);
-			}
-		} catch (candErr) {
-			console.error(`\n[SEMANTIC EVALUATION ERROR] Failed to resolve subject candidates for '${ko}' (Id: ${id}): ${candErr.message}\n`);
-		}
-	}
-
-	// 4. Validate Action Verbs
-	if (pos === K.ACTION_VERB) {
-		const actionTags = new Set(ACTION_VERB_SPECS.map(s => s.tag));
-		for (const tag of tags) {
-			if ((tag.startsWith("transitive_") || tag.startsWith("intransitive_") || tag.startsWith("dative_")) && !actionTags.has(tag)) {
-				const errMsg = `[SEMANTIC SELECTION RULE ERROR] Action Verb '${ko}' (Id: ${id}) has unrecognized selection tag '${tag}'.\n` +
-					`-> This tag is NOT registered in ACTION_VERB_SPECS in korean.js!\n` +
-					`-> To establish argument selection rules for '${tag}', register it in korean.js (ACTION_VERB_SPECS, lines ~280-334):\n` +
-					`     { tag: "${tag}", nounTag: "<targetNounTag>", particle: "object"|"location"|"dative" }\n` +
-					`-> See korean.js: 'HOW TO ADD A NEW SEMANTIC SELECTION TAG WITH NEW RULES'.`;
-				if (options.strict) throw new Error(errMsg);
-				else console.warn(`\n${errMsg}\n`);
-			}
-		}
-
-		const isPureIntransitive = hasTag(unit, K.INTRANSITIVE_GENERAL) || hasTag(unit, "intransitive_food");
-		if (!isPureIntransitive) {
-			const hasSuppressDiversity = tags.some(t => {
-				const u = String(t).toUpperCase();
-				return u === 'SUPPRESS_SEMANTIC_DIVERSITY_WARNING' || u === 'SUPRESS_SEMANTIC_DIVERSITY_WARNING';
-			});
-			try {
-				const cands = getNounCandidatesForVerb(unit);
-				const constraint = getVerbSemanticConstraint(unit, schemaCols);
-				if (cands.length === 0) {
-					const errMsg = `[SEMANTIC STARVATION ERROR] Action Verb '${ko}' (Id: ${id}) has ZERO valid candidate noun arguments under constraint '${constraint}'!\n` +
-						`-> Check korean.js (ACTION_VERB_SPECS, lines ~280-334) or collocation_filter in data.js.`;
-					if (options.strict) throw new Error(errMsg);
-					else console.error(`\n${errMsg}\n`);
-				} else if (cands.length < 3 && !hasSuppressDiversity) {
-					console.warn(`\n[SEMANTIC DIVERSITY WARNING] Action Verb '${ko}' (Id: ${id}) has only ${cands.length} valid candidate noun(s) (${cands.map(c => koIdx >= 0 ? c[koIdx] : c[1]).join(', ')}) under constraint '${constraint}'.\n` +
-						`-> Expected at least 3 candidates to ensure diverse sentence generation.\n` +
-						`-> Check korean.js (ACTION_VERB_SPECS) or expand matching nouns in data.js.\n`);
-				}
-			} catch (candErr) {
-				console.error(`\n[SEMANTIC EVALUATION ERROR] Failed to resolve noun candidates for '${ko}' (Id: ${id}): ${candErr.message}\n`);
-			}
-		}
-	}
-}
-
-/**
- * Audits all language units in data.js for semantic argument selection coverage,
- * identifying unregistered selection tags, zero-candidate starvation, and low-diversity verbs.
- */
-function auditSemanticRules(options = {}) {
-	const silent = !!options.silent;
-	const dataPath = options.dataFile || DATA_FILE_PATH;
-	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(dataPath);
-	if (!silent) {
-		console.log(`\n======================================================`);
-		console.log(` AUDITING SEMANTIC SELECTION RULES & CANDIDATE POOLS  `);
-		console.log(` Dataset: ${path.basename(dataPath)} (${KR_EN_languageUnits.length} units)`);
-		console.log(`======================================================\n`);
-	}
-
-	let verbCount = 0;
-	let starvedCount = 0;
-	let lowDiversityCount = 0;
-	let unregTagCount = 0;
-	let ambiguousCount = 0;
-	const unregisteredList = [];
-	const starvedList = [];
-
-	const actionTags = new Set(ACTION_VERB_SPECS.map(s => s.tag));
-	const descriptiveTags = new Set(DESCRIPTIVE_VERB_SPECS.map(s => s.tag));
-
-	for (const unit of KR_EN_languageUnits) {
-		if (!unit) continue;
-		const pos = unit[DATA_SCHEMA.PartofSpeech];
-		const id = unit[DATA_SCHEMA.Id];
-		const ko = unit[DATA_SCHEMA.Korean];
-		const tags = Array.from(unit[DATA_SCHEMA.SemanticTags] || []);
-
-		if (pos === K.DESCRIPTIVE_VERB || pos === K.ACTION_VERB) {
-			verbCount++;
-			const ambig = detectUndifferentiatedHomonym(unit, DATA_SCHEMA);
-			if (ambig && ambig.length > 0) {
-				ambiguousCount++;
-				if (!silent) console.warn(`[AMBIGUOUS HOMONYM] ${pos} '${ko}' (Id: ${id}): ${ambig.join('; ')}`);
-			}
-		}
-
-		const hasSuppressDiversity = tags.some(t => {
-			const u = String(t).toUpperCase();
-			return u === 'SUPPRESS_SEMANTIC_DIVERSITY_WARNING' || u === 'SUPRESS_SEMANTIC_DIVERSITY_WARNING';
-		});
-
-		if (pos === K.DESCRIPTIVE_VERB) {
-			for (const t of tags) {
-				if (t.startsWith("descriptive_") && !descriptiveTags.has(t)) {
-					unregTagCount++;
-					unregisteredList.push({ pos, korean: ko, id, tag: t, expectedIn: 'DESCRIPTIVE_VERB_SPECS' });
-					if (!silent) console.warn(`[UNREGISTERED TAG] Descriptive Verb '${ko}' (Id: ${id}): tag '${t}' not in DESCRIPTIVE_VERB_SPECS in korean.js`);
-				}
-			}
-			const cands = getSubjectCandidatesForDescriptiveVerb(unit);
-			const constraint = getVerbSemanticConstraint(unit, DATA_SCHEMA);
-			if (cands.length === 0) {
-				starvedCount++;
-				starvedList.push({ pos, korean: ko, id, constraint });
-				if (!silent) console.error(`[STARVATION] Descriptive Verb '${ko}' (Id: ${id}) has 0 candidate subjects under constraint '${constraint}'!`);
-			} else if (cands.length < 3 && !hasSuppressDiversity) {
-				lowDiversityCount++;
-				if (!silent) console.warn(`[LOW DIVERSITY] Descriptive Verb '${ko}' (Id: ${id}) has only ${cands.length} candidate(s): ${cands.map(c => c[DATA_SCHEMA.Korean]).join(', ')} under constraint '${constraint}'`);
-			}
-		} else if (pos === K.ACTION_VERB) {
-			for (const t of tags) {
-				if ((t.startsWith("transitive_") || t.startsWith("intransitive_") || t.startsWith("dative_")) && !actionTags.has(t)) {
-					unregTagCount++;
-					unregisteredList.push({ pos, korean: ko, id, tag: t, expectedIn: 'ACTION_VERB_SPECS' });
-					if (!silent) console.warn(`[UNREGISTERED TAG] Action Verb '${ko}' (Id: ${id}): tag '${t}' not in ACTION_VERB_SPECS in korean.js`);
-				}
-			}
-			const isPureIntransitive = hasTag(unit, K.INTRANSITIVE_GENERAL) || hasTag(unit, "intransitive_food");
-			if (!isPureIntransitive) {
-				const cands = getNounCandidatesForVerb(unit);
-				const constraint = getVerbSemanticConstraint(unit, DATA_SCHEMA);
-				if (cands.length === 0) {
-					starvedCount++;
-					starvedList.push({ pos, korean: ko, id, constraint });
-					if (!silent) console.error(`[STARVATION] Action Verb '${ko}' (Id: ${id}) has 0 candidate objects under constraint '${constraint}'!`);
-				} else if (cands.length < 3 && !hasSuppressDiversity) {
-					lowDiversityCount++;
-					if (!silent) console.warn(`[LOW DIVERSITY] Action Verb '${ko}' (Id: ${id}) has only ${cands.length} candidate(s): ${cands.map(c => c[DATA_SCHEMA.Korean]).join(', ')} under constraint '${constraint}'`);
-				}
-			}
-		}
-	}
-
-	if (!silent) {
-		console.log(`\n------------------------------------------------------`);
-		console.log(`Audited ${verbCount} verbs in ${path.basename(dataPath)}:`);
-		console.log(`  Unregistered selection tags : ${unregTagCount}`);
-		console.log(`  Starved verbs (0 candidates): ${starvedCount}`);
-		console.log(`  Low diversity (<3 candidates): ${lowDiversityCount}`);
-		console.log(`  Ambiguous homonym conflations: ${ambiguousCount}`);
-		console.log(`======================================================\n`);
-	}
-
-	return {
-		totalVerbs: verbCount,
-		unregisteredTags: unregTagCount,
-		unregisteredList,
-		starvedVerbs: starvedCount,
-		starvedList,
-		lowDiversityVerbs: lowDiversityCount,
-		ambiguousHomonyms: ambiguousCount,
-		format: 'text'
-	};
-}
+	DATA_FILE_PATH, LINE_COLUMN, schemaColumns, normalizeColumnName, getDefaultSource, loadData, unitToRecord,
+	formatUnitLine, buildUnitFromRecord, getUnitLineIndices, getUnitLineRanges, formatLineRange, collapseRange,
+	parseInputFile, writeDataFile
+} = require('./tools/data_file.js');
+const { validateLanguageUnitSemanticSelection, auditSemanticRules } = require('./tools/unit_semantics.js');
 
 // --- WHERE Clause Evaluation ---
 function matchLike(str, pattern) {
@@ -990,7 +318,7 @@ const COLUMN_COMPLEXITY_WEIGHTS = {
 
 function getColumnComplexity(selectedCols, DATA_SCHEMA) {
 	if (!selectedCols || selectedCols.length === 0 || selectedCols[0] === '*') {
-		return SCHEMA_COLUMNS.reduce((sum, col) => sum + (COLUMN_COMPLEXITY_WEIGHTS[col.name] || 1), 0);
+		return schemaColumns().reduce((sum, col) => sum + (COLUMN_COMPLEXITY_WEIGHTS[col.name] || 1), 0);
 	}
 	let total = 0;
 	for (const col of selectedCols) {
@@ -1000,7 +328,7 @@ function getColumnComplexity(selectedCols, DATA_SCHEMA) {
 		}
 		const canonical = normalizeColumnName(col);
 		if (canonical === '*') {
-			return SCHEMA_COLUMNS.reduce((sum, c) => sum + (COLUMN_COMPLEXITY_WEIGHTS[c.name] || 1), 0);
+			return schemaColumns().reduce((sum, c) => sum + (COLUMN_COMPLEXITY_WEIGHTS[c.name] || 1), 0);
 		}
 		total += COLUMN_COMPLEXITY_WEIGHTS[canonical] || 1;
 	}
@@ -1087,7 +415,7 @@ function executeSelect(queryStr, options = {}) {
 	const dataLines = wantLine ? fs.readFileSync(path.resolve(options.dataFile || DATA_FILE_PATH), 'utf8').split('\n') : null;
 	const lineRanges = wantLine ? getUnitLineRanges(dataLines) : [];
 	const dataCols = selectedCols.filter(c => c !== LINE_COLUMN);
-	const expandedCols = (dataCols.length === 0 || dataCols[0] === '*') ? SCHEMA_COLUMNS.map(c => c.name) : dataCols;
+	const expandedCols = (dataCols.length === 0 || dataCols[0] === '*') ? schemaColumns().map(c => c.name) : dataCols;
 	let results = [];
 	KR_EN_languageUnits.forEach((unit, idx) => {
 		if (!evaluateWhereClause(whereClause, unit, DATA_SCHEMA)) return;
@@ -1194,8 +522,8 @@ function formatResults(results, format = 'jsonl', summary = null) {
 
 		case 'raw': {
 			return rowsToFormat.map(r => {
-				const u = buildUnitFromRecord(r, r.Source || getDefaultSource(), r.Id ?? 0, SCHEMA_COLUMNS);
-				return formatUnitLine(u, false, SCHEMA_COLUMNS);
+				const u = buildUnitFromRecord(r, r.Source || getDefaultSource(), r.Id ?? 0, schemaColumns());
+				return formatUnitLine(u, false, schemaColumns());
 			}).join('\n') + truncationSuffix;
 		}
 
@@ -1203,231 +531,6 @@ function formatResults(results, format = 'jsonl', summary = null) {
 		default:
 			return JSON.stringify(rowsToFormat, null, 2) + truncationSuffix;
 	}
-}
-
-// --- Data File Modification Engine ---
-function getUnitLineIndices(lines) {
-	return getUnitLineRanges(lines).map(r => r.start);
-}
-
-/**
- * Returns [{start, end}] (0-based, inclusive line indices) for every unit row in the
- * KR_EN_languageUnits array. Unlike getUnitLineIndices this supports entries split over
- * several lines by tracking bracket depth (string- and comment-aware).
- */
-function getUnitLineRanges(lines) {
-	const ranges = [];
-	let inArray = false;
-	let start = -1;
-	let depth = 0;
-	let quote = null; // only template literals can legally span lines
-	for (let i = 0; i < lines.length; i++) {
-		const trimmed = lines[i].trim();
-		if (!inArray) {
-			if (trimmed.startsWith('const KR_EN_languageUnits = [')) inArray = true;
-			continue;
-		}
-		if (start === -1) {
-			if (trimmed.startsWith('];')) break;
-			if (!trimmed.startsWith('[')) continue;
-			start = i;
-			depth = 0;
-		}
-		const line = lines[i];
-		for (let c = 0; c < line.length; c++) {
-			const ch = line[c];
-			if (quote) {
-				if (ch === '\\') c++;
-				else if (ch === quote) quote = null;
-				continue;
-			}
-			if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
-			if (ch === '/' && line[c + 1] === '/') break;
-			if (ch === '/' && line[c + 1] === '*') {
-				const close = line.indexOf('*/', c + 2);
-				if (close === -1) break;
-				c = close + 1;
-				continue;
-			}
-			if (ch === '[' || ch === '{' || ch === '(') depth++;
-			else if (ch === ']' || ch === '}' || ch === ')') depth--;
-		}
-		if (quote === '"' || quote === "'") quote = null; // unterminated plain string: reset per line
-		if (depth <= 0 && !quote) {
-			ranges.push({ start, end: i });
-			start = -1;
-		}
-	}
-	return ranges;
-}
-
-function formatLineRange(range) {
-	return range ? `${range.start + 1}-${range.end + 1}` : "";
-}
-
-/** Marks continuation lines (start+1..end) of a unit for removal after its first line is rewritten. */
-const COLLAPSED_LINE = '//__collapsed__';
-function collapseRange(lines, range) {
-	for (let i = range.start + 1; i <= range.end; i++) lines[i] = COLLAPSED_LINE;
-}
-
-
-function readTextFile(filePath) {
-	const buf = fs.readFileSync(filePath);
-	if (buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE) {
-		return buf.toString('utf16le');
-	}
-	if (buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) {
-		return buf.toString('utf8').substring(1);
-	}
-	return buf.toString('utf8');
-}
-
-function parseInputFile(filePath, explicitCols = null) {
-	if (!fs.existsSync(filePath)) {
-		throw new Error(`Input file not found: ${filePath}`);
-	}
-	const content = readTextFile(filePath).trim();
-	if (!content) return [];
-
-	// Try parsing as JSON array
-	if (content.startsWith('[') || content.startsWith('{')) {
-		try {
-			const parsed = JSON.parse(content);
-			if (Array.isArray(parsed)) {
-				if (parsed.length > 0 && Array.isArray(parsed[0])) {
-					// Array of arrays
-					return parsed.map(row => {
-						const rec = {};
-						if (explicitCols && explicitCols.length > 0) {
-							explicitCols.forEach((col, idx) => {
-								if (idx < row.length) rec[normalizeColumnName(col)] = row[idx];
-							});
-						} else {
-							SCHEMA_COLUMNS.forEach(c => {
-								if (c.index < row.length) rec[c.name] = row[c.index];
-							});
-						}
-						return rec;
-					});
-				}
-				// Array of objects
-				return parsed;
-			} else if (typeof parsed === 'object') {
-				return [parsed];
-			}
-		} catch (e) {
-			// Might be JSON Lines or JS file
-		}
-	}
-
-	// Try JSON Lines (JSONL)
-	const lines = content.split('\n').map(l => l.trim()).filter(Boolean);
-	if (lines.length > 0 && lines[0].startsWith('{') && lines[0].endsWith('}')) {
-		try {
-			return lines.map(l => JSON.parse(l));
-		} catch (e) {
-			// Not JSONL
-		}
-	}
-
-	// Try TSV
-	if (content.includes('\t')) {
-		const tsvLines = content.split('\n').filter(Boolean);
-		let headers = [];
-		let startIndex = 0;
-		if (tsvLines[0].includes('\t')) {
-			const firstRowCols = tsvLines[0].split('\t').map(c => normalizeColumnName(c.trim()));
-			if (firstRowCols.some(c => SCHEMA_COLUMNS.some(sc => sc.name === c))) {
-				headers = firstRowCols;
-				startIndex = 1;
-			}
-		}
-		if (headers.length === 0) {
-			headers = explicitCols && explicitCols.length > 0
-				? explicitCols.map(normalizeColumnName)
-				: SCHEMA_COLUMNS.map(c => c.name);
-		}
-
-		const records = [];
-		for (let i = startIndex; i < tsvLines.length; i++) {
-			const vals = tsvLines[i].split('\t');
-			const rec = {};
-			headers.forEach((h, idx) => {
-				if (idx < vals.length) {
-					let v = vals[idx].trim();
-					if ((v.startsWith('{') && v.endsWith('}')) || (v.startsWith('[') && v.endsWith(']'))) {
-						try { v = JSON.parse(v); } catch (_) { }
-					}
-					rec[h] = v;
-				}
-			});
-			records.push(rec);
-		}
-		return records;
-	}
-
-	// Try raw JS array rows (e.g. `["씨", "Mr./Ms.", ...],`)
-	const rawMatches = [];
-	for (const line of lines) {
-		const trimmed = line.trim().replace(/,$/, '');
-		if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-			try {
-				// Use Function to safely evaluate array literal
-				const row = new Function(`return ${trimmed}`)();
-				if (Array.isArray(row)) {
-					const rec = {};
-					if (explicitCols && explicitCols.length > 0) {
-						explicitCols.forEach((col, idx) => {
-							if (idx < row.length) rec[normalizeColumnName(col)] = row[idx];
-						});
-					} else {
-						SCHEMA_COLUMNS.forEach(c => {
-							if (c.index < row.length) rec[c.name] = row[c.index];
-						});
-					}
-					rawMatches.push(rec);
-				}
-			} catch (_) { }
-		}
-	}
-	if (rawMatches.length > 0) return rawMatches;
-
-	throw new Error(`Unable to determine format of ${filePath}. Expected JSON array, JSONL, or TSV.`);
-}
-
-function writeDataFile(modifiedLines, filePath = DATA_FILE_PATH) {
-	modifiedLines = modifiedLines.filter(l => l !== COLLAPSED_LINE);
-	const tmpPath = filePath + '.tmp';
-	fs.writeFileSync(tmpPath, modifiedLines.join('\n'), 'utf8');
-
-	// Syntax validation
-	try {
-		delete require.cache[path.resolve(tmpPath)];
-		const testLoad = require(path.resolve(tmpPath));
-		if (!testLoad.KR_EN_languageUnits || !Array.isArray(testLoad.KR_EN_languageUnits)) {
-			throw new Error("KR_EN_languageUnits is missing or not an array");
-		}
-	} catch (err) {
-		if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
-		throw new Error(`Syntax validation failed for updated data.js: ${err.message}`);
-	}
-
-	// Safely copy tmp over target file
-	fs.copyFileSync(tmpPath, filePath);
-	fs.unlinkSync(tmpPath);
-
-	// Automatically update schema analysis if schema_analysis.js is present (only for the real data file: a temp copy must not touch it)
-	try {
-		const schemaAnalysisPath = path.resolve(__dirname, 'schema_analysis.js');
-		if (path.resolve(filePath) === path.resolve(DATA_FILE_PATH) && fs.existsSync(schemaAnalysisPath)) {
-			delete require.cache[schemaAnalysisPath];
-			const schemaAnalysis = require(schemaAnalysisPath);
-			if (typeof schemaAnalysis.updateSchemaSummary === 'function') {
-				schemaAnalysis.updateSchemaSummary();
-			}
-		}
-	} catch (_) { }
 }
 
 // --- UPDATE Execution ---
@@ -1458,12 +561,20 @@ function writePendingConfirmation(pending, options) {
 }
 
 function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
-	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(options.dataFile || DATA_FILE_PATH);
 	const records = parseInputFile(inputFile, explicitCols);
 	if (records.length === 0) {
 		return { updated: 0, inserted: 0, message: "No records found in input file" };
 	}
+	return applyRecords(records, options, inputFile);
+}
 
+/**
+ * Writes records into data.js: UPDATE matches each by Id (else Korean) and rewrites its row, a record with no match is
+ * inserted. options.insertMode (every INSERT, from a file or inline) only inserts: an existing Id is an error, a near-duplicate
+ * Korean is held in the pending file, and each row gets the next free Id. inputFile is the file the records came from, if any.
+ */
+function applyRecords(records, options, inputFile = null) {
+	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(options.dataFile || DATA_FILE_PATH);
 	const dataPath = options.dataFile || DATA_FILE_PATH;
 	const fileContent = fs.readFileSync(dataPath, 'utf8');
 	const lines = fileContent.split('\n');
@@ -1539,7 +650,7 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 			// Ids stay sequential: an INSERT gives each row the next free Id, so a held-back duplicate leaves no gap
 			const nextId = unitIndices.length + insertedCount;
 			if (options.insertMode && rec.Id !== undefined && rec.Id !== null && rec.Id !== "" && Number(rec.Id) !== nextId) renumbered.push(`${rec.Korean} ${rec.Id}->${nextId}`);
-			const newUnit = buildUnitFromRecord(options.insertMode ? { ...rec, Id: nextId } : rec, resolvedSource, nextId, SCHEMA_COLUMNS);
+			const newUnit = buildUnitFromRecord(options.insertMode ? { ...rec, Id: nextId } : rec, resolvedSource, nextId, schemaColumns());
 			validateLanguageUnitSemanticSelection(newUnit, KR_EN_languageUnits, DATA_SCHEMA, options);
 
 			// Find closing `];`
@@ -1579,7 +690,7 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 	const pendingFile = pending.length && !options.dryRun ? writePendingConfirmation(pending, options) : null;
 	// The reviewed pending file, inserted with --force, has done its job: remove it so commits are no longer blocked
 	let pendingCleared = false;
-	if (options.insertMode && options.force && !options.dryRun && path.resolve(inputFile) === path.resolve(options.pendingPath || PENDING_CONFIRMATION_PATH)) {
+	if (inputFile && options.insertMode && options.force && !options.dryRun && path.resolve(inputFile) === path.resolve(options.pendingPath || PENDING_CONFIRMATION_PATH)) {
 		try { fs.rmSync(inputFile); pendingCleared = true; } catch (_) { /* reported below: delete it by hand */ }
 	}
 
@@ -1588,9 +699,8 @@ function executeUpdateFromFile(inputFile, explicitCols = null, options = {}) {
 		pendingFile,
 		pendingCleared,
 		renumbered,
-		updated: updatedCount,
+		...(options.insertMode ? {} : { updated: updatedCount, updatedIds }),   // an INSERT reports as one
 		inserted: insertedCount,
-		updatedIds,
 		insertedIds: insertedUnits.map(u => u[DATA_SCHEMA.Id]),
 		dryRun: !!options.dryRun
 	};
@@ -1601,7 +711,7 @@ function executeUpdateInline(setClause, whereClause, options = {}) {
 
 	// Parse SET clauses: Col = Val, Col2 = Val2... (commas inside quotes, [] or {} do not split: tags=["a","b"])
 	const assignments = [];
-	for (const part of splitSetClause(setClause)) {
+	for (const part of splitTopLevel(setClause)) {
 		const m = part.match(/^\s*([`'"]?[\w.-]+[`'"]?)\s*=\s*(.+)$/s);
 		if (m) assignments.push({ col: normalizeColumnName(m[1]), val: parseSetValue(m[2].trim()) });
 	}
@@ -1653,22 +763,6 @@ function executeUpdateInline(setClause, whereClause, options = {}) {
 	return { updated: updatedCount, changed: changedCount, updatedIds, dryRun: !!options.dryRun };
 }
 
-/** Split "a=1, b='x,y', tags=["p","q"], sd={"k":1}" at the commas outside quotes and brackets. */
-function splitSetClause(clause) {
-	const parts = [];
-	let cur = '', quote = null, depth = 0;
-	for (const ch of clause) {
-		if (quote) { if (ch === quote) quote = null; cur += ch; continue; }
-		if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
-		if (ch === '[' || ch === '{') depth++;
-		if (ch === ']' || ch === '}') depth--;
-		if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
-		cur += ch;
-	}
-	if (cur.trim()) parts.push(cur);
-	return parts;
-}
-
 /** A SET value: 'text' / "text" -> string, number, [..] / {..} -> JSON (single-quoted arrays like ['a','b'] accepted). */
 function parseSetValue(val) {
 	if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) return val.substring(1, val.length - 1);
@@ -1708,327 +802,13 @@ function executeInsert(insertStr, options = {}) {
 	}
 
 	const cols = valMatch[1].split(',').map(c => normalizeColumnName(c.trim()));
-	// Parse values respecting quotes and brackets
-	const valsStr = valMatch[2].trim();
-	const vals = [];
-	// Split on top-level commas only: quoted strings and nested [..] / {..} (e.g. sd {"en":{"lit":"x"}}) stay whole.
-	const parts = [];
-	{
-		let depth = 0, quote = null, cur = '';
-		for (const ch of valsStr) {
-			if (quote) { if (ch === quote) quote = null; cur += ch; continue; }
-			if (ch === "'" || ch === '"' || ch === '`') quote = ch;
-			else if (ch === '[' || ch === '{') depth++;
-			else if (ch === ']' || ch === '}') depth--;
-			else if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
-			cur += ch;
-		}
-		if (cur.trim()) parts.push(cur);
-	}
-	for (const part of parts) {
-		let v = part.trim();
-		if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-			v = v.substring(1, v.length - 1);
-		} else if ((v.startsWith('[') && v.endsWith(']')) || (v.startsWith('{') && v.endsWith('}'))) {
-			try { v = JSON.parse(v); } catch (_) { }
-		}
-		vals.push(v);
-	}
-
+	// Top-level commas only: quoted strings and nested [..] / {..} (e.g. sd {"en":{"lit":"x"}}) stay whole.
+	const vals = splitTopLevel(valMatch[2].trim()).map(parseSetValue);
 	const record = {};
 	cols.forEach((col, idx) => {
 		if (idx < vals.length) record[col] = vals[idx];
 	});
-
-	const dataPath = options.dataFile || DATA_FILE_PATH;
-	const fileContent = fs.readFileSync(dataPath, 'utf8');
-	const lines = fileContent.split('\n');
-	const unitIndices = getUnitLineIndices(lines);
-
-	const defaultSource = options.source || getDefaultSource();
-	const resolvedSource = (record.Source && record.Source.trim() && !options.source)
-		? record.Source.trim()
-		: (options.source || (record.Source && record.Source.trim()) || defaultSource);
-
-	if (!options.force && record.Korean) {
-		const { KR_EN_languageUnits: units, DATA_SCHEMA: D } = loadData(dataPath);
-		const matches = makeDuplicateIndex(units, D).find(record.Korean);
-		if (matches.length) {
-			const pending = [{ ...record, _possibleDuplicateOf: matches }];
-			return { inserted: 0, insertedIds: [], pending, pendingFile: options.dryRun ? null : writePendingConfirmation(pending, options), dryRun: !!options.dryRun };
-		}
-	}
-	const newUnit = buildUnitFromRecord(record, resolvedSource, unitIndices.length, SCHEMA_COLUMNS);
-	validateLanguageUnitSemanticSelection(newUnit, null, SCHEMA_COLUMNS, options);
-
-	let closeIdx = lines.findIndex(l => l.trim().startsWith('];'));
-	if (closeIdx === -1) closeIdx = lines.length;
-
-	if (unitIndices.length > 0) {
-		const lastLineIdx = getUnitLineRanges(lines)[unitIndices.length - 1].end;
-		if (!lines[lastLineIdx].trim().endsWith(',')) {
-			lines[lastLineIdx] = lines[lastLineIdx].replace(/([^,])\s*$/, '$1,');
-		}
-	}
-
-	const newLine = formatUnitLine(newUnit, false);
-	lines.splice(closeIdx, 0, newLine);
-
-	if (!options.dryRun) {
-		writeDataFile(lines, dataPath);
-	}
-	{
-		const main = require('./data/data.js');
-		require('./tools/only_expansion.js').afterInsert([newUnit], main.KR_EN_languageUnits, main.DATA_SCHEMA, options);
-	}
-
-	return { inserted: 1, unit: newUnit, insertedIds: [newUnit[(SCHEMA_COLUMNS.find(c => c.name === 'Id') || { index: 0 }).index]], dryRun: !!options.dryRun };
-}
-
-// --- DELETE Execution ---
-function executeDelete(deleteStr, options = {}) {
-	const { KR_EN_languageUnits, DATA_SCHEMA } = loadData(options.dataFile || DATA_FILE_PATH);
-	let q = deleteStr.trim();
-	if (q.toUpperCase().startsWith('DELETE')) {
-		q = q.substring(6).trim();
-	}
-	if (q.toUpperCase().startsWith('FROM')) {
-		q = q.substring(4).trim();
-	}
-	q = q.replace(/^KR_EN_languageUnits\s*/i, '');
-
-	let whereClause = "";
-	const whereMatch = q.match(/\bWHERE\s+([\s\S]+)$/i);
-	if (whereMatch) {
-		whereClause = whereMatch[1].trim();
-	}
-
-	if (!whereClause) {
-		throw new Error("DELETE requires a WHERE clause to prevent accidental deletion of entire dataset.");
-	}
-
-	const dataPath = options.dataFile || DATA_FILE_PATH;
-	const fileContent = fs.readFileSync(dataPath, 'utf8');
-	const lines = fileContent.split('\n');
-	const unitIndices = getUnitLineIndices(lines);
-	const deleteRanges = getUnitLineRanges(lines);
-
-	const lineIndicesToRemove = new Set();
-	let deletedCount = 0;
-
-	KR_EN_languageUnits.forEach((unit, idx) => {
-		if (evaluateWhereClause(whereClause, unit, DATA_SCHEMA)) {
-			lineIndicesToRemove.add(unitIndices[idx]);
-			for (let li = deleteRanges[idx].start; li <= deleteRanges[idx].end; li++) lineIndicesToRemove.add(li);
-			deletedCount++;
-		}
-	});
-
-	if (deletedCount === 0) {
-		return { deleted: 0, message: "No matching rows found" };
-	}
-
-	const newLines = lines.filter((_, idx) => !lineIndicesToRemove.has(idx));
-
-	if (!options.dryRun) {
-		writeDataFile(newLines, dataPath);
-	}
-
-	return { deleted: deletedCount, dryRun: !!options.dryRun };
-}
-
-// --- ADD Column Execution ---
-function parseAddCommand(str) {
-	const trimmed = str.trim();
-	const match = trimmed.match(/^ADD\s+([`'"]?[\w.-]+[`'"]?)\s+([`'"]?.*?['"]?)\s+(AFTER\s+[`'"]?[\w.-]+[`'"]?|BEFORE\s+[`'"]?[\w.-]+[`'"]?|FIRST|LAST)$/i);
-	if (!match) {
-		throw new Error("Invalid ADD statement. Syntax: ADD <colName> <defaultValue> (AFTER <col> | BEFORE <col> | FIRST | LAST)");
-	}
-	const rawCol = match[1].trim().replace(/^[`'"]+|[`'"]+$/g, '');
-	let rawVal = match[2].trim();
-	let val;
-	if ((rawVal.startsWith("'") && rawVal.endsWith("'")) || (rawVal.startsWith('"') && rawVal.endsWith('"'))) {
-		val = rawVal.substring(1, rawVal.length - 1);
-	} else if (!isNaN(rawVal) && rawVal !== '') {
-		val = Number(rawVal);
-	} else if ((rawVal.startsWith('[') && rawVal.endsWith(']')) || (rawVal.startsWith('{') && rawVal.endsWith('}'))) {
-		try { val = JSON.parse(rawVal); } catch (_) { val = rawVal; }
-	} else if (rawVal.toLowerCase() === 'true') {
-		val = true;
-	} else if (rawVal.toLowerCase() === 'false') {
-		val = false;
-	} else if (rawVal.toLowerCase() === 'null') {
-		val = null;
-	} else {
-		val = rawVal;
-	}
-
-	const posStr = match[3].trim();
-	let placement = null;
-	let targetCol = null;
-
-	if (/^FIRST$/i.test(posStr)) {
-		placement = 'FIRST';
-	} else if (/^LAST$/i.test(posStr)) {
-		placement = 'LAST';
-	} else {
-		const afterMatch = posStr.match(/^AFTER\s+([`'"]?[\w.-]+[`'"]?)$/i);
-		if (afterMatch) {
-			placement = 'AFTER';
-			targetCol = afterMatch[1].trim().replace(/^[`'"]+|[`'"]+$/g, '');
-		} else {
-			const beforeMatch = posStr.match(/^BEFORE\s+([`'"]?[\w.-]+[`'"]?)$/i);
-			if (beforeMatch) {
-				placement = 'BEFORE';
-				targetCol = beforeMatch[1].trim().replace(/^[`'"]+|[`'"]+$/g, '');
-			} else {
-				throw new Error(`Unrecognized position in ADD command: "${posStr}"`);
-			}
-		}
-	}
-
-	return { colName: rawCol, defaultValue: val, placement, targetCol };
-}
-
-function executeAddColumn(commandStr, options = {}) {
-	const { colName, defaultValue, placement, targetCol } = parseAddCommand(commandStr);
-	const dataPath = options.dataFile || DATA_FILE_PATH;
-	const fileContent = fs.readFileSync(dataPath, 'utf8');
-	const lines = fileContent.split('\n');
-
-	const { DATA_SCHEMA } = loadData(dataPath);
-
-	let canonicalCol = normalizeColumnName(colName);
-	if (!canonicalCol) {
-		canonicalCol = colName.charAt(0).toUpperCase() + colName.slice(1);
-	}
-	if (colName.toLowerCase() === 'id') {
-		canonicalCol = 'Id';
-	} else if (colName.toLowerCase() === 'priorityscore') {
-		canonicalCol = 'PriorityScore';
-	}
-
-	const unitIndices = getUnitLineIndices(lines);
-	if (unitIndices.length === 0) {
-		throw new Error("No language units found in target data file.");
-	}
-
-	// Determine current physical columns in the array rows
-	const firstRowText = lines[unitIndices[0]].trim().replace(/,$/, '');
-	const firstRowArr = eval(firstRowText);
-	const physicalColCount = firstRowArr.length;
-
-	// Get current ordered columns from DATA_SCHEMA up to physicalColCount
-	const currentPhysicalCols = [];
-	for (let i = 0; i < physicalColCount; i++) {
-		if (DATA_SCHEMA[i] !== undefined) {
-			currentPhysicalCols.push(DATA_SCHEMA[i]);
-		}
-	}
-
-	// Check if canonicalCol is already physically in the rows
-	if (currentPhysicalCols.includes(canonicalCol)) {
-		throw new Error(`Column "${canonicalCol}" already exists in ${path.basename(dataPath)}.`);
-	}
-
-	// Calculate insert index in physical columns
-	let insertIdx = -1;
-	if (placement === 'FIRST') {
-		insertIdx = 0;
-	} else if (placement === 'LAST') {
-		insertIdx = currentPhysicalCols.length;
-	} else if (placement === 'AFTER') {
-		const normTarget = normalizeColumnName(targetCol);
-		const idx = currentPhysicalCols.indexOf(normTarget);
-		if (idx === -1) {
-			throw new Error(`Target column "${targetCol}" not found in current physical schema.`);
-		}
-		insertIdx = idx + 1;
-	} else if (placement === 'BEFORE') {
-		const normTarget = normalizeColumnName(targetCol);
-		const idx = currentPhysicalCols.indexOf(normTarget);
-		if (idx === -1) {
-			throw new Error(`Target column "${targetCol}" not found in current physical schema.`);
-		}
-		insertIdx = idx;
-	}
-
-	// New physical columns
-	const newPhysicalCols = [...currentPhysicalCols];
-	newPhysicalCols.splice(insertIdx, 0, canonicalCol);
-
-	// If Id is NOT yet in newPhysicalCols, keep it at the end in DATA_SCHEMA as dynamic/virtual
-	const allSchemaCols = [...newPhysicalCols];
-	if (!allSchemaCols.includes('Id')) {
-		allSchemaCols.push('Id');
-	}
-
-	// Construct new schema definitions for formatting
-	const newSchemaCols = newPhysicalCols.map((name, index) => {
-		let type = 'string';
-		if (name === 'Id' || name === 'PriorityScore') type = 'number';
-		else if (name === 'SemanticTags') type = 'tags';
-		else if (name === 'Conjugation') type = 'conjugation';
-		else if (name === 'SemanticData' || name === 'SemanticVector') type = 'json';
-		return { name, index, type };
-	});
-
-	// 1. Update each unit line in `lines` (before modifying lines length at the top)
-	unitIndices.forEach((lineIdx, unitIdx) => {
-		const rawText = lines[lineIdx].trim().replace(/,$/, '');
-		const row = eval(rawText);
-		row.splice(insertIdx, 0, defaultValue);
-		const isLast = (unitIdx === unitIndices.length - 1);
-		lines[lineIdx] = formatUnitLine(row, isLast, newSchemaCols);
-	});
-
-	// 2. Update DATA_SCHEMA block at the top of data.js
-	let schemaStart = -1;
-	let schemaEnd = -1;
-	for (let i = 0; i < lines.length; i++) {
-		if (lines[i].trim().startsWith('const DATA_SCHEMA = {')) {
-			schemaStart = i;
-		}
-		if (schemaStart !== -1 && lines[i].trim().startsWith('Object.freeze(DATA_SCHEMA);')) {
-			schemaEnd = i;
-			break;
-		}
-	}
-
-	if (schemaStart === -1 || schemaEnd === -1) {
-		throw new Error("Could not locate DATA_SCHEMA definition block in data.js.");
-	}
-
-	const schemaBlockLines = [
-		'const DATA_SCHEMA = {'
-	];
-	allSchemaCols.forEach((col, idx) => {
-		const comment = col === 'SemanticTags' ? ' // Array<string> in raw definition; replaced with Set<string> when added to main language units list via addLearningUnit' : '';
-		schemaBlockLines.push(`\t${col}: ${idx},${comment}`);
-	});
-	allSchemaCols.forEach((col, idx) => {
-		const isLast = (idx === allSchemaCols.length - 1);
-		schemaBlockLines.push(`\t${idx}: '${col}'${isLast ? '' : ','}`);
-	});
-	schemaBlockLines.push('};');
-	schemaBlockLines.push('Object.freeze(DATA_SCHEMA);');
-
-	lines.splice(schemaStart, (schemaEnd - schemaStart + 1), ...schemaBlockLines);
-
-	if (!options.dryRun) {
-		writeDataFile(lines, dataPath);
-		// Refresh local SCHEMA_COLUMNS
-		SCHEMA_COLUMNS = getSchemaColumns(loadData(dataPath).DATA_SCHEMA);
-	}
-
-	return {
-		added: canonicalCol,
-		index: insertIdx,
-		defaultValue,
-		count: unitIndices.length,
-		dryRun: !!options.dryRun,
-		message: `Success: Added column '${canonicalCol}' at index ${insertIdx} with default value ${JSON.stringify(defaultValue)} in ${path.basename(dataPath)} (${unitIndices.length} units modified)${options.dryRun ? ' [DRY RUN]' : ''}.`
-	};
+	return applyRecords([record], { ...options, insertMode: true });
 }
 
 // --- Main Command Dispatcher ---
@@ -2070,18 +850,18 @@ function execute(commandStr, options = {}) {
 		throw new Error("Invalid UPDATE statement. Syntax: UPDATE [cols...] FROMFILE <file> OR UPDATE SET col=val WHERE ... ");
 	} else if (upper.startsWith('INSERT')) {
 		return executeInsert(trimmed, options);
-	} else if (upper.startsWith('DELETE')) {
-		return executeDelete(trimmed, options);
-	} else if (upper.startsWith('ADD')) {
-		return executeAddColumn(trimmed, options);
 	} else if (upper.startsWith('COUNT')) {
 		const whereClause = trimmed.substring(5).replace(/^\s*WHERE\s*/i, '').trim();
 		const res = executeSelect(`SELECT Id WHERE ${whereClause}`, options);
 		return { count: res.count, format: 'text' };
 	} else if (upper.startsWith('AUDIT')) {
 		return auditSemanticRules(options);
+	} else if (/^DELETE\b/.test(upper)) {
+		throw new Error('DELETE was removed: a unit\'s Id is its row index, so deleting a row shifts every later Id and breaks every reference to it. Merge duplicates with tools/merge_units.js (it leaves an alias row).');
+	} else if (/^ADD\b/.test(upper)) {
+		throw new Error('ADD (column) was removed: change the schema with a codemod script, agreed with the owner first (CLAUDE.md, "Huge files").');
 	} else {
-		throw new Error(`Unrecognized command: "${trimmed}". Expected SELECT, UPDATE, INSERT, DELETE, COUNT, or AUDIT.`);
+		throw new Error(`Unrecognized command: "${trimmed}". Expected SELECT, UPDATE, INSERT, COUNT, or AUDIT.`);
 	}
 }
 
@@ -2105,7 +885,7 @@ function runCli() {
 	let samples = true;
 	let locate = true;
 	const locateTargets = [];
-	const SQL_START = /^(SELECT|COUNT|UPDATE|INSERT|DELETE|ADD|AUDIT)\b/i;
+	const SQL_START = /^(SELECT|COUNT|UPDATE|INSERT|AUDIT)\b/i;
 
 	const filteredArgs = [];
 	for (let i = 0; i < rawArgs.length; i++) {
@@ -2186,11 +966,6 @@ function runCli() {
 		if (result.results !== undefined) {
 			// SELECT output
 			console.log(formatResults(result.results, result.format, summary));
-		} else if (result.added !== undefined) {
-			// ADD column output
-			if (verbose || dryRun) {
-				console.log(result.message);
-			}
 		} else if (result.updated !== undefined) {
 			// UPDATE output
 			const changed = result.changed !== undefined ? `, ${result.changed} changed` : '';
@@ -2221,12 +996,7 @@ function runCli() {
 			console.error(`Delete the real duplicates from that file, then: node select.js INSERT FROMFILE ${where} --force (it blocks commits until then)`);
 			process.exit(1);
 		}
-		if (result.deleted !== undefined) {
-			// DELETE output
-			if (verbose || dryRun) {
-				console.log(`Success: Deleted ${result.deleted} unit(s) from ${path.basename(dataFile)}${result.dryRun ? ' [DRY RUN]' : ''}.`);
-			}
-		} else if (result.count !== undefined) {
+		if (result.count !== undefined) {
 			console.log(result.count);
 		}
 	} catch (err) {
@@ -2245,16 +1015,5 @@ module.exports = {
 	executeUpdateFromFile,
 	executeUpdateInline,
 	executeInsert,
-	executeDelete,
-	executeAddColumn,
-	auditSemanticRules,
-	validateLanguageUnitSemanticSelection,
-	buildUnitFromRecord,
-	detectUndifferentiatedHomonym,
-	getVerbSemanticConstraint,
-	formatResults,
-	loadData,
-	getUnitLineRanges,
-	getUnitLineIndices,
-	DATA_SCHEMA: SCHEMA_COLUMNS
+	formatResults
 };
