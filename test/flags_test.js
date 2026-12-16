@@ -2,7 +2,7 @@
 'use strict';
 /**
  * test/flags_test.js - flag files (tools/flags.js), the slower-check state behind ]test_full.txt (tools/checks.js) and the
- * pre-commit hook (tools/githooks/pre-commit). Default suite, ~1 s. Standalone: node test/flags_test.js
+ * pre-commit hook (tools/githooks/pre-commit), and the agent hook .claude/hooks/guard-big-reads.js. Default suite, ~1 s. Standalone: node test/flags_test.js
  */
 const fs = require('fs');
 const os = require('os');
@@ -194,6 +194,20 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	assert(mixed.find(r => r.id === undefined && r.c === 's' && r.md === 'haiku-5.5').rq === 'sonnet-5.5' && hi.prompts === 1 && hi.steps === 1 && lo.prompts === 0 && lo.failures === 1,
 		'steps carry model and effort (and the requested model when a fallback answered); --by-model attributes prompts and failures');
 	assert(Usage.commandKey('cd /x && T=\'a b\' git diff --stat') === 'git diff' && Usage.commandKey('time npx eslint .') === 'eslint', 'command keys skip cd, env and wrappers');
+}
+
+// The agent PreToolUse hook (.claude/hooks/guard-big-reads.js): dumping a big data file is blocked (exit 2), writing a script that
+// only mentions one (cat > f <<EOF ... data.js ...) is not.
+{
+	const hook = path.join(ROOT, '.claude', 'hooks', 'guard-big-reads.js');
+	const run = (tool_name, tool_input) => spawnSync(process.execPath, [hook], { input: JSON.stringify({ tool_name, tool_input }), encoding: 'utf8' }).status;
+	const bash = command => run('Bash', { command });
+	assert(bash('cat data/data.js') === 2 && bash('cd x; cat data/homonyms.js') === 2 && bash('Get-Content data/data.js') === 2, 'dumping a big data file is blocked');
+	assert(bash('cat data/data.js > /tmp/copy.js') === 2, 'a dump redirected to a file still starts with the big file: blocked');
+	assert(bash('cat data/data.js | head -5') === 0 && bash('grep -n x data/data.js') === 0, 'piped or searched reads are allowed');
+	assert(bash("cd x; cat > s.js <<'EOF'\nrequire('../data/data.js');\nEOF\nnode s.js") === 0, 'a heredoc script that mentions data.js is allowed (2026-12-16 false positive)');
+	assert(bash("cat >> s.js <<EOF\ndata.js\nEOF") === 0 && bash("cat <<EOF > s.js\ndata.js\nEOF") === 0, 'cat >> and cat << write, they do not dump');
+	assert(run('Read', { file_path: 'D:/r/data/data.js' }) === 2 && run('Read', { file_path: 'D:/r/data/data.js', offset: 1, limit: 100 }) === 0, 'whole Read blocked, ranged Read allowed');
 }
 
 console.log(`flags: ${passed} passed, ${failed} failed`);

@@ -12,7 +12,9 @@
 
 const BIG = /(^|[\\/])(data\.js|homonyms\.js|verified_sentences\.js|studytexts\.js|schema_summary\.json|package-lock\.json|exhaustive_output[^\\/]*\.txt|output\.txt)$/;
 const BIG_IN_CMD = /\b(data\.js|homonyms\.js|verified_sentences\.js|studytexts\.js|schema_summary\.json|exhaustive_output\S*\.txt|output\.txt)\b/;
-const DUMP_CMD = /(^|[;&]\s*)(cat|type|more|less|Get-Content|gc)\s/;
+// A reader at the start of a command. `cat > f`, `cat >> f` and `cat <<EOF` write a file (a heredoc script may mention data.js
+// without dumping it), so they are not dumps; `cat data.js > copy` still is, since the file name comes first.
+const DUMP_CMD = /(^|[;&]\s*)(cat|type|more|less|Get-Content|gc)\s+(?!>|<<)/;
 const MAX_LINES = 120;
 
 let raw = '';
