@@ -6,7 +6,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  * in the repo root. That file is neither gitignored nor committed: it stays visible as an untracked file in `git status`, and
  * the pre-commit hook refuses a commit that stages it. `node test.js` runs this at the end of every run (pass or fail).
  *
- *   node tools/expeditor.js             refresh unfinished_work.txt (the lint count is the last one test.js recorded)
+ *   node tools/expeditor.js             refresh unfinished_work.txt (the lint count is the last one test/lint_test.js recorded)
  *   node tools/expeditor.js --lint      also run ESLint for a fresh warning count (~5 s)
  *   node tools/expeditor.js --print     print the list, write nothing
  *
@@ -75,7 +75,7 @@ const SOURCES = [
 	},
 	{
 		// Owner request 2026-12-12: this debt stalled unseen for three weeks, so it shows its exact count (progress is visible
-		// at every drop) and the date the migration started, not the date expeditor first saw it. The Stage 0 ratchet keeps the
+		// at every drop) and the date the migration started, not the date expeditor first saw it. The ratchet (test/hangul_literals_test.js) keeps the
 		// baseline equal to the current count, so summing it needs no scan.
 		id: 'hangul_literals',
 		what: 'Hangul literals and magic unit ids in engine code (test/hangul_literals_baseline.json): rules to move into data.js',
@@ -103,7 +103,7 @@ function countLint(repo) {
 
 /**
  * Collect every source and (unless print) write unfinished_work.txt when its text changed.
- * opts: { repo, lintWarnings (from test.js), print, today }. Returns { items, text, file, changed }.
+ * opts: { repo, lintWarnings (else the count test/lint_test.js recorded), print, today }. Returns { items, text, file, changed }.
  */
 function run(opts = {}) {
 	const repo = opts.repo || path.resolve(__dirname, '..');
@@ -139,6 +139,16 @@ function run(opts = {}) {
 	return { items, text, file, changed };
 }
 
+/** Stores the ESLint warning count (test/lint_test.js, every test.js run) for the next refresh; writes only the state file. */
+function recordLintWarnings(repo, n) {
+	const stateFile = path.join(repo, 'local', 'expeditor_state.json');
+	const state = readJson(stateFile, { firstSeen: {}, lintWarnings: null });
+	if (state.lintWarnings === n) return;
+	state.lintWarnings = n;
+	fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+	fs.writeFileSync(stateFile, JSON.stringify(state, null, 1) + '\n');
+}
+
 /** One line for the end of a test.js run. */
 function summaryLine(res) {
 	return res.items.length
@@ -155,4 +165,4 @@ if (require.main === module) {
 	if (!args.includes('--print')) console.log(`(${res.changed ? 'written' : 'unchanged'}: ${FILE_NAME})`);
 }
 
-module.exports = { run, summaryLine, bucket, SOURCES, FILE_NAME };
+module.exports = { run, summaryLine, recordLintWarnings, bucket, SOURCES, FILE_NAME };

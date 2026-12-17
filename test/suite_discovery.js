@@ -1,29 +1,41 @@
 'use strict';
 /**
- * test/suite_discovery.js - finds the test suites (library; test.js stages 0 and 6-8, tools/checks.js). Every `test/*_test.js`
- * is a suite and declares how it runs in tags inside its header, the first `/** ... *\/` block of the file, which must start in
- * its first 15 lines. Adding a test means
- * adding the file: nothing else lists suites. A missing or malformed tag is an error (test.js Stage 0 fails), never a warning.
+ * test/suite_discovery.js - finds the test suites (library; test.js, tools/checks.js). Every `test/*_test.js` is a suite and
+ * declares how it runs in tags inside its header: the first `/** ... *\/` block of the file, which must start in its first 15
+ * lines. Adding a test means adding the file: nothing else lists suites. A missing or malformed tag is an error (test.js stops
+ * before running anything), never a warning.
  *
- *   @stage engine|apps|tooling|manual   required; the test.js stage (6, 7, 8); manual: never run by test.js
- *   @name <text>                        required; the name on test.js failure and timing lines
- *   @order <integer>                    optional (default 50); order within the stage, ties by file name
- *   @args-default <args>                optional; arguments in the default run (space separated)
- *   @args-full <args>                   optional; arguments with --full and when its slower check runs (not inherited from
- *                                       @args-default). {repo} stands for the real repo (test.js --repo)
- *   @full-only                          optional; runs only with --full
- *   @slow <check>                       optional; this suite is the tools/checks.js check <check> (run there with @args-full)
- *   @echo <heading>                     optional; test.js reprints the suite's report lines (two-space indent) under <heading>
+ *   @stage <stage>        required; one of STAGES below (run in that order), or manual: never run by test.js
+ *   @name <text>          required; the name on test.js failure and verbose lines
+ *   @order <integer>      optional (default 50); order within the stage, ties by file name
+ *   @args-default <args>  optional; arguments in the default run (space separated)
+ *   @args-full <args>     optional; arguments with --full and when its slower check runs (not inherited from @args-default).
+ *                         {repo} stands for the real repo (test.js --repo)
+ *   @full-only            optional; runs only with --full
+ *   @slow <check>         optional; this suite is the tools/checks.js check <check> (run there with @args-full)
+ *   @echo <heading>       optional; test.js reprints the suite's report lines (two-space indent) under <heading>
+ *
+ * Gating: test.js runs stages in order and suites one at a time, and stops at the first failing suite, so the cheap static and
+ * data stages gate the slow ones. A suite that cannot run here prints "SKIPPED: <reason>" and exits 0 (test/harness.js skip()).
  */
 const fs = require('fs');
 const path = require('path');
 
-const STAGE_NUMBERS = { engine: 6, apps: 7, tooling: 8 };
+/** Stage ids in run order, with the title test.js prints. */
+const STAGES = [
+	{ id: 'static', title: 'static checks' },          // lint, code hygiene, Hangul ratchet: seconds, catch the most common breakage
+	{ id: 'data', title: 'data integrity' },           // data.js rows, tag taxonomy, homonyms
+	{ id: 'generation', title: 'generation' },         // smoke generation, study-text gaps
+	{ id: 'engine', title: 'language engine' },        // concord, semantic sets, pronunciation, analyzer, golden sentences
+	{ id: 'apps', title: 'apps and pages' },           // webapp, fc2, flashcards, listen_practice, exam, spreadsheet
+	{ id: 'tooling', title: 'repo tooling' },          // flags and hooks, content hygiene, data tools, CLI --help, bench
+];
+const STAGE_IDS = STAGES.map(s => s.id);
 const VALUE_TAGS = new Set(['stage', 'name', 'order', 'args-default', 'args-full', 'slow', 'echo']);
 const FLAG_TAGS = new Set(['full-only']);
 const HEADER_WITHIN = 15;   // the header block must start this near the top: a JSDoc further down is not a header
 
-/** { tags, errors } from a suite file's text: the tags of its first block comment. */
+/** { tags, errors } from a suite file's text: the tags of its header block comment. */
 function parseHeader(text) {
 	const errors = [], tags = {};
 	const start = text.indexOf('/**'), end = start < 0 ? -1 : text.indexOf('*/', start);
@@ -38,8 +50,8 @@ function parseHeader(text) {
 		if (FLAG_TAGS.has(tag) && value) { errors.push(`@${tag} takes no value (got "${value}")`); continue; }
 		tags[tag] = FLAG_TAGS.has(tag) ? true : value;
 	}
-	if (!('stage' in tags)) errors.push('no @stage tag (engine, apps, tooling or manual)');
-	else if (!(tags.stage in STAGE_NUMBERS) && tags.stage !== 'manual') errors.push(`@stage ${tags.stage || '(empty)'}: must be engine, apps, tooling or manual`);
+	if (!('stage' in tags)) errors.push(`no @stage tag (${STAGE_IDS.join(', ')} or manual)`);
+	else if (!STAGE_IDS.includes(tags.stage) && tags.stage !== 'manual') errors.push(`@stage ${tags.stage || '(empty)'}: must be ${STAGE_IDS.join(', ')} or manual`);
 	if (tags.stage !== 'manual' && !tags.name) errors.push('no @name tag (the name test.js prints)');
 	if ('order' in tags && !/^-?\d+$/.test(tags.order)) errors.push(`@order ${tags.order || '(empty)'}: must be an integer`);
 	for (const t of ['slow', 'echo']) if (t in tags && !tags[t]) errors.push(`@${t} needs a value`);
@@ -47,11 +59,12 @@ function parseHeader(text) {
 }
 
 const splitArgs = s => (s ? s.split(/\s+/).filter(Boolean) : []);
+const stageIndex = id => { const i = STAGE_IDS.indexOf(id); return i < 0 ? 99 : i; };
 
 /**
- * Every test/*_test.js under root: { suites: [{ file, path, stage, stageNumber, name, order, argsDefault, argsFull, fullOnly, slow,
- * echo }] sorted by stage, order, file; errors: ['file: problem'] }. checkNames: the tools/checks.js check names @slow may use
- * (omit to skip that cross-check).
+ * Every test/*_test.js under root: { suites: [{ file, path, stage, name, order, argsDefault, argsFull, fullOnly, slow, echo }]
+ * sorted by stage, order, file; errors: ['file: problem'] }. checkNames: the tools/checks.js check names @slow may use (omit to
+ * skip that cross-check).
  */
 function discover(root, checkNames) {
 	const dir = path.join(root, 'test');
@@ -61,7 +74,7 @@ function discover(root, checkNames) {
 		for (const e of errs) errors.push(`test/${file}: ${e}`);
 		if (errs.length) continue;
 		suites.push({
-			file, path: path.join(dir, file), stage: tags.stage, stageNumber: STAGE_NUMBERS[tags.stage] || null, name: tags.name || file,
+			file, path: path.join(dir, file), stage: tags.stage, name: tags.name || file,
 			order: 'order' in tags ? parseInt(tags.order, 10) : 50, argsDefault: splitArgs(tags['args-default']),
 			argsFull: splitArgs(tags['args-full']), fullOnly: !!tags['full-only'], slow: tags.slow || null, echo: tags.echo || null,
 		});
@@ -72,13 +85,13 @@ function discover(root, checkNames) {
 		for (const s of suites) if (s.slow) (bySlow[s.slow] = bySlow[s.slow] || []).push(s.file);
 		for (const [check, files] of Object.entries(bySlow)) if (files.length > 1) errors.push(`@slow ${check} is claimed by ${files.length} suites: ${files.join(', ')}`);
 	}
-	suites.sort((a, b) => (a.stageNumber || 99) - (b.stageNumber || 99) || a.order - b.order || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
+	suites.sort((a, b) => stageIndex(a.stage) - stageIndex(b.stage) || a.order - b.order || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
 	return { suites, errors };
 }
 
-/** The suites test.js runs in stage n, with their arguments for this mode ({repo} filled in). */
-function forStage(root, n, { full = false, repo = root } = {}) {
-	return discover(root).suites.filter(s => s.stageNumber === n && (full || !s.fullOnly))
+/** The suites test.js runs in stage id, with their arguments for this mode ({repo} filled in). */
+function forStage(root, id, { full = false, repo = root } = {}) {
+	return discover(root).suites.filter(s => s.stage === id && (full || !s.fullOnly))
 		.map(s => Object.assign({}, s, { args: argsFor(s, full, repo) }));
 }
 
@@ -86,4 +99,4 @@ function argsFor(suite, full, repo) {
 	return (full ? suite.argsFull : suite.argsDefault).map(a => a.split('{repo}').join(repo));
 }
 
-module.exports = { STAGE_NUMBERS, parseHeader, discover, forStage, argsFor };
+module.exports = { STAGES, parseHeader, discover, forStage, argsFor };

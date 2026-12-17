@@ -152,14 +152,14 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	assert(!bad.length, 'flag files are written only through Flags.writeFlag in tools/flags.js (use it, or add a registered option to it)', '\n    ' + bad.join('\n    '));
 }
 
-{	// test.js stages 6-8: a suite that reports no assertions fails (one that exits before its tests must not pass silently)
+{	// test.js: a suite that reports no assertions fails (one that exits before its tests must not pass silently)
 	const { suiteAssertionCount: n } = require('./suite_summary.js');
 	assert(n('TOTAL TESTS: 820') === 820 && n('TOTAL: 540  PASSED: 540') === 540 && n('RESULTS: 18/18 tests passed') === 18
 		&& n('fc2 trace: 4 passed, 0 failed') === 4 && n('  [PASS] a\n  [PASS] b') === 2, 'test.js reads every suite summary format');
 	assert(n('vs_tune.js - inspect and loosen ...\nREAD\n  list ...') === 0 && n('') === 0, 'output with no summary counts 0 assertions (test.js fails it)');
 }
 
-{	// test.js stages 6-8 find suites by header tags (test/suite_discovery.js); a bad header is an error, never a silent skip
+{	// test.js finds suites by header tags (test/suite_discovery.js); a bad header is an error, never a silent skip
 	const D = require('./suite_discovery.js');
 	const errs = text => D.parseHeader(text).errors;
 	assert(!errs('#!/usr/bin/env node\n/**\n * x - y\n *\n * @stage engine\n * @name X\n * @order 5\n * @full-only\n */\n').length, 'a well-formed header parses');
@@ -171,10 +171,10 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	const all = D.discover(ROOT, Checks.NAMES);
 	assert(!all.errors.length, 'every test/*_test.js has a valid header', all.errors.join('; '));
 	assert(fs.readdirSync(path.join(ROOT, 'test')).filter(f => f.endsWith('_test.js')).length === all.suites.length, 'every test/*_test.js is discovered');
-	const suiteChecks = Checks.NAMES.filter(c => Checks.CHECKS[c].suite);
-	assert(suiteChecks.every(c => all.suites.filter(s => s.slow === c).length === 1), 'each suite-backed slower check is exactly one suite tagged @slow', suiteChecks.join(','));
+	const suiteChecks = Checks.NAMES;
+	assert(suiteChecks.every(c => all.suites.filter(s => s.slow === c).length === 1), 'each slower check is exactly one suite tagged @slow', suiteChecks.join(','));
 	const bench = all.suites.find(s => s.slow === 'bench');
-	assert(bench && D.argsFor(bench, true, 'R').join(' ') === '--repo R' && D.forStage(ROOT, 8).every(s => s.slow !== 'bench'), 'the bench gets --repo <repo> and runs only with --full');
+	assert(bench && D.argsFor(bench, true, 'R').join(' ') === '--repo R' && D.forStage(ROOT, 'tooling').every(s => s.slow !== 'bench'), 'the bench gets --repo <repo> and runs only with --full');
 }
 
 // ---- agent telemetry: event log format, no logging without local/, transcript parsing (docs/agent_telemetry_design.md)
