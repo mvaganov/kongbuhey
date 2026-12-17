@@ -7,6 +7,12 @@
  *   - exports that never reach `window`
  * Found in practice: spatial/adverbial concord, sentence_validator, mood/clausal concord were silently
  * missing in the browser while every Node test passed.
+ *
+ * @stage apps
+ * @name Browser Load (index.html)
+ * @order 10
+ * @args-default --static
+ * @slow browser
  */
 'use strict';
 

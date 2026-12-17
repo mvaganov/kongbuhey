@@ -14,6 +14,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node collocation_test.js
+ *
+ * @stage engine
+ * @name Collocations (F1, F2)
+ * @order 10
  */
 
 const {

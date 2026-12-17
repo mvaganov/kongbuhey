@@ -5,6 +5,10 @@
  * Covers: first free pull, one learning card, a promotion trial, the number sound board unlock and quiz.
  * Layout and animation are not checked (no canvas or real speech in jsdom): look at those on the phone.
  * Runs in the default suite (about 30 s on a slow disk, almost all of it jsdom loading). `--static` skips the jsdom run.
+ *
+ * @stage apps
+ * @name fc2 UI (jsdom playthrough)
+ * @order 40
  */
 'use strict';
 

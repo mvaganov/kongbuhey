@@ -3,6 +3,10 @@
 /**
  * test/flags_test.js - flag files (tools/flags.js), the slower-check state behind ]test_full.txt (tools/checks.js) and the
  * pre-commit hook (tools/githooks/pre-commit), and the agent hook .claude/hooks/guard-big-reads.js. Default suite, ~1 s. Standalone: node test/flags_test.js
+ *
+ * @stage tooling
+ * @name Flag files, slower-check state, pre-commit hook
+ * @order 10
  */
 const fs = require('fs');
 const os = require('os');
@@ -153,6 +157,24 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	assert(n('TOTAL TESTS: 820') === 820 && n('TOTAL: 540  PASSED: 540') === 540 && n('RESULTS: 18/18 tests passed') === 18
 		&& n('fc2 trace: 4 passed, 0 failed') === 4 && n('  [PASS] a\n  [PASS] b') === 2, 'test.js reads every suite summary format');
 	assert(n('vs_tune.js - inspect and loosen ...\nREAD\n  list ...') === 0 && n('') === 0, 'output with no summary counts 0 assertions (test.js fails it)');
+}
+
+{	// test.js stages 6-8 find suites by header tags (test/suite_discovery.js); a bad header is an error, never a silent skip
+	const D = require('./suite_discovery.js');
+	const errs = text => D.parseHeader(text).errors;
+	assert(!errs('#!/usr/bin/env node\n/**\n * x - y\n *\n * @stage engine\n * @name X\n * @order 5\n * @full-only\n */\n').length, 'a well-formed header parses');
+	assert(errs('// no header\nconst a = 1;\n').length === 1 && errs('/**\n * @name X\n */').some(e => /@stage/.test(e)), 'no header or no @stage: error');
+	assert(errs('/**\n * @stage engin\n * @name X\n */').length === 1 && errs('/**\n * @stage apps\n * @name X\n * @slow\n */').length === 1, 'unknown stage or an empty @slow: error');
+	assert(errs('/**\n * @stage apps\n * @name X\n * @args-defualt --static\n */').length === 1, 'a misspelled tag is an error, not ignored');
+	assert(errs('/**\n * @stage apps\n * @name X\n * @order 1\n * @order 2\n */').length === 1 && errs('/**\n * @stage apps\n * @name X\n * @order ten\n */').length === 1, 'a repeated or non-integer tag: error');
+	assert(errs('\n'.repeat(20) + '/**\n * @stage apps\n * @name X\n */').length === 1, 'a JSDoc far down the file is not a header');
+	const all = D.discover(ROOT, Checks.NAMES);
+	assert(!all.errors.length, 'every test/*_test.js has a valid header', all.errors.join('; '));
+	assert(fs.readdirSync(path.join(ROOT, 'test')).filter(f => f.endsWith('_test.js')).length === all.suites.length, 'every test/*_test.js is discovered');
+	const suiteChecks = Checks.NAMES.filter(c => Checks.CHECKS[c].suite);
+	assert(suiteChecks.every(c => all.suites.filter(s => s.slow === c).length === 1), 'each suite-backed slower check is exactly one suite tagged @slow', suiteChecks.join(','));
+	const bench = all.suites.find(s => s.slow === 'bench');
+	assert(bench && D.argsFor(bench, true, 'R').join(' ') === '--repo R' && D.forStage(ROOT, 8).every(s => s.slow !== 'bench'), 'the bench gets --repo <repo> and runs only with --full');
 }
 
 // ---- agent telemetry: event log format, no logging without local/, transcript parsing (docs/agent_telemetry_design.md)

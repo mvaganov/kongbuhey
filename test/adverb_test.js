@@ -39,6 +39,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node test/adverb_test.js
+ *
+ * @stage engine
+ * @name Adverbial Concord (F9)
+ * @order 80
  */
 
 require('../data/data.js');

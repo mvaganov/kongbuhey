@@ -26,6 +26,10 @@
  *   node test/conjugation_pin_test.js            check against the golden
  *   node test/conjugation_pin_test.js --update   re-pin from today's output (prints every change; keeps annotations)
  *   node test/conjugation_pin_test.js --show     print the slot matrix with annotations (for review)
+ *
+ * @stage engine
+ * @name Conjugator pin (characterization golden)
+ * @order 140
  */
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
 	require('../tools/cli_help.js').exitWithHeaderHelp(__filename);

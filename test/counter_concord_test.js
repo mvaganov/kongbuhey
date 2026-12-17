@@ -16,6 +16,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  * 6. Calendar months strictly reduce 6월 -> 유월 and 10월 -> 시월.
  * 7. applyCounterConcord and applyMorphology automatically contract cardinal numbers before classifiers.
  * 8. Zero hardcoded Hangul arrays/sets in korean.js classifier architecture.
+ *
+ * @stage engine
+ * @name Classifier Concord (F6)
+ * @order 50
  */
 
 const fs = require('fs');

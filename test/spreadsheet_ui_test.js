@@ -15,6 +15,10 @@
  *   8. Virtual scrolling optimization & unified horizontal scroll alignment
  *   9. View settings & cell data persistence across simulated webpage refresh
  *  10. Flashcard queue sorting & evaluation using the 6 flashcard columns
+ *
+ * @stage apps
+ * @name Spreadsheet UI & Database
+ * @order 120
  */
 
 const fs = require('fs');

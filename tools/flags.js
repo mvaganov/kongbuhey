@@ -18,7 +18,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  * Registered actions (kinds: plain = running it should remove the flag, CRITICAL if not; review = needs --reviewed;
  * work = cleared by finishing work the flag describes, so a remaining flag is reported as work in progress):
  *   test        checks: <tools/checks.js names>  runs `node test.js --only <checks> --repo <repo>`          (]test_full.txt)
- *   bench_save  (review)                          runs `node tools/bench_generation.js --save --repo <repo>` (]bench_baseline.txt)
+ *   bench_save  (review)                          runs `node test/bench_test.js --save --repo <repo>`        (]bench_baseline.txt)
  *   vs_batch    batch: <open batch number> (work) runs `node tools/vs_tune.js batch` in the repo: what is left (]vs_batch.txt)
  * Add an action only with the owner's agreement: an action is reviewed code; a flag file is data and can only point at one.
  */
@@ -37,7 +37,7 @@ const ACTIONS = {
 	},
 	bench_save: {
 		kind: 'review', args: {},
-		run: (root, repo) => node(root, [path.join(root, 'tools', 'bench_generation.js'), '--save', '--repo', repo]),
+		run: (root, repo) => node(root, [path.join(root, 'test', 'bench_test.js'), '--save', '--repo', repo]),
 	},
 	vs_batch: {
 		kind: 'work', args: { batch: openBatches },

@@ -16,6 +16,10 @@
  * Not covered: ingest.js on a study text (analyzer and text gaps; needs local/studytexts.js).
  * Each check was seen to fail on an injected bug (2026-12-12): writes to the real file, --dry-run ignored, generator not
  * redirected, select.js without --data, alias references not remapped, wrong alias row, no dedupe on re-add.
+ *
+ * @stage tooling
+ * @name Data tools API round trips (vs_tune, merge_units, text_analyzer on temp copies)
+ * @order 40
  */
 const fs = require('fs');
 const path = require('path');

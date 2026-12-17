@@ -29,6 +29,10 @@ var { K } = (typeof require !== 'undefined') ? require('../data/constants.js') :
  *
  * Usage:
  *   node test/clausal_connective_test.js
+ *
+ * @stage engine
+ * @name Clausal Connective Concord (F11)
+ * @order 90
  */
 
 const {

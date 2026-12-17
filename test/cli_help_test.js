@@ -8,6 +8,12 @@
  * tool is covered automatically). Fix a failure by handling --help before heavy requires or side effects:
  * `require('./tools/cli_help.js').exitWithHeaderHelp(__filename)` prints the file's header comment, or give the
  * tool its own printHelp(). The file is the documentation; CLAUDE.md only names it.
+ *
+ * @stage tooling
+ * @name CLI --help (fast, exit 0, no writes)
+ * @order 50
+ * @full-only
+ * @slow cli
  */
 'use strict';
 const fs = require('fs');

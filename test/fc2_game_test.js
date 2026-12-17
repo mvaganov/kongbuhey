@@ -1,5 +1,12 @@
 #!/usr/bin/env node
 'use strict';
+/**
+ * test/fc2_game_test.js - fc2 game rules (fc2/game.js), telemetry submit and cloud save (fc2/cloudsave.js), without a page.
+ *
+ * @stage apps
+ * @name fc2 Game Rules
+ * @order 20
+ */
 const fs = require('fs'), path = require('path');
 const G = require('../fc2/game.js');
 const { T, HOUR } = G;

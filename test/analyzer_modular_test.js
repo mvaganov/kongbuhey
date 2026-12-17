@@ -15,6 +15,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *  4. Composable verb morphology & irregular stem recovery.
  *  5. Sentence-level multi-word constructions (e.g. -(으)ㄹ 수 있다, -(으)ㄴ 후에).
  *  6. Runtime performance for arbitrary user inputs (homework / K-pop lyrics).
+ *
+ * @stage engine
+ * @name Text Analyzer Modular Subsystem
+ * @order 130
  */
 
 const assert = require('assert');

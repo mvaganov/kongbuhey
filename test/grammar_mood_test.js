@@ -42,6 +42,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node test/grammar_mood_test.js
+ *
+ * @stage engine
+ * @name Mood & Negation Concord (F8)
+ * @order 70
  */
 
 const {

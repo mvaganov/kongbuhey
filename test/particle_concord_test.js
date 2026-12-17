@@ -28,6 +28,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node particle_concord_test.js
+ *
+ * @stage engine
+ * @name Case Particles (F3)
+ * @order 20
  */
 
 const {

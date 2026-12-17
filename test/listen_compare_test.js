@@ -1,6 +1,10 @@
 /**
  * test/listen_compare_test.js - listen_practice dictation grading (listen_practice/compare.js) and the parsers of
  * tools/listen_build.js (index page, section labels). No network, no private data: fixtures are inline.
+ *
+ * @stage apps
+ * @name listen_practice dictation grading
+ * @order 90
  */
 'use strict';
 const assert = require('assert');

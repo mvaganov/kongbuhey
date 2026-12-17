@@ -22,6 +22,10 @@
  *     - Hyphenated syllable mode (for visual morpheme inspection)
  *     - Spaced syllable mode
  *     - Punctuation and whitespace preservation
+ *
+ * @stage engine
+ * @name English Phonemes Transliteration
+ * @order 120
  */
 
 const assert = require('assert');

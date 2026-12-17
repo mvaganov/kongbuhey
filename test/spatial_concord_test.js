@@ -37,6 +37,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node test/spatial_concord_test.js
+ *
+ * @stage engine
+ * @name Spatial & Deictic Concord (F7)
+ * @order 60
  */
 
 const fs = require('fs');

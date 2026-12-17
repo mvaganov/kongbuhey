@@ -16,19 +16,23 @@ const Flags = require('./flags.js');
 const FLAG = ']test_full.txt';
 const STATE = path.join('local', 'check_state.json');
 
-/** watch: a directory (every .js below it), a file, or '*.js' (the repo root's own .js files). */
+/**
+ * watch: a directory (every .js below it), a file, or '*.js' (the repo root's own .js files).
+ * cmd: what the check runs; suite: true instead means the test/*_test.js tagged `@slow <name>` runs, with its @args-full
+ * (test/suite_discovery.js), so which suite a check is lives in that suite's header only.
+ */
 const CHECKS = {
 	sweep: { desc: 'generation over every unit (tools/exhaustive.js, seed 1), ~20 s', watch: ['korean/generation', 'korean/core', 'korean/concord', 'data/constants.js', 'data/hangul_constants.js'],
 		cmd: ['tools/exhaustive.js', '--seed', '1'], ok: out => !/Validation: FAILED|Unused Language Units in Scope/.test(out) },
 	browser: { desc: 'jsdom load of webapp/index.html (test/browser_load_test.js), ~10 s', watch: ['korean', 'shared', 'webapp', 'flashcards'],
-		cmd: ['test/browser_load_test.js'] },
-	bench: { desc: 'generation speed and output-unchanged check (tools/bench_generation.js), ~10 s', watch: ['korean/generation', 'korean/core', 'korean/concord', 'korean/translation', 'shared/sentence_adapter.js',
+		suite: true },
+	bench: { desc: 'generation speed and output-unchanged check (test/bench_test.js), ~10 s', watch: ['korean/generation', 'korean/core', 'korean/concord', 'korean/translation', 'shared/sentence_adapter.js',
 		'data/data.js', 'data/verified_sentences.js'],
-		cmd: ['tools/bench_generation.js'], repoArg: true },   // writes test/bench_baseline.json and ]bench_baseline.txt in the repo
+		suite: true },   // @args-full --repo {repo}: writes test/bench_baseline.json and ]bench_baseline.txt in the real repo
 	cli: { desc: 'every CLI answers --help fast and writes nothing (test/cli_help_test.js), ~2 s', watch: ['tools', '*.js'],
-		cmd: ['test/cli_help_test.js'] },
+		suite: true },
 	sim: { desc: '200-card simulator runs for every policy (test/fc2_sim_test.js --full), ~9 s', watch: ['fc2/controller.js', 'fc2/game.js', 'fc2/queue.js', 'fc2/store.js', 'tools/fc2_sim.js'],
-		cmd: ['test/fc2_sim_test.js', '--full'] },
+		suite: true },
 };
 const NAMES = Object.keys(CHECKS);
 
@@ -108,12 +112,20 @@ function note(root, repo) {
 	return list;
 }
 
+/** [suite path, ...@args-full] for a suite-backed check: the test/*_test.js tagged @slow <name>. Throws when none is. */
+function suiteArgs(root, name, repo) {
+	const D = require('../test/suite_discovery.js');
+	const s = D.discover(root).suites.find(x => x.slow === name);
+	if (!s) throw new Error(`check ${name}: no test/*_test.js is tagged @slow ${name}`);
+	return [s.path, ...D.argsFor(s, true, repo)];
+}
+
 /** Runs checks in the checkout at root (repo: the real repo, for checks that write there); returns [{ name, ok, ms, out }]. */
 function run(root, names, repo = root) {
 	const { spawnSync } = require('child_process');
 	return names.map(name => {
 		const c = CHECKS[name], t0 = Date.now();
-		const args = c.cmd.map((a, i) => (i === 0 ? path.join(root, a) : a)).concat(c.repoArg ? ['--repo', repo] : []);
+		const args = c.suite ? suiteArgs(root, name, repo) : c.cmd.map((a, i) => (i === 0 ? path.join(root, a) : a));
 		const r = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 		const out = (r.stdout || '') + (r.stderr || '');
 		return { name, ok: r.status === 0 && (!c.ok || c.ok(out)), ms: Date.now() - t0, out };

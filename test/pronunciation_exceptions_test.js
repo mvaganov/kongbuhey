@@ -21,6 +21,10 @@
  *     - Consonant coda + 이/야/여/요/유 -> [ㄴ] insertion
  *  6. Alphabet Letter Names Exceptions (제16항):
  *     - Archaic liaison values before vowel particles
+ *
+ * @stage engine
+ * @name Pronunciation Exceptions
+ * @order 110
  */
 
 const assert = require('assert');

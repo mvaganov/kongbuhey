@@ -19,11 +19,11 @@ const { K } = (typeof require !== 'undefined') ? require('./data/constants.js') 
  *
  * Executes the complete validation pipeline with FAIL-FAST behavior, in the stages listed in STAGES below; what each stage
  * checks is in printHelp() (`node test.js --help`), the one place it is described. Stages 0-5 are inline checks of the data
- * and generator; stages 6-8 run the test/ suites, each registered in the runSuiteStage() call of its stage.
+ * and generator; stages 6-8 run every test/*_test.js, each placed by the tags in its header (test/suite_discovery.js).
  *
  * Usage:
  *   node test.js                 # Fast default (about a minute): lint + data + sampled generation + suites
- *   node test.js --full          # Also sweep generation over every unit, CLI --help, generation bench (tools/bench_generation.js)
+ *   node test.js --full          # Also sweep generation over every unit, CLI --help, generation bench (test/bench_test.js)
  *   node test.js <source>        # Validate specific source (e.g. node test.js studytext21)
  *   node test.js -v, --verbose   # Display detailed breakdown per stage
  *   node test.js --only a,b      # Only these slower checks (sweep, browser, bench, cli, sim; tools/checks.js), nothing else
@@ -58,7 +58,9 @@ VALIDATION STAGES (fails fast on the first error):
                                        flashcard decks, listen_practice, spreadsheet UI
   [8/9] Repo Tooling Suites            flag files and pre-commit hook, content hygiene, select.js API; with --full also the
                                        CLI --help check and the generation bench
-  Each suite in 6-8 must exit 0 and report its assertion count (test/suite_summary.js).
+  Stages 6-8 run every test/*_test.js; its header tags (@stage, @name, @order, @args-default, @args-full, @full-only, @slow,
+  @echo; test/suite_discovery.js) say where and how, and Stage 0 fails on a missing or malformed tag. Each suite must exit 0
+  and report its assertion count (test/suite_summary.js).
 
 OPTIONS:
   <source>             Target curriculum source (e.g. studytext21, class2012) for scoped validation
@@ -168,6 +170,7 @@ function failFast(stageName, errorDetail) {
 }
 
 const { suiteAssertionCount } = require('./test/suite_summary.js');
+const SuiteDiscovery = require('./test/suite_discovery.js');
 
 // Stage names, in run order: the progress lines, failure headers and the final "ALL N STAGES PASSED" come from this list.
 const STAGES = [
@@ -202,7 +205,7 @@ function runSuiteStage(n, suites) {
 			failFast(`${stage}: ${s.name}`, [err.stdout, err.stderr].filter(Boolean).join('\n') || err.message);   // both streams: suites print [FAIL] lines to stderr
 		}
 		timings.push({ name: s.name, ms: Date.now() - t0 });
-		if (s.echo) echoed.push(...out.split('\n').filter(l => s.echo.test(l)));   // e.g. the bench's timing table
+		if (s.echo) echoed.push({ heading: s.echo, lines: out.split('\n').filter(l => /^ {2}\S/.test(l) && !/\[PASS\]/.test(l)) });   // @echo: e.g. the bench's timing table
 		// A suite must report its assertions: one that exits 0 without running them (vs_tune printed its help when a test
 		// required it, 2026-12-06, and 540 assertions silently stopped) fails here instead of passing.
 		const count = suiteAssertionCount(out);
@@ -215,7 +218,7 @@ function runSuiteStage(n, suites) {
 	const slow = timings.filter(t => t.ms >= 1000).sort((a, b) => b.ms - a.ms), rest = timings.length - slow.length;
 	for (const t of slow) console.log(`        ${t.name.padEnd(46, '.')} ${(t.ms / 1000).toFixed(1)}s`);
 	if (slow.length && rest) console.log(`        (${rest} other suite${rest === 1 ? '' : 's'} under 1 s)`);
-	if (echoed.length) { console.log('        Generation bench (ms; "was" = tools/bench_generation.js baseline):'); for (const l of echoed.filter(l => !/\[PASS\]/.test(l))) console.log('      ' + l); }
+	for (const e of echoed) { console.log('        ' + e.heading); for (const l of e.lines) console.log('      ' + l); }
 }
 
 function runTests(options = {}) {
@@ -302,6 +305,12 @@ function runTests(options = {}) {
 			if (r.status !== 0) failFast("Stage 0 (Code Quality & Static Hygiene)", (r.stdout || '') + (r.stderr || ''));
 		}
 
+		// 4c. Test suites: every test/*_test.js has valid header tags (test/suite_discovery.js); stages 6-8 run what it finds.
+		const discovered = SuiteDiscovery.discover(__dirname, Checks.NAMES);
+		if (discovered.errors.length) failFast("Stage 0 (Code Quality & Static Hygiene)", `Test suite headers (test/suite_discovery.js lists the tags):\n  ${discovered.errors.join('\n  ')}`);
+		const unclaimed = Checks.NAMES.filter(c => Checks.CHECKS[c].suite && !discovered.suites.some(s => s.slow === c));
+		if (unclaimed.length) failFast("Stage 0 (Code Quality & Static Hygiene)", `tools/checks.js checks with no suite tagged @slow <check>: ${unclaimed.join(', ')}`);
+
 		// 5. Schema & Formatting Cleanliness
 		for (let i = 0; i < KR_EN_languageUnits.length; i++) {
 			const u = KR_EN_languageUnits[i];
@@ -316,8 +325,8 @@ function runTests(options = {}) {
 		}
 
 		console.log(lint.skipped
-			? `[ PASS ] (FK integrity, 0 magic IDs; ESLint SKIPPED: run 'npm install' to enable)`
-			: `[ PASS ] (ESLint 0 errors / ${lint.warnings} warnings, FK integrity, 0 magic IDs)`);
+			? `[ PASS ] (FK integrity, 0 magic IDs, ${discovered.suites.length} suites tagged; ESLint SKIPPED: run 'npm install' to enable)`
+			: `[ PASS ] (ESLint 0 errors / ${lint.warnings} warnings, FK integrity, 0 magic IDs, ${discovered.suites.length} suites tagged)`);
 	} catch (err) {
 		failFast("Stage 0 (Code Quality & Static Hygiene)", err.stack || err.message);
 	}
@@ -596,55 +605,10 @@ function runTests(options = {}) {
 	}
 
 	// -----------------------------------------------------------------------------
-	// [6-8] Test suites (test/*.js), one child process each, in list order. Each suite file is registered in exactly one
-	// stage below; a new suite goes into the stage that matches what it tests.
+	// [6-8] Test suites: every test/*_test.js, one child process each, found and ordered by its header tags (@stage, @order,
+	// @args-default / @args-full, @full-only; test/suite_discovery.js). A new suite needs no change here.
 	// -----------------------------------------------------------------------------
-	const suite = (name, file, extra) => Object.assign({ name, path: path.resolve(__dirname, 'test', file) }, extra);
-
-	// [6/9] Language engine: generator concord rules, semantic sets, pronunciation, analyzer, sentence fixtures
-	runSuiteStage(6, [
-		suite("Collocations (F1, F2)", 'collocation_test.js'),
-		suite("Case Particles (F3)", 'particle_concord_test.js'),
-		suite("Honorifics (F4)", 'honorific_concord_test.js'),
-		suite("Temporal Concord (F5)", 'temporal_concord_test.js'),
-		suite("Classifier Concord (F6)", 'counter_concord_test.js'),
-		suite("Spatial & Deictic Concord (F7)", 'spatial_concord_test.js'),
-		suite("Mood & Negation Concord (F8)", 'grammar_mood_test.js'),
-		suite("Adverbial Concord (F9)", 'adverb_test.js'),
-		suite("Clausal Connective Concord (F11)", 'clausal_connective_test.js'),
-		suite("Dynamic Semantic Sets", 'dynamic_semantic_sets_test.js'),
-		suite("Pronunciation Exceptions", 'pronunciation_exceptions_test.js'),
-		suite("English Phonemes Transliteration", 'english_phonemes_test.js'),
-		suite("Text Analyzer Modular Subsystem", 'analyzer_modular_test.js'),
-		suite("Conjugator pin (characterization golden)", 'conjugation_pin_test.js'),
-		suite("Golden Sentences (flag + slot fixtures, tuning ledger)", 'golden_sentences_test.js')
-	]);
-
-	// [7/9] Apps and pages: webapp/flashcards load, fc2 game, flashcard decks, listen_practice, spreadsheet UI
-	runSuiteStage(7, [
-		suite("Browser Load (index.html)", 'browser_load_test.js', { args: full ? [] : ['--static'] }),
-		suite("fc2 Game Rules", 'fc2_game_test.js'),
-		suite("fc2 Page Wiring", 'fc2_pages_test.js'),
-		suite("fc2 UI (jsdom playthrough)", 'fc2_ui_test.js'),
-		suite("fc2 effect trace (golden)", 'fc2_trace_test.js'),
-		suite("fc2 headless simulator", 'fc2_sim_test.js', { args: full ? ['--full'] : [] }),
-		suite("fc2 telemetry tool (offline)", 'fc2_telemetry_test.js'),
-		suite("Flashcard Deck Logic", 'flashcard_deck_test.js'),
-		suite("listen_practice dictation grading", 'listen_compare_test.js'),
-		suite("listen_practice page (jsdom: checks, progress, line review)", 'listen_practice_test.js'),
-		suite("exam page: grading and jsdom playthrough", 'exam_test.js'),
-		suite("Spreadsheet UI & Database", 'spreadsheet_ui_test.js')
-	]);
-
-	// [8/9] Repo tooling: flag files and hooks, content hygiene, select.js; with --full the CLI --help check and the bench
-	runSuiteStage(8, [
-		suite("Flag files, slower-check state, pre-commit hook", 'flags_test.js'),
-		suite("Content Hygiene (textbook text stays local)", 'verified_originals_test.js'),
-		suite("select.js API (temp data copy)", 'select_test.js'),
-		suite("Data tools API round trips (vs_tune, merge_units, text_analyzer on temp copies)", 'data_tools_test.js'),
-		...(full ? [suite("CLI --help (fast, exit 0, no writes)", 'cli_help_test.js')] : []),
-		...(full ? [{ name: "Generation bench (speed + output unchanged)", path: path.resolve(__dirname, 'tools', 'bench_generation.js'), args: ['--repo', repoDir], echo: /^ {2}\S/ }] : [])
-	]);
+	for (const n of [6, 7, 8]) runSuiteStage(n, SuiteDiscovery.forStage(__dirname, n, { full, repo: repoDir }));
 
 	// The stamp of approval: only a fully green run stamps the phone pages' builds (fc2, listen_practice: hash of everything the page loads, ?v= cache busting, version.js).
 	let stampNote = '';

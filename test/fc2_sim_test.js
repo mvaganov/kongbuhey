@@ -5,6 +5,12 @@
  * Default (~6 s, 2026-12-10): determinism by seed, a scripted session, backup round trip through fc2/store.js, policy sanity, the checks catch faults.
  * --full (~9 s, default included): 200-card, 3-day runs with every policy, fresh and from the bundled fresh state, with zero check failures.
  * Usage: node test/fc2_sim_test.js [--full]
+ *
+ * @stage apps
+ * @name fc2 headless simulator
+ * @order 60
+ * @args-full --full
+ * @slow sim
  */
 const assert = require('assert');
 const path = require('path');

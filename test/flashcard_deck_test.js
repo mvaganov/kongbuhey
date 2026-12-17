@@ -1,5 +1,12 @@
 #!/usr/bin/env node
 'use strict';
+/**
+ * test/flashcard_deck_test.js - flashcards/deck.js: deck logic, score colors and grid layout.
+ *
+ * @stage apps
+ * @name Flashcard Deck Logic
+ * @order 80
+ */
 const { Deck, scoreColor, gridLayout } = require('../flashcards/deck.js');
 
 let passed = 0, failed = 0;

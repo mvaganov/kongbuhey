@@ -2,6 +2,10 @@
  * test/exam_test.js - the exam/ page: grading and scoring (exam/exam.js) on invented data, the private local/exam_sets.js when this
  * computer has it (validity only: no text is printed), and a jsdom playthrough of exam/index.html (answer, hand in, self-grade,
  * reload). Fixtures are invented: no handout or book text in tests.
+ *
+ * @stage apps
+ * @name exam page: grading and jsdom playthrough
+ * @order 110
  */
 'use strict';
 const assert = require('assert');

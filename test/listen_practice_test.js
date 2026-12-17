@@ -5,6 +5,10 @@
  * lists) and the way back (#t=<track>&line=<i>: same track, results shown again). Also tools/listen_build.js lineUnits on an
  * invented sentence. The fc2 side of the review (?review=...) is in test/fc2_ui_test.js and test/fc2_sim_test.js.
  * Fixtures are invented: no book text in tests.
+ *
+ * @stage apps
+ * @name listen_practice page (jsdom: checks, progress, line review)
+ * @order 100
  */
 'use strict';
 const assert = require('assert');

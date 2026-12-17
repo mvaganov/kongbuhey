@@ -36,6 +36,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node test/temporal_concord_test.js
+ *
+ * @stage engine
+ * @name Temporal Concord (F5)
+ * @order 40
  */
 
 const fs = require('fs');

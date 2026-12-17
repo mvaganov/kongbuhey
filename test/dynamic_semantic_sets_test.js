@@ -15,6 +15,10 @@ var { K } = (typeof require !== 'undefined') ? require('../data/constants.js') :
  * 5. PARTICLE_PAIRS and PRONOUN_REPLACEMENTS are recovered dynamically from data.js
  *    Grammar and Pronoun units as single point of truth.
  * 6. Hardcoded vocabulary Hangul lists are absent from korean.js data structures.
+ *
+ * @stage engine
+ * @name Dynamic Semantic Sets
+ * @order 100
  */
 
 const assert = require('assert');

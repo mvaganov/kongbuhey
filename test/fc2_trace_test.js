@@ -7,6 +7,10 @@
  *
  *   node test/fc2_trace_test.js            compare with the golden log
  *   node test/fc2_trace_test.js --record   write the golden log from the current code (only for an intended behaviour change)
+ *
+ * @stage apps
+ * @name fc2 effect trace (golden)
+ * @order 50
  */
 'use strict';
 

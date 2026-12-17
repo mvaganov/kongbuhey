@@ -4,6 +4,10 @@
  * test/fc2_telemetry_test.js - tools/fc2_telemetry.js offline (<1 s): pull with a fake database and token server (service account
  * JWT signed with a throwaway key, database secret, incremental pulls, duplicates skipped), import of a saved file, summary.
  * Usage: node test/fc2_telemetry_test.js
+ *
+ * @stage apps
+ * @name fc2 telemetry tool (offline)
+ * @order 70
  */
 const fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
 const T = require('../tools/fc2_telemetry.js'), Tel = require('../fc2/telemetry.js');

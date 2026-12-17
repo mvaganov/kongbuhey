@@ -46,6 +46,10 @@ const { K } = (typeof require !== 'undefined') ? require('../data/constants.js')
  *
  * Usage:
  *   node test/honorific_concord_test.js
+ *
+ * @stage engine
+ * @name Honorifics (F4)
+ * @order 30
  */
 
 const fs = require('fs');

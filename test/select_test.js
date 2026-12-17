@@ -4,6 +4,10 @@
  * select.js API round trips on a temp copy of data/data.js (kept beside the original so its relative requires resolve).
  * Guards the edit paths agents use instead of hand-editing data.js: UPDATE FROMFILE, inline UPDATE SET, SELECT, --dry-run.
  * Regression: UPDATE of a unit whose SyntaxFrame is a function used to leave the old multi-line entry behind (syntax error).
+ *
+ * @stage tooling
+ * @name select.js API (temp data copy)
+ * @order 30
  */
 const fs = require('fs');
 const os = require('os');

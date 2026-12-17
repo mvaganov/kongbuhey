@@ -5,6 +5,10 @@
  *
  * Unlike test.js Stage 4, this is NOT circular: the expectations come from a human/LLM judgement,
  * not from the generator's own rules. See test/golden_lib.js for the fixture format.
+ *
+ * @stage engine
+ * @name Golden Sentences (flag + slot fixtures, tuning ledger)
+ * @order 150
  */
 'use strict';
 

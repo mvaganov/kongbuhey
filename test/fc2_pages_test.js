@@ -7,6 +7,10 @@
  *  - every FC2-prefixed window global that fc2 scripts read is assigned (window.X = ...) by some script index.html loads.
  * Also listen_practice/ and exam/, the other pages tools/stamp.js stamps: consistent ?v= hash, own scripts exist and are all loaded (local/ is private, may be absent),
  * and every top-level folder with an index.html is either stamped (stamp.js PAGES) or exempt with a reason (UNSTAMPED).
+ *
+ * @stage apps
+ * @name fc2 Page Wiring
+ * @order 30
  */
 'use strict';
 

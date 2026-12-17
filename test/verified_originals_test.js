@@ -3,6 +3,10 @@
  * Content hygiene: textbook-derived sentence text must not live in tracked files.
  * It belongs in gitignored local/verified_originals.js (see korean/generation/verified_originals.js).
  * Everything here also passes on a fresh clone, where the local files do not exist.
+ *
+ * @stage tooling
+ * @name Content Hygiene (textbook text stays local)
+ * @order 20
  */
 'use strict';
 
