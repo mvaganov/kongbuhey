@@ -52,7 +52,7 @@ Last reviewed 2026-11-22.
     unless `--dry-run`; commit `test/hangul_literals_baseline.json` with the change. A rise in any file fails and saves nothing. Trade-off
     (owner's choice): a drop and a new literal in the same file net out unseen; the per-file count still never goes up.
     Never run `--save-baseline` to silence a rise.
-  - **Migration order, per function or table group** (each step verified by `node tools/bench_generation.js` and `node test.js`):
+  - **Migration order, per function or table group** (each step verified by `node test/bench_test.js` and `node test.js`):
     1. Chains -> a table: rewrite `a === 'x' || a === 'y'` / repeated identical ifs as one array or Set lookup. Do this first whenever the
        code can be refactored to use a table instead of individual constants.
     2. Inline tables inside functions -> hoisted to module level (also stops rebuilding them on every call).
@@ -160,7 +160,7 @@ Entry point: `shared/sentence_adapter.js generateSentencesForUnit(unitId, count,
   Locked slots (fixed grammar forms) never vary.
 - **Options** that matter: `onlyFromSet` + `allowedUnitIds` (only unlocked units), `seedOffset` (deterministic picks), `preferUnitIds`,
   `slotBias {retries, reject}` (redraw slot fillers the player already knows well; honored by both generators), `queueOrder` (below).
-  Generation is deterministic for a given seed, code and data; `tools/bench_generation.js` relies on that.
+  Generation is deterministic for a given seed, code and data; `test/bench_test.js` relies on that.
 - **"Time to use it" queue (fc2).** `fc2/queue.js` keeps one ordered list of template ids (front = longest unused, never-used first),
   stored as `g.vq`. fc2 card generation passes `queueOrder`; the generator walks matching templates in that order (buildable ones first
   when restricted to a set) and fc2 moves every generated template to the back. Without `queueOrder` (webapp, flashcards, fc2 quiz wrong
@@ -362,9 +362,13 @@ Rules that keep them exact:
   (open = known bug), plus slot fixtures and gap classes from `tools/vs_tune.js`. A bug is fixed only with a fixture.
 - `node test.js` (~30-70 s by disk): stages 0-5 check lint, data, taxonomy, homonyms, sampled generation and passage gaps; stages 6-8
   run the `test/` suites (language engine, apps and pages, repo tooling); then the stamp. `node test.js --help` describes each stage.
-  Suites are registered by hand in `test.js`; a refactor to discover them is planned in `docs/test_suite_refactor.md`.
+  Every `test/*_test.js` is a suite: `test/suite_discovery.js` reads the tags in its header (`@stage engine|apps|tooling|manual`,
+  `@name`, `@order`, `@args-default`, `@args-full`, `@full-only`, `@slow <check>`, `@echo`; the list is that file's header), and
+  Stage 0 fails on a missing or malformed tag. Adding a suite needs no edit to `test.js` or `tools/checks.js`: a check marked
+  `suite: true` runs the suite tagged `@slow <check>` with its `@args-full`. Suites run one at a time, in tag order (no parallel
+  runs: deterministic output and no shared-file races; owner decision 2026-12-18, `docs/test_suite_refactor.md`).
   `node test.js --full` adds the every-unit sweep, the browser load test, the CLI `--help` check and the generation bench.
-- **Generation bench** (`tools/bench_generation.js`, ~10 s). Timings (module load, first use, cold/warm card, availability slices, fc2 quiz
+- **Generation bench** (`test/bench_test.js`, ~10 s; `node tools/bench_generation.js` is a wrapper under the old name). Timings (module load, first use, cold/warm card, availability slices, fc2 quiz
   build in jsdom) are printed next to the baseline's and never fail: they vary by machine. What can fail is deterministic:
   - work counters (`getWorkStats()` in the generator): a second identical pass rebuilds no cache and repeats exactly the first pass's
     template attempts and AST fallbacks; an unlock recomputes no slot; a template edit rebuilds the snapshot once; and with unchanged data
@@ -378,7 +382,7 @@ Rules that keep them exact:
   - `test/bench_baseline.json` (tracked) also stores the template ids, the unit count and a verified-sentences-only hash per sample. With
     changed data, a changed sample whose unit is new, that now uses a new unit, or that replaying without the templates added since the
     baseline reproduces, counts as explained; when all are, the bench re-saves the baseline and writes no flag (a chapter ingest).
-    Reset: `node tools/bench_generation.js --save` (after review).
+    Reset: `node test/bench_test.js --save` (after review).
   - `local/bench_samples.json` (private: realized book templates are textbook text, so no sentence goes in the tracked baseline): each
     sample's hash and sentences, refreshed when the baseline is saved or a run matches it. A changed run writes `local/bench_review.txt`
     (every changed sample, unexplained first, "was" and "now" with -/+ marks) and the flag points to it (2026-12-10). Reset: delete it;
@@ -529,7 +533,7 @@ generator (⚙). Most wrong sentences are G; V ones go through the tuning workfl
 Seen and left by the owner as fine or unsure: `맞은편에 서점이 있습니다` without a reference noun (fine), `프랑스에서 졸업했어요`, `제가 죄송해요`.
 
 ## 6. Performance record
-2026-11-22, Node on the dev laptop, owned = units 0..699, 3 sentences per card (current numbers: `node tools/bench_generation.js`).
+2026-11-22, Node on the dev laptop, owned = units 0..699, 3 sentences per card (current numbers: `node test/bench_test.js`).
 | | Before | After |
 |---|---|---|
 | Card generation, warm / cold | 21.7 / 24 ms | ~3.3 / ~7.5 ms |

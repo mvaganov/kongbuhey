@@ -1,6 +1,7 @@
-# Test-suite refactor: notes (not started)
+# Test-suite refactor: notes (done 2026-12-18)
 
-Owner request 2026-12-09: tests should run just by being in `test/`. This is a plan to review before doing it, not a decision.
+Owner request 2026-12-09: tests should run just by being in `test/`. Steps 1-4 below are done (2026-12-18); see "Outcome" at the
+end for the owner's answers and what differs from this plan. The sections before it describe the state before the refactor.
 The risk is regressions in the test harness itself, which nothing else checks, so every step below has a before/after comparison.
 
 ## How it works today (2026-12-09)
@@ -67,7 +68,26 @@ Alternatives considered:
 - `--repo`, `--only`, `--full` semantics, the `]test_full.txt` flag, the stamp running only after every stage passed, and the
   per-suite timing lines.
 
-## Open questions for the owner
+## Open questions for the owner (answered 2026-12-18)
 - Tags in the file header (proposed) or a manifest with a completeness check (cheaper, less magic)?
+  **Header tags.** Less overhead, more encapsulation: a suite describes itself.
 - Is parallel execution wanted, given the logs then interleave unless buffered?
+  **No.** Suites stay sequential and deterministic: parallel runs would raise the token cost of his workflows and risk build-time
+  race conditions. Step 6 is dropped; do not add a parallel option.
 - Should the bench move into `test/` as a wrapper so every suite is discoverable from one folder?
+  **Yes, move it.** It is now `test/bench_test.js` (tagged `@slow bench`, `@full-only`); `tools/bench_generation.js` is a thin
+  wrapper so `node tools/bench_generation.js --save` and older notes keep working.
+
+## Outcome (2026-12-18)
+- `test/suite_discovery.js` (library) finds every `test/*_test.js` and reads its header tags; its header lists them. `test.js` runs
+  stages 6-8 from it and Stage 0 fails on any header error (and on a `suite: true` check in `tools/checks.js` that no suite claims).
+  `tools/checks.js` runs browser, bench, cli and sim as the suite tagged `@slow <check>`, with its `@args-full`.
+- Tags beyond the proposal, needed to keep the run identical: `@name` (required; the name on failure and timing lines, as in the old
+  lists), `@full-only` (cli_help and the bench ran only with `--full`), `@echo <heading>` (the bench's timing table is reprinted
+  under the stage line) and the `{repo}` placeholder in args (the bench gets `--repo <real repo>`). `@args-full` does not inherit
+  `@args-default`: each mode lists its own arguments.
+- The header is the first `/** ... */` block and must start in the first 15 lines: `fc2_game_test.js` had no header, and its first
+  block comment was a JSDoc on line 403.
+- Same suites, order, args and counts on the same commit: default run stage 6/7/8 = 15 suites / 8,948, 12 / 584, 4 / 194; `--full`
+  = 15 / 8,948, 12 / 621, 6 / 416. After the refactor stage 8 has 10 more assertions (the discovery rules, in `test/flags_test.js`).
+- Not done (optional, later): step 5, a shared tiny harness for new suites.

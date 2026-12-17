@@ -35,9 +35,9 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
 - `node test.js --only sweep,bench`: just the named slower checks (`tools/checks.js`: sweep, browser, bench, cli, sim); every run
   notes which are due from what changed (that is `]test_full.txt`).
 - `node test.js --full`: adds the every-unit generation sweep (~20 s), the jsdom browser load test (slow on some disks), the CLI `--help` check (~2 s) and the generation bench (~10 s); the fc2 UI playthrough already runs by default.
-- `node tools/bench_generation.js`: generation timings (report only) plus deterministic checks against `test/bench_baseline.json`: work counters (caches stay warm, work does not grow) and a seeded output fingerprint. Run it before and after any generation refactor; `--save` only when the change is intended.
+- `node test/bench_test.js` (old name `tools/bench_generation.js` still works): generation timings (report only) plus deterministic checks against `test/bench_baseline.json`: work counters (caches stay warm, work does not grow) and a seeded output fingerprint. Run it before and after any generation refactor; `--save` only when the change is intended.
 - `npm run lint`: ESLint only. 0 errors required; `no-unused-vars` warnings are a dead-code cleanup backlog.
-- `node test/<name>_test.js`: one suite, 1-3 s. `node test/browser_load_test.js`: jsdom check of `webapp/index.html`.
+- `node test/<name>_test.js`: one suite, 1-3 s. A new suite is just a new `test/*_test.js` with header tags (`@stage`, `@name`, ...; list in `test/suite_discovery.js`); Stage 0 fails without them. `node test/browser_load_test.js`: jsdom check of `webapp/index.html`.
 - State what you ran. Done means named tests pass and lint is clean.
 - Agent shells: start compound commands with `set -o pipefail` and check exit codes (`cmd | tail` reports tail's status; a failed
   step in `a && b` silently skips b). `node test.js` lists every CLI that exited non-zero since its last run.
@@ -78,7 +78,6 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/fc2_sim.js`: headless fc2 (same `fc2/controller.js`), seeded, simulated time. QA a game change here before asking the owner to play:
   `node tools/fc2_sim.js run --cards 200 --days 3 --policy mixed [--load save.json] [--save out.json]`, or `step --do "pull; card; answer 1"`.
   Sentence quality pass: `--sentences out.tsv` (V verified / G generator) and the brief in docs/architecture.md "Simulator sentence QA".
-- `tools/bench_generation.js`: generation speed and output-unchanged check (baseline `test/bench_baseline.json`).
 - `tools/hangul_literals.js`: Hangul literals and magic unit ids in engine code (list, `--summary`, `--by-file`, `--by-function`, `--compare`, `--tables`); `--check` is a Stage 0 ratchet. New Hangul goes in `data/hangul_constants.js`.
 - `tools/unit_lookup.js` (library): units by headword or grammar as written ("-(으)ㄹ 수 있다"), for `--locate` in select.js and verify_sentences_cli.js.
 - `tools/only_expansion.js` (library): INSERT queues words that may fit `only`-list slots (`vs_tune.js expansions`).
