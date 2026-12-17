@@ -3,7 +3,7 @@
  *
  *   semanticIssues(unit, schema)    every problem with one unit, as data: [{ kind, severity, message, ... }]
  *   validateLanguageUnitSemanticSelection(unit, allUnits, schema, { strict, strictAmbiguity })
- *                                   per unit, before select.js writes it and in node test.js Stage 1: throws the first
+ *                                   per unit, before select.js writes it and in test/data_integrity_test.js: throws the first
  *                                   error (strict) or ambiguity (strictAmbiguity), logs the rest
  *   auditSemanticRules({ dataFile, silent })
  *                                   every verb of data.js, counted (`node select.js AUDIT`, schema_analysis.js)

@@ -50,7 +50,7 @@ working toward this semester's exams. Both are in use: changes to them need the 
 - Browser vs Node differ on unit 400 (너무) in ~2 of 39 sampled batches: the browser emits "너무 + action verb", Node does not. Cause
   unknown. Check InSet/tier state, then diff generator inputs.
 - String-level validators (`validateAdverbConcord` etc.) accept "너무 주문할 수 있습니다"; only unit-level checks catch it.
-- Fresh clones lack gitignored `local/studytexts.js`, so Stage 5 and the leak scan skip.
+- Fresh clones lack gitignored `local/studytexts.js`, so test/study_text_gaps_test.js and the leak scan skip.
 - Copyright: slot `Surface` strings still encode some textbook sentences eojeol by eojeol, and one textbook phrase sits in a literal in
   `verified_sentence_generator.js` (both capped by `KNOWN_LEAKS` in `test/verified_originals_test.js`). History was rewritten with
   `git filter-repo`; old commits may survive in GitHub caches and forks.

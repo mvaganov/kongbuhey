@@ -3,7 +3,7 @@
  * Golden sentences: regression fixtures built from sentences the user flagged as bad
  * (webapp "⚐ Bad sentence" button -> flagged/*.json -> tools/triage_flags.js -> test/golden_sentences.json).
  *
- * Unlike test.js Stage 4, this is NOT circular: the expectations come from a human/LLM judgement,
+ * Unlike test/generation_smoke_test.js, this is NOT circular: the expectations come from a human/LLM judgement,
  * not from the generator's own rules. See test/golden_lib.js for the fixture format.
  *
  * @stage engine

@@ -47,7 +47,7 @@ WRITE (all accept --dry-run; all print the admitted/dropped units realized in th
                                   otherwise each sentence keeps the whole turn's English (enScope "turn"). A sentence that
                                   already exists as a template is skipped. S must be a private (course) source, e.g. ylr2u1.
                                   Book names are replaced by project names first (local/name_substitutions.json, the same
-                                  map test.js Stage 5 uses); the book's spelling stays in the overlay as koBook.
+                                  map test/study_text_gaps_test.js uses); the book's spelling stays in the overlay as koBook.
                                   Make the TSV with local/ocr/bilingual.py, then proofread it against the page.
                                   SUSPECT READS stop a real run (nothing written, exit 3; --dry-run lists them): a verb form
                                   read as a non-verb (바다가 as 바 + -다가), or a verb form another verb also spells (들어:

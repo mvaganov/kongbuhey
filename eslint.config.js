@@ -15,7 +15,7 @@ module.exports = [
 	{
 		ignores: [
 			'node_modules/**',
-			// Big generated/data files: validated by test.js stages 1-3, not worth linting.
+			// Big generated/data files: validated by the data stage (test/data_integrity_test.js etc.), not worth linting.
 			'data/data.js', 'data/homonyms.js', 'data/verified_sentences.js',
 			// Local-only, never committed
 			'local/**', 'flagged/**', 'scratch/**'

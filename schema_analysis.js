@@ -168,7 +168,7 @@ function analyzeSchema(dataPath = DEFAULT_DATA_PATH) {
 
 /**
  * Updates schema_summary.json on disk, only when something other than generatedAt changed (no churn in git).
- * Sets summary.written (non-enumerable) to whether the file was rewritten. node test.js Stage 2 calls this on every run,
+ * Sets summary.written (non-enumerable) to whether the file was rewritten. test/schema_taxonomy_test.js calls this on every node test.js run,
  * so the committed file always matches data.js after a green run.
  */
 function updateSchemaSummary(outputPath = DEFAULT_SUMMARY_PATH, dataPath = DEFAULT_DATA_PATH) {

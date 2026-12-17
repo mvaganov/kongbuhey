@@ -91,7 +91,7 @@ Examples:
   Query JSON:    node select.js "SELECT Id, Korean, sd.domain, sd.polarity WHERE sd.domain = 'age'"
   Set tags:      node select.js UPDATE SET 'tags=["direction","place","location"]' WHERE "Id IN (2087,2088,2089)" --dry-run
                  (an array; the output says how many rows matched and how many changed. Copy the tags of a similar unit.)
-  Untagged nouns (generic objects to the generator: "북쪽을 샀어요"; node test.js Stage 1 refuses them):
+  Untagged nouns (generic objects to the generator: "북쪽을 샀어요"; test/data_integrity_test.js refuses them):
                  node select.js "SELECT Id, Korean, Source WHERE PartofSpeech = 'Noun' AND tags IS EMPTY"
   Any untagged unit, by part of speech:
                  node select.js "COUNT WHERE tags = [] AND PartofSpeech != 'Alias'"
@@ -933,7 +933,7 @@ function runCli() {
 		} else if (arg.startsWith('--summary=')) {
 			summary = parseInt(arg.substring(10), 10) || 5;
 		} else if (arg === '--strict') {
-			// Accepted as a no-op: the semantic checks always run strictly (see test.js Stage 1).
+			// Accepted as a no-op: the semantic checks always run strictly (see test/data_integrity_test.js).
 		} else if (arg === '--audit' || arg === '--audit-semantic') {
 			filteredArgs.push('AUDIT');
 		} else if (arg === '-v' || arg === '--verbose') {

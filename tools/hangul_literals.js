@@ -30,7 +30,7 @@ Usage:
   node tools/hangul_literals.js --compare       only single-value comparisons and unit ids, with chains marked
   node tools/hangul_literals.js --tables        every table: size, file:lines, name, free-floating (module level) or which function
   Filters: --file <substring>  --kind <kind>  --include-exempt (also list exempt error text)  --quiet (no footer)
-  node tools/hangul_literals.js --check         ratchet, run by node test.js Stage 0: fails if any file's count rises above
+  node tools/hangul_literals.js --check         ratchet, run by test/hangul_literals_test.js: fails if any file's count rises above
                                                 test/hangul_literals_baseline.json (new files must be 0). Fewer = good: the lower counts
                                                 are saved as the baseline at once (not with --dry-run; nothing is saved when any file rose).
                                                 --repo <dir>: read and write the baseline in the real repo (test copy runs).

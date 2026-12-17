@@ -1028,7 +1028,7 @@ if (triageQueue.length > 0) {
 	console.log(`Triage Queue: 0 errors, 0 warnings (100% clean linguistic audit).`);
 }
 
-// Exit reporting (Exact string required by test.js Stage 4)
+// Exit reporting (exact strings read by test/generation_smoke_test.js)
 if (validationErrors === 0) {
 	console.log(`Validation: ALL ${validatedSentencesCount} generated sentences PASSED morphology and grammar checks (0 errors).`);
 	process.exit(0);
