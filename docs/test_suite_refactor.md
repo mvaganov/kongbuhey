@@ -80,7 +80,7 @@ Alternatives considered:
 
 ## Outcome (2026-12-18)
 - `test/suite_discovery.js` (library) finds every `test/*_test.js` and reads its header tags; its header lists them. `test.js` runs
-  stages 6-8 from it and Stage 0 fails on any header error (and on a `suite: true` check in `tools/checks.js` that no suite claims).
+  stages 6-8 from it and Stage 0 fails on any header error (and on a `tools/checks.js` check that no suite claims).
   `tools/checks.js` runs browser, bench, cli and sim as the suite tagged `@slow <check>`, with its `@args-full`.
 - Tags beyond the proposal, needed to keep the run identical: `@name` (required; the name on failure and timing lines, as in the old
   lists), `@full-only` (cli_help and the bench ran only with `--full`), `@echo <heading>` (the bench's timing table is reprinted
@@ -90,4 +90,24 @@ Alternatives considered:
   block comment was a JSDoc on line 403.
 - Same suites, order, args and counts on the same commit: default run stage 6/7/8 = 15 suites / 8,948, 12 / 584, 4 / 194; `--full`
   = 15 / 8,948, 12 / 621, 6 / 416. After the refactor stage 8 has 10 more assertions (the discovery rules, in `test/flags_test.js`).
-- Not done (optional, later): step 5, a shared tiny harness for new suites.
+- Step 5 done in the follow-up below: `test/harness.js`.
+
+## Follow-up: stages 0-5 as suites (2026-12-18)
+Owner: the whole suite should work the same way; the output may change if it gets clearer and cheaper in tokens.
+- The inline checks of `runTests` became suites: `lint_test.js`, `code_hygiene_test.js` (particle/suffix foreign keys, magic ids in
+  the analyzer, whitespace), `hangul_literals_test.js` (stage static); `data_integrity_test.js`, `schema_taxonomy_test.js`,
+  `homonyms_test.js` (stage data); `generation_smoke_test.js` (`@slow sweep`, `--full` = every unit), `study_text_gaps_test.js`
+  (stage generation). Same checks and messages; each now reports assertions (one per rule, not per row): 7 + 21 + 60 in the default run.
+- `test.js` is a runner only (~240 lines, was ~730): discovery, stage order, fail-fast, stamp, due checks, flags, unfinished work.
+  Stages are named, not numbered (`STAGES` in `test/suite_discovery.js`): static, data, generation, engine, apps, tooling.
+- Gating needed no new tag: the run already stops at the first failing suite and stages run in order, so a static failure stops
+  before the data stage. A header error stops the run before any suite.
+- `test/harness.js`: `check(ok, msg, detail)` exits 1 at the first failure (printed to stdout, in order), `done()` prints
+  `<name>: N passed, 0 failed`, `skip(reason)` prints `SKIPPED: <reason>` (accepted with 0 assertions; replaced the old `[ SKIP ]`
+  stage line), `T.repo` and `T.source` (`node test.js <source>` reaches suites as `KONGBUHEY_TEST_SOURCE`).
+- `tools/checks.js` lists no commands any more: every check (sweep included) is the suite tagged `@slow`. The lint warning count
+  reaches unfinished_work.txt through `tools/expeditor.js recordLintWarnings` (called by lint_test.js), not through test.js.
+- Output: one line per stage, a `PASS:` verdict, the failing suite's output only on failure. Nothing parsed the old text
+  (expeditor, agent_log, exit_log, checks and flags take data, not output); the agent_log `tr` event's `st` now names the suite.
+- Counts on the same tree: default engine / apps / tooling = 15 / 8,948, 12 / 584, 4 / 204 (as before); `--full` = 15 / 8,948,
+  12 / 621, 6 / 426 (as before). Breaking lint stops the run in under a second with the error, the rerun command and the stages not run.

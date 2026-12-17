@@ -23,7 +23,7 @@ Last reviewed 2026-11-22.
   fixture rather than a code change, and the generator and the analyzer agree. Multi-word grammar is declared as `SyntaxFrame` matcher closures.
   **This is the target, not the current state.** Measured 2026-11-22: ~2,600 lines under `korean/` contain Hangul literals (some are
   legitimate grammar mechanics such as ending and jamo tables; many are word lists and special cases), and ~32 comparisons against literal
-  unit ids remain in `korean/generation/` and `korean/concord/` (e.g. `isUnitEligibleForSlot`). Stage 0 catches only the `unitId: <n>` and
+  unit ids remain in `korean/generation/` and `korean/concord/` (e.g. `isUnitEligibleForSlot`). `test/code_hygiene_test.js` catches only the `unitId: <n>` and
   `unitById.get(<n>)` patterns.
   Treat every such literal as code debt with interest: it hides a rule from the data tools and from the owner, and it drifts from the data.
   Pay it down actively (owner, 2026-12-12: "it should have been done earlier"): standalone sweeps are wanted, one function or table group
@@ -46,9 +46,9 @@ Last reviewed 2026-11-22.
     (a word tested against one value: the most valuable to move into `data.js` tags), `table`, `regex`, `unit-id`, `other`. `[chainN]`
     marks a run of single-value tests on the same subject (`a === 'x' || a === 'y'`, or consecutive ifs with identical bodies): a
     ready-made table.
-  - **Enforcement:** `--check` runs in `node test.js` Stage 0 as a per-file ratchet against `test/hangul_literals_baseline.json`: a file
+  - **Enforcement:** `--check` runs in `node test.js` (`test/hangul_literals_test.js`) as a per-file ratchet against `test/hangul_literals_baseline.json`: a file
     with more literals than its baseline fails (a new file must have none); a file with fewer also fails until the gain is locked in.
-  - **Lowering the baseline (automatic, 2026-12-06).** `--check` (test.js Stage 0) saves lower per-file counts as the new baseline at once,
+  - **Lowering the baseline (automatic, 2026-12-06).** `--check` (`test/hangul_literals_test.js`) saves lower per-file counts as the new baseline at once,
     unless `--dry-run`; commit `test/hangul_literals_baseline.json` with the change. A rise in any file fails and saves nothing. Trade-off
     (owner's choice): a drop and a new literal in the same file net out unseen; the per-file count still never goes up.
     Never run `--save-baseline` to silence a rise.
@@ -62,7 +62,7 @@ Last reviewed 2026-11-22.
     Model fit: steps 2-3 are mechanical (Haiku can do uniform cases); step 1 is safe for Haiku only when every branch is the same test on
     the same subject with an identical body (what `[chainN]` marks); anything with differing bodies, mixed tests or side effects, and
     steps 4-5, need Sonnet or better. A behaviour change in generation fails the bench's output fingerprint; analyzer code is covered by
-    Stage 5 and the analyzer suites, not the bench.
+    `test/study_text_gaps_test.js` and the analyzer suites, not the bench.
   - **This file and the tool are the place to look for quick code-quality wins:** read the entry names, pick one marked `Data fix`,
     add the tag to the units, replace the spelling test with a tag test, delete the entry, lower the baseline.
   - **Scale on 2026-11-22** (after the pilot, moving rule tables to `data/`, moving 84 module-level tables whole into
@@ -82,7 +82,7 @@ Last reviewed 2026-11-22.
 ## 2. Data model
 - `data/data.js`: one array of unit rows, columns named by `DATA_SCHEMA`. **A unit id is its array position**, and progress everywhere is
   keyed by id, so units are never deleted or reordered. Duplicates become alias rows (`PartofSpeech` `Alias`, `SemanticData.aliasOf`);
-  readers resolve them (`resolveAliasUnit`, `FC2Store.foldAliases`). Enforced: Stage 1 (sequential ids, no references to aliases).
+  readers resolve them (`resolveAliasUnit`, `FC2Store.foldAliases`). Enforced: `test/data_integrity_test.js` (sequential ids, no references to aliases).
   Merging (`tools/merge_units.js`, 2026-11-20): the canonical keeps its own tags, gains missing SemanticData keys and takes the earliest
   pack Source. Sense splits the analyzer cannot tell apart were merged into the unit it emits (는데 893/894/956/957/1044/1045 -> 620;
   거예요 1019/1020 -> 460). Kept separate as true homonyms: 내다 1216/1281, 찾다 554/1306, 보다 149/976, 겠다 837/838, 는데요 1292/1293.
@@ -360,14 +360,19 @@ Rules that keep them exact:
 ## 5. Quality loop and tests
 - Correctness of Korean comes from fixtures, not self-checks: "⚐ Bad sentence" flags -> `tools/triage_flags.js` -> `test/golden_sentences.json`
   (open = known bug), plus slot fixtures and gap classes from `tools/vs_tune.js`. A bug is fixed only with a fixture.
-- `node test.js` (~30-70 s by disk): stages 0-5 check lint, data, taxonomy, homonyms, sampled generation and passage gaps; stages 6-8
-  run the `test/` suites (language engine, apps and pages, repo tooling); then the stamp. `node test.js --help` describes each stage.
-  Every `test/*_test.js` is a suite: `test/suite_discovery.js` reads the tags in its header (`@stage engine|apps|tooling|manual`,
-  `@name`, `@order`, `@args-default`, `@args-full`, `@full-only`, `@slow <check>`, `@echo`; the list is that file's header), and
-  Stage 0 fails on a missing or malformed tag. Adding a suite needs no edit to `test.js` or `tools/checks.js`: a check marked
-  `suite: true` runs the suite tagged `@slow <check>` with its `@args-full`. Suites run one at a time, in tag order (no parallel
-  runs: deterministic output and no shared-file races; owner decision 2026-12-18, `docs/test_suite_refactor.md`).
-  `node test.js --full` adds the every-unit sweep, the browser load test, the CLI `--help` check and the generation bench.
+- `node test.js` (~30-90 s by disk) is only a runner: every check is a `test/*_test.js` suite. `test/suite_discovery.js` reads the
+  tags in each suite's header (`@stage`, `@name`, `@order`, `@args-default`, `@args-full`, `@full-only`, `@slow <check>`, `@echo`;
+  the list and the stages are in that file's header) and the run stops before anything runs on a missing or malformed tag. Stages,
+  in order: static (lint, code hygiene, Hangul ratchet), data (data.js rows, tag taxonomy, homonyms), generation (smoke generation,
+  study-text gaps), language engine, apps and pages, repo tooling. Suites run one at a time and the run stops at the first failing
+  one, so the cheap stages gate the slow ones (no parallel runs: deterministic output and no shared-file races; owner decision
+  2026-12-18, `docs/test_suite_refactor.md`). Then the stamp. Adding a suite needs no edit to `test.js` or `tools/checks.js`: each
+  slower check is the suite tagged `@slow <check>`, run with its `@args-full`. New suites use `test/harness.js` (fail-fast checks,
+  the "N passed" line, `skip(reason)`).
+  Output (for agents, token-cheap): one line per stage (suites, assertions, time, suites over 5 s), a `PASS:` verdict line with the
+  build stamp, then due checks, flags written and unfinished work. A failure prints `FAIL <stage>: <suite>`, the suite's output
+  (failure lines and the tail when long), the command to rerun it alone, and the stages not run. `-v`: one line per suite.
+  `node test.js --full` adds the every-unit sweep, the browser load test, the full simulator, the CLI `--help` check and the bench.
 - **Generation bench** (`test/bench_test.js`, ~10 s; `node tools/bench_generation.js` is a wrapper under the old name). Timings (module load, first use, cold/warm card, availability slices, fc2 quiz
   build in jsdom) are printed next to the baseline's and never fail: they vary by machine. What can fail is deterministic:
   - work counters (`getWorkStats()` in the generator): a second identical pass rebuilds no cache and repeats exactly the first pass's
@@ -439,7 +444,7 @@ A reported bad sentence, start to finish:
    `test/golden_sentences_test.js` checks every flag fixture in both samplers. Changed generation output raises `]bench_baseline.txt`:
    read `local/bench_review.txt` (old and new sentences of every changed sample), confirm each is explained by the change, then
    `node tools/flags.js resolve --reviewed "]bench_baseline.txt"`.
-Checks that stop known bug classes at the source: `test.js` Stage 1 refuses a noun with no SemanticTags (the generator would treat it as
+Checks that stop known bug classes at the source: `test/data_integrity_test.js` refuses a noun with no SemanticTags (the generator would treat it as
 a generic object: "북쪽을 샀어요", 2026-12-05; list them with `node select.js "SELECT Id, Korean WHERE PartofSpeech = 'Noun' AND tags
 IS EMPTY"`); `select.js` refuses a SemanticTags value that is not an array.
 Validator checks to know before calling something a gap: temporal concord (section E of `generateSentenceFromTemplate`,
