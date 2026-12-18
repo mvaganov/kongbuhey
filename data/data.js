@@ -2921,7 +2921,20 @@ const KR_EN_languageUnits = [
 	[2391, "인터뷰", "interview", "Noun", ["activity"], "", "", "class2141", 2, "", "", {"domain":"activity","en":{"lit":"interview","count":"c"}}, ""],
 	[2392, "기능", "function, feature", "Noun", ["abstract", "technology"], "", "", "class2141", 2, "", "", {"domain":"abstract","en":{"lit":"feature","count":"c"}}, ""],
 	[2393, "낮잠", "nap", "Noun", ["activity"], "", "", "class2141", 2, "", "", {"domain":"activity","en":{"lit":"nap","count":"c"}}, ""],
-	[2394, "재밌다", "to be fun (short for 재미있다)", "Descriptive Verb", ["state"], "", "regular", "class2141", 2, "", "", {"domain":"state","en":{"lit":"fun","adj":"fun","copula":true}}, ""]
+	[2394, "재밌다", "to be fun (short for 재미있다)", "Descriptive Verb", ["state"], "", "regular", "class2141", 2, "", "", {"domain":"state","en":{"lit":"fun","adj":"fun","copula":true}}, ""],
+	[2395, "팀", "team", "Noun", ["organization"], "", "", "class2151", 2, "", "", {"domain":"organization","en":{"lit":"team","count":"c"}}, ""],
+	[2396, "팀장님", "team leader (honorific)", "Noun", ["person", "work"], "", "", "class2151", 2, "", "", {"domain":"person","en":{"lit":"team-leader","count":"c","nat":"team leader"}}, ""],
+	[2397, "팀원", "team member", "Noun", ["person", "work"], "", "", "class2151", 2, "", "", {"domain":"person","en":{"lit":"team-member","count":"c","nat":"team member"}}, ""],
+	[2398, "주차료", "parking fee", "Noun", ["money"], "", "", "class2151", 2, "", "", {"domain":"money","en":{"lit":"parking-fee","count":"c","nat":"parking fee"}}, ""],
+	[2399, "주인", "owner (of a shop)", "Noun", ["person", "work"], "", "", "class2151", 2, "", "", {"domain":"person","en":{"lit":"owner","count":"c"}}, ""],
+	[2400, "종류", "kind, type", "Noun", ["abstract"], "", "", "class2151", 2, "", "", {"domain":"abstract","en":{"lit":"kind","count":"c"}}, ""],
+	[2401, "감자튀김", "French fries", "Noun", ["food"], "", "", "class2151", 2, "", "", {"domain":"food","en":{"lit":"French-fries","count":"u","nat":"French fries"}}, ""],
+	[2402, "햄버거", "hamburger", "Noun", ["food"], "", "", "class2151", 2, "", "", {"domain":"food","en":{"lit":"hamburger","count":"c"}}, ""],
+	[2403, "레스토랑", "restaurant (Western)", "Noun", ["place", "restaurant"], "", "", "class2151", 2, "", "", {"domain":"place","en":{"lit":"restaurant","count":"c"}}, ""],
+	[2404, "기회", "opportunity, chance", "Noun", ["abstract"], "", "", "class2151", 2, "", "", {"domain":"abstract","en":{"lit":"chance","count":"c"}}, ""],
+	[2405, "팥빙수", "patbingsu (shaved ice with red beans)", "Noun", ["food"], "", "", "class2151", 2, "", "", {"domain":"food","en":{"lit":"patbingsu","count":"c"}}, ""],
+	[2406, "기대하다", "to look forward to, expect", "Action Verb", ["transitive_general"], "", "hada", "class2151", 2, "", "", {"domain":"action","en":{"lit":"look-forward-to","base":"look forward to","past":"looked forward to"}}, ""],
+	[2407, "존", "John (personal name)", "Noun", ["name", "person", "proper_noun"], "", "", "class2151", 2, "", "", {"domain":"person","en":{"lit":"John","nat":"John","count":"p"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

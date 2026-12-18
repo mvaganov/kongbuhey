@@ -116,6 +116,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "하다고", stemType: K.HADA, grammar: [{ text: "-다고", pos: "Verb Ending", id: 1347, gloss: "indirect declarative quotation (ID 1347)" }] },
 	{ suffix: "겠다고", stemType: K.STEM_DA, grammar: [{ text: "-겠-", pos: "Pre-final Ending", id: 838, gloss: "volition/intention (ID 838)" }, { text: "-다고", pos: "Verb Ending", id: 1347, gloss: "indirect declarative quotation (ID 1347)" }] },
 	{ suffix: "다고", stemType: K.STEM_DA, grammar: [{ text: "-다고", pos: "Verb Ending", id: 1347, gloss: "indirect declarative quotation (ID 1347)" }] },
+	{ suffix: "다고", stemType: "stem_n_da", grammar: [{ text: "-ㄴ다고", pos: "Verb Ending", id: 1347, gloss: "indirect declarative quotation (ID 1347)" }] },   // 간다고, 준다고: ㄴ merged into a vowel stem
 	// Indirect interrogative quotation endings (-냐고 ID 1346)
 	{ suffix: "하냐고", stemType: K.HADA, grammar: [{ text: "-냐고", pos: "Verb Ending", id: 1346, gloss: "indirect interrogative quotation (ID 1346)" }] },
 	{ suffix: "냐고", stemType: K.STEM_DA, grammar: [{ text: "-냐고", pos: "Verb Ending", id: 1346, gloss: "indirect interrogative quotation (ID 1346)" }] },

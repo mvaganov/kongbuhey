@@ -255,6 +255,11 @@ const HANGUL_CONSTANTS = Object.freeze({
 		// Compound particles (delimiter cliticized to case particle)
 		{ text: "에서는", ids: [199, 36], desc: "에서 + 는 (Location topic)", isCompound: true },
 		{ text: "에서도", ids: [199, 366], desc: "에서 + 도 (Location additive)", isCompound: true },
+		{ text: "에서만", ids: [199, 1402], desc: "에서 + 만 (Location only)", isCompound: true },
+		{ text: "으로만", ids: [1240, 1402], desc: "(으)로 + 만 (Means/direction only)", isCompound: true, batchimReq: "consonant_not_l" },
+		{ text: "로만", ids: [1240, 1402], desc: "(으)로 + 만 (Means/direction only)", isCompound: true, batchimReq: "vowel_or_l" },
+		{ text: "으로도", ids: [1240, 366], desc: "(으)로 + 도 (Means/direction also)", isCompound: true, batchimReq: "consonant_not_l" },
+		{ text: "로도", ids: [1240, 366], desc: "(으)로 + 도 (Means/direction also)", isCompound: true, batchimReq: "vowel_or_l" },
 		{ text: "에는", ids: [132, 36], desc: "에 + 는 (Time/Location topic)", isCompound: true },
 		{ text: "에다가", ids: [995, 996], desc: "에다가 (Location on / in addition to)", isCompound: true },
 		{ text: "에다", ids: [995, 996], desc: "에다 (Location on / in addition to)", isCompound: true },

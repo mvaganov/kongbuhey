@@ -536,6 +536,10 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('앉으셨어요.').includes('=앉다') && s3('길을 물으셨어요.').includes('=묻다') && s3('들으셨어요?').includes('=듣다'), 'consonant stem + 으 before ~(으)시~ (앉으셨어요: 앉다), ㄷ-irregular 물으셨어요: 묻다');
 	assert.ok(gids('잘 지내냐고 물었어요.').includes(1346) && s3('잘 지내냐고 물었어요.').includes('=지내다') && s3('어떻게 만드냐고 물었어요.').includes('=만들다') && s3('뭐냐고 했어요.').includes('=뭐'), '-냐고 (#1346) after a verb stem is the verb (지내다, ㄹ-drop 만들다); after a noun the copula');
 	assert.ok(s3('저녁을 사겠다고 했어요.').includes('=사다') && gids('저녁을 사겠다고 했어요.').includes(1347), '-겠다고 (#1347)');
+	// chapter 15 (2026-12-19)
+	assert.ok(s3('선물을 준다고 해요.').includes('=주다') && s3('친구가 간다고 했어요.').includes('=가다') && gids('친구가 간다고 했어요.').includes(1347), '-ㄴ다고 after a vowel stem (#1347): 준다고 is 주다, 간다고 is 가다');
+	assert.ok(s3('학교에서만 공부해요.').includes('학교에서만=학교') && s3('신용카드로만 결제해요.').includes('=신용카드') && s3('휴대전화로도 결제해요.').includes('=휴대전화'), 'stacked particles 에서만, (으)로만, (으)로도');
+	assert.ok(s3('와, 존 네 휴대전화로 왔네.').includes('존=존'), 'the name 존 (John) is not 졸다');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {
