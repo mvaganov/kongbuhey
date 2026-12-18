@@ -168,6 +168,14 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "읍시다", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㅂ시다", pos: "Verb Ending", id: 1736, gloss: "formal propositive (ID 1736)" }] },
 	{ suffix: "시다", stemType: "stem_b_nida", grammar: [{ text: "-(으)ㅂ시다", pos: "Verb Ending", id: 1736, gloss: "formal propositive (ID 1736)" }] },
 	// Intention / suggestion request endings (-(으)ㄹ래 ID 1199)
+	// Negative copula 아니다 (a Grammar unit, so the stem rules skip it): its common forms, 아니에요 / 아니야 irregular
+	{ suffix: "아니에요", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "-아요/어요", pos: "Verb Ending", id: 49, gloss: "polite informal (ID 49)" }] },
+	{ suffix: "아니야", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "-아/어", pos: "Verb Ending", id: 459, gloss: "informal (ID 459)" }] },
+	{ suffix: "아닙니다", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "-ㅂ니다", pos: "Verb Ending", id: 50, gloss: "formal declarative (ID 50)" }] },
+	{ suffix: "아니고", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "-고", pos: "Connective", id: 336, gloss: "and (ID 336)" }] },
+	{ suffix: "아닌데", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "-는데", pos: "Verb Ending", id: 620, gloss: "background/contrastive (ID 620)" }] },
+	{ suffix: "아니면", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "-(으)면", pos: "Verb Ending", id: 619, gloss: "conditional 'if/when' (ID 619)" }] },
+	{ suffix: "아니지만", stemType: K.FIXED_BASE, baseVerb: "아니다", grammar: [{ text: "~지만", pos: "Verb Ending", id: 461, gloss: "but/although (ID 461)" }] },
 	{ suffix: "줄래", stemType: K.FIXED_BASE, baseVerb: "주다", grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
 	{ suffix: "할래", stemType: K.HADA, grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },
 	{ suffix: "을래", stemType: K.STEM_DA, grammar: [{ text: "-(으)ㄹ래", pos: "Verb Ending", id: 1199, gloss: "intention / request (ID 1199)" }] },

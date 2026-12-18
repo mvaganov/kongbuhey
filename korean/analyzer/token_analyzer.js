@@ -443,7 +443,15 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true, skipAdnominal: true }, explicitIndex);
 		return alt && alt.lexical && alt.lexical.unit && alt.lexical.unit[DATA_SCHEMA.PartofSpeech] === K.PRONOUN ? alt : null;
 	};
-	if (verbRes && verbRes.lexical && verbRes.lexical.unit) return pronounFirst() || verbRes;
+	// After an adnominal (좌회전하는 차는) the word is a noun + particle, not another verb form (차다 + -는): nothing else can follow one.
+	const nounAfterAdnominal = () => {
+		if (sentenceContext.noAdnominalCheck || !prevClean) return null;
+		const p = analyzeSingleToken(prevWord, '', '', { noAdnominalCheck: true }, explicitIndex);   // no next word: lookahead rules would recurse back here
+		if (!p || p.category !== K.ADNOMINAL_MODIFIER) return null;
+		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true, skipAdnominal: true, noAdnominalCheck: true }, explicitIndex);
+		return alt && alt.lexical && alt.lexical.unit && alt.lexical.unit[DATA_SCHEMA.PartofSpeech] === K.NOUN ? alt : null;
+	};
+	if (verbRes && verbRes.lexical && verbRes.lexical.unit) return pronounFirst() || nounAfterAdnominal() || verbRes;
 	if (verbRes) {
 		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true }, explicitIndex);
 		return alt && alt.lexical && alt.lexical.unit ? alt : verbRes;
@@ -452,7 +460,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 	const adnominalRes = sentenceContext.skipAdnominal ? null : matchAdnominalEnding(word, index);
 	// A pronoun + particle beats a verb's adnominal form too (나는 학생이다), unless a subject comes before it (소리가 나는 곳).
 	if (adnominalRes && adnominalRes.lexical && adnominalRes.lexical.unit) {
-		const alt = pronounFirst();
+		const alt = pronounFirst() || nounAfterAdnominal();
 		if (alt) return alt;
 	}
 	if (adnominalRes) return adnominalRes;

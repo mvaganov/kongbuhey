@@ -637,7 +637,7 @@ const KR_EN_languageUnits = [
 				return { span: 4, pattern: '-아/어 줄 수 있다 (Can do for someone)', lexicalType: 'stem_informal_or_da', grammar: [{ text: '-아/어 주다', pos: 'Auxiliary Verb', unitId: 322, gloss: 'to give/do for (ID 322)' }, { text: w4.startsWith('없') ? '-(으)ㄹ 수 없다' : '-(으)ㄹ 수 있다', pos: 'Grammar Pattern', unitId: w4.startsWith('없') ? 523 : 522, gloss: 'can/cannot do' }], parseW2Grammar: false, auxEndingTokenIndex: 4 };
 			}
 			if (cleanW2.startsWith('주') || cleanW2.startsWith('줘') || cleanW2.startsWith('줄') || cleanW2.startsWith('준') || cleanW2.startsWith('줬')) {
-				return { span: 2, pattern: '-아/어 주다 (Do for someone)', grammar: [{ text: '-아/어 주다', pos: 'Auxiliary Verb', gloss: 'to give/do for' }], parseW2Grammar: true };
+				return { span: 2, pattern: '-아/어 주다 (Do for someone)', lexicalType: 'stem_informal_or_da', grammar: [{ text: '-아/어 주다', pos: 'Auxiliary Verb', gloss: 'to give/do for' }], parseW2Grammar: true };
 			}
 			return null;
 		}
@@ -1731,7 +1731,7 @@ const KR_EN_languageUnits = [
 	[1257, "직진", "go straight", N, [CONCEPT, "traffic", K.DIRECTION], "going straight", "", "class2112", 3, "", "", {"domain":"traffic","en":{"lit":"go-straight","nat":"go straight","count":"c"}}, ""],
 	[1258, "출퇴근", "commuting to and from work", N, [CONCEPT, ACTIVITY, "workplace"], "commute", "", "class2112", 3, "", "", {"domain":"activity","en":{"lit":"commuting-to-and-from-work","nat":"commuting to and from work","count":"c"}}, ""],
 	[1259, "-으려면", "connective particle expressing intention as a condition (\"if one intends to\", \"in order to\")", G, [K.CONNECTIVE, "condition", "intention"], "if intending to, in order to", ["{VP_AVst}으/려면 {Clause}"], "class2112", 4, FLEXIBLE, "", {"logic":"intentional_condition","domain":"aspect","en":{"kind":"connective","lit":"-if-intending-to","frame":"If you want to {C1_inf}, {C2}"}}, ""],
-	[1260, "으로 해서", "expression indicating passing through or via a route (\"by way of\", \"via\")", G, [PARTICLE, "route", "spatial"], "by way of, via", ["{N}으/로 해서 가요", "{N}으/로 해서 오세요"], "class2112", 4, FLEXIBLE, "", {"logic":"route_transit","domain":"spatial","en":{"kind":"particle","role":"INSTRUMENT","lit":"-via","prep":"via"}}, ""],
+	[1260, "으로 해서", "expression indicating passing through or via a route (\"by way of\", \"via\")", G, [PARTICLE, "route", "spatial"], "by way of, via", ["{N}으/로 해서 가요", "{N}으/로 해서 오세요"], "class2112", 4, FLEXIBLE, "", {"logic":"route_transit","domain":"spatial","en":{"kind":"particle","role":"INSTRUMENT","lit":"-via","prep":"via"}}, ({ w1, cleanW2 }) => (w1.length > 1 && /로$/.test(w1) && cleanW2 === '해서') ? { span: 2, pattern: '(으)로 해서 (By way of)', grammar: [{ text: '(으)로 해서', pos: 'Grammar Pattern', gloss: 'by way of, via' }] } : null],
 	[1261, "기억하다", "to remember, recall", AV, [TRANSITIVE_GENERAL, "cognition"], "to remember", "", "class2121", 4, "", "", {"domain":"cognition","req":"information","prod":"remembered","polarity":1,"en":{"lit":"remember","base":"remember","past":"remembered"}}, ""],
 	[1262, "끝내다", "to finish, end", AV, [TRANSITIVE_GENERAL], "to finish", "", "class2121", 4, "", "", {"domain":"action","req":"activity","prod":"finished","polarity":1,"en":{"lit":"finish","base":"finish","past":"finished"}}, ""],
 	[1263, "대답하다", "to answer, reply", AV, [INTRANSITIVE_GENERAL, COMMUNICATION, "volitional_human"], "to answer, reply", "", "class2121", 3, "", "", {"domain":"communication","prod":"replied","en":{"lit":"answer","base":"answer","past":"answered"}}, ""],
@@ -2838,7 +2838,32 @@ const KR_EN_languageUnits = [
 	[2308, "서비스 센터", "duplicate of #1341 서비스 센터", "Alias", ["alias"], "", "", "class2101", 2, "", "", {"domain":"alias","logic":"alias","aliasOf":1341}, ""],
 	[2309, "송별회", "duplicate of #1106 송별회", "Alias", ["alias"], "", "", "class2102", 2, "", "", {"domain":"alias","logic":"alias","aliasOf":1106}, ""],
 	[2310, "약속하다", "to promise, make plans (with someone)", "Action Verb", ["intransitive_general", "social"], "", "hada", "class2101", 2, "", "", {"domain":"action","en":{"lit":"promise","base":"make plans","past":"made plans"}}, ""],
-	[2311, "회사일", "company work, work at the office", "Noun", ["activity", "task", "work"], "", "", "class2102", 2, "", "", {"domain":"task","en":{"lit":"company-work","nat":"work","count":"u"}}, ""]
+	[2311, "회사일", "company work, work at the office", "Noun", ["activity", "task", "work"], "", "", "class2102", 2, "", "", {"domain":"task","en":{"lit":"company-work","nat":"work","count":"u"}}, ""],
+	[2312, "특실", "first-class car (train)", "Noun", ["place", "transportation"], "", "", "class2111", 2, "", "", {"domain":"transport","en":{"lit":"first-class-car","count":"c","nat":"first class car"}}, ""],
+	[2313, "일반실", "standard-class car (train)", "Noun", ["place", "transportation"], "", "", "class2111", 2, "", "", {"domain":"transport","en":{"lit":"standard-car","count":"c","nat":"standard car"}}, ""],
+	[2314, "김포 공항", "Gimpo Airport", "Noun", ["place", "transportation", "proper_noun"], "", "", "class2111", 4, "", "", {"domain":"place","en":{"lit":"Gimpo-Airport","count":"u","nat":"Gimpo Airport"}}, ""],
+	[2315, "전동차", "electric train, subway car", "Noun", ["object", "transportation", "vehicle"], "", "", "class2111", 2, "", "", {"domain":"transport","en":{"lit":"electric-train","count":"c","nat":"electric train"}}, ""],
+	[2316, "압구정", "Apgujeong (Seoul neighborhood)", "Noun", ["place", "proper_noun"], "", "", "class2111", 4, "", "", {"domain":"place","en":{"lit":"Apgujeong","count":"u"}}, ""],
+	[2317, "팬사인회", "fan signing event", "Noun", ["event", "social"], "", "", "class2111", 2, "", "", {"domain":"event","en":{"lit":"fan-signing","count":"c","nat":"fan signing"}}, ""],
+	[2318, "퇴근", "leaving work", "Noun", ["activity", "work"], "", "", "class2112", 2, "", "", {"domain":"activity","en":{"lit":"leaving-work","count":"u","nat":"leaving work"}}, ""],
+	[2319, "제시간", "on time, the right time", "Noun", ["time"], "", "", "class2112", 2, "", "", {"domain":"time","en":{"lit":"on-time","count":"u","nat":"on time"}}, ""],
+	[2320, "내비게이션", "car navigation", "Noun", ["object", "device", "technology"], "", "", "class2112", 2, "", "", {"domain":"object","en":{"lit":"navigation","count":"u"}}, ""],
+	[2321, "미술", "art, fine arts", "Noun", ["activity", "education"], "", "", "class2111", 2, "", "", {"domain":"activity","en":{"lit":"art","count":"u"}}, ""],
+	[2322, "방향", "direction", "Noun", ["spatial", "abstract"], "", "", "class2112", 2, "", "", {"domain":"spatial","en":{"lit":"direction","count":"c"}}, ""],
+	[2323, "현금자동지급기", "ATM", "Noun", ["object", "device", "finance"], "", "", "class2111", 2, "", "", {"domain":"object","en":{"lit":"ATM","count":"c"}}, ""],
+	[2324, "치수", "size, measurements", "Noun", ["object"], "", "", "class2111", 2, "", "", {"domain":"object","en":{"lit":"size","count":"c"}}, ""],
+	[2325, "기사님", "driver (honorific)", "Noun", ["person", "profession", "honorific"], "", "", "class2112", 2, "", "", {"domain":"person","en":{"lit":"driver","count":"c"}}, ""],
+	[2326, "출퇴근하다", "to commute to and from work", "Action Verb", ["intransitive_general"], "", "hada", "class2112", 2, "", "", {"domain":"action","en":{"lit":"commute","base":"commute","past":"commuted"}}, ""],
+	[2327, "시내", "downtown, city center", "Noun", ["place"], "", "", "class2112", 2, "", "", {"domain":"place","en":{"lit":"downtown","count":"u"}}, ""],
+	[2328, "빨래", "laundry", "Noun", ["object", "household"], "", "", "class2112", 2, "", "", {"domain":"object","en":{"lit":"laundry","count":"u"}}, ""],
+	[2329, "신호", "signal, traffic light", "Noun", ["object", "transportation"], "", "", "class2112", 2, "", "", {"domain":"object","en":{"lit":"signal","count":"c"}}, ""],
+	[2330, "아니다", "to not be (negative copula)", "Grammar", ["grammar", "negation", "copula"], "", ["{N}이/가 아니에요"], "class2111", 1, "", "", {"logic":"identify","polarity":-1,"en":{"lit":"not-be","adj":"","copula":true,"stative":"not be"}}, ""],
+	[2331, "차선", "traffic lane", "Noun", ["place", "transportation"], "", "", "class2112", 2, "", "", {"domain":"transport","en":{"lit":"lane","count":"c"}}, ""],
+	[2332, "서울역", "Seoul Station", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Seoul Station","nat":"Seoul Station","count":"p"}}, ""],
+	[2333, "인천", "Incheon (city)", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Incheon","nat":"Incheon","count":"p"}}, ""],
+	[2334, "이태원", "Itaewon (Seoul neighborhood)", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Itaewon","nat":"Itaewon","count":"p"}}, ""],
+	[2335, "인천공항", "Incheon Airport", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Incheon Airport","nat":"Incheon Airport","count":"p"}}, ""],
+	[2336, "영국", "the UK, Britain", "Noun", ["place", "country", "proper_noun"], "", "", "class2111", 2, "", "", {"domain":"place","en":{"lit":"the UK","nat":"the UK","count":"p"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

@@ -521,6 +521,12 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('언제든지 말씀하세요.').includes('언제든지=언제든지') && gids('먹지 마세요.').includes(1737), '-지 마세요 frame does not take 말씀');
 	assert.ok(s3('회사일 때문에 시간이 없어요.').includes('때문에=때문') && gids('갈 때 전화해.').includes(855), 'noun ending in ㄹ before 때문에 is no -(으)ㄹ 때');
 	assert.ok(gids('토요일에 약속하지 마라.').includes(1141), '-지 마라 is the informal prohibitive (#1141)');
+	// chapter 11 (2026-12-18)
+	assert.ok(gids('병원으로 해서 학교에 와요.').includes(1260) && gids('도서관 뒤로 해서 가요.').includes(1260) && !gids('그렇게 해서 왔어요.').includes(1260), '(으)로 해서 (#1260) after a noun + 로');
+	assert.ok(s3('교통이 어떨까요?').includes('어떨까요=어떻다'), 'ㅎ-irregular before -(으)ㄹ까요: 어떨까요 is 어떻다');
+	assert.ok(s3('종로 아니에요?').includes('아니에요=아니다') && s3('학생이 아닙니다.').includes('아닙니다=아니다') && s3('부탁이 아니면 들어줄게.').includes('아니면=아니다'), 'negative copula 아니다 and its irregular forms');
+	assert.ok(s3('좌회전하는 차는 왼쪽에 서요.').includes('차는=차') && s3('소리가 나는 곳').includes('나는=나다'), 'after an adnominal a noun + particle beats another verb form (차는: 차, not 차다)');
+	assert.ok(s3('경복궁으로 가 주세요.').includes('가 주세요.=가다') && s3('빵을 사 주세요.').includes('=사다'), 'a one-syllable informal stem before 주다 is the verb (가 주세요: 가다, not the particle 가)');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

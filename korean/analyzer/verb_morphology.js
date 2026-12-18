@@ -311,7 +311,10 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 					let candidateVerb = stem + "다";
 					if (!vocabByKo.has(candidateVerb)) {
 						const lVerb = stemBefore + "다";
+						// ㅎ-irregular adjectives drop ㅎ before -ㄹ (어떨까요: 어떻다)
+						const hVerb = stem.slice(0, -1) + setFinal(stripped, FINAL_H) + candidateVerb.slice(-1);
 						if (vocabByKo.has(lVerb)) candidateVerb = lVerb;
+						else if (vocabByKo.has(hVerb)) candidateVerb = hVerb;
 					}
 					baseVerb = candidateVerb;
 				} else {
