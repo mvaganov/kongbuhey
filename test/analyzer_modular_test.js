@@ -540,6 +540,9 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('선물을 준다고 해요.').includes('=주다') && s3('친구가 간다고 했어요.').includes('=가다') && gids('친구가 간다고 했어요.').includes(1347), '-ㄴ다고 after a vowel stem (#1347): 준다고 is 주다, 간다고 is 가다');
 	assert.ok(s3('학교에서만 공부해요.').includes('학교에서만=학교') && s3('신용카드로만 결제해요.').includes('=신용카드') && s3('휴대전화로도 결제해요.').includes('=휴대전화'), 'stacked particles 에서만, (으)로만, (으)로도');
 	assert.ok(s3('와, 존 네 휴대전화로 왔네.').includes('존=존'), 'the name 존 (John) is not 졸다');
+	// chapter 16 (2026-12-19)
+	assert.ok(s3('목이 부으면 쉬어요.').includes('=붓다') && s3('손이 부은 것 같아요.').includes('=붓다') && s3('감기가 나으면 좋겠어요.').includes('=낫다') && s3('물을 부으세요.').includes('=붓다'), 'ㅅ-irregular before 으 and in the adnominal 은 (부으면, 부은, 나으면: not 부다, 나다 or ㄹ-drop 불다)');
+	assert.ok(s3('편의점에라도 가 보세요.').includes('=편의점'), 'stacked particle 에라도');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

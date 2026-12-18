@@ -19,7 +19,7 @@ const { HANGUL_CONSTANTS: HC } = (typeof require !== 'undefined') ? require('../
 const { conjugateAoStem } = (typeof require !== 'undefined') ? require('../core/stem_engine.js') : window;
 
 const FINAL_SS = 20;                          // jamo index of the final ㅆ: -았/었- fused onto a 아/어 form (배워 -> 배웠)
-const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7, FINAL_H = 27;   // jamo indexes of the finals ㄴ, ㄹ, ㄷ and ㅎ
+const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7, FINAL_H = 27, FINAL_S = 19;   // jamo indexes of the finals ㄴ, ㄹ, ㄷ, ㅎ and ㅅ
 const INITIAL_SILENT = 11, MEDIAL_EU = 18;   // jamo indexes of the initial ㅇ and the vowel ㅡ (the syllable 으)
 const INCHOATIVE_LOGIC = 'change_of_state';   // SemanticData.logic of the -아/어지다 grammar unit
 const EOHADA_LOGIC = 'emotion_transitive';   // SemanticData.logic of the -아/어하다 grammar unit (재미있어하다: feelings seen from outside)
@@ -216,9 +216,13 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 					const hVerb = stem.slice(0, -1) + composeHangul(d.initial, d.medial, FINAL_H) + candidateVerb.slice(-1);
 					if ((vocabByKo.get(hVerb) || []).some(u => u[DATA_SCHEMA.Conjugation] === K.H_IRREGULAR)) candidateVerb = hVerb;
 				}
-				if ((rule.suffix.includes("았") || rule.suffix.includes("었")) && d && d.final === 0) {
+				const sd0 = decomposeHangul(rule.suffix[0]);   // an ending that starts with 으 (부으면, 나으니까) also shows a ㅅ-irregular stem
+				if ((rule.suffix.includes("았") || rule.suffix.includes("었") || (sd0 && sd0.initial === INITIAL_SILENT && sd0.medial === MEDIAL_EU)) && d && d.final === 0) {
 					// Check ㅅ-irregular (e.g. 붓다 -> 부었습니다/부었으니까, 낫다 -> 나았습니다/나았으면)
 					const sVerb = stem.slice(0, -1) + composeHangul(d.initial, d.medial, 19) + "다";
+					const sIrregular = (vocabByKo.get(sVerb) || []).some(u => (u[DATA_SCHEMA.Conjugation] || '') === K.S_IRREGULAR);
+					// before 으 an open stem cannot be regular (나으면 is 낫다, not 나다; 부으세요 is 붓다, not ㄹ-drop 불다)
+					if (sd0 && sd0.initial === INITIAL_SILENT && sd0.medial === MEDIAL_EU && sIrregular) candidateVerb = sVerb;
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(sVerb)) candidateVerb = sVerb;
 				}
 				if (!vocabByKo.has(candidateVerb) && vocabByKo.has(siVerb)) candidateVerb = siVerb;
@@ -738,12 +742,17 @@ function matchAdnominalEndingRules(word, index) {
 		let baseVerb = plainVerb;
 		// An ㄹ-final stem never takes 은 (들다 -> 든): stem-final ㄹ before 은 is a ㄷ-irregular verb (들은 -> 듣다, 걸은 -> 걷다).
 		const sd = decomposeHangul(stem.slice(-1));
+		if (sd && sd.final === 0) {
+			// an open syllable before 은 is a ㅅ-irregular stem (부은 -> 붓다, 나은 -> 낫다)
+			const sVerb = stem.slice(0, -1) + setFinal(stem.slice(-1), FINAL_S) + plainVerb.slice(-1);
+			if ((vocabByKo.get(sVerb) || []).some(u => (u[DATA_SCHEMA.Conjugation] || '') === K.S_IRREGULAR)) baseVerb = sVerb;
+		}
 		if (sd && sd.final === FINAL_L) {
 			const dVerb = stem.slice(0, -1) + setFinal(stem.slice(-1), FINAL_D) + baseVerb.slice(-1);
 			const dUnit = (vocabByKo.get(dVerb) || []).find(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular');
 			baseVerb = dUnit ? dVerb : '';
 		}
-		const vUnit = baseVerb && vocabByKo.get(baseVerb) ? (baseVerb === plainVerb ? vocabByKo.get(baseVerb)[0] : vocabByKo.get(baseVerb).find(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular')) : null;
+		const vUnit = baseVerb && vocabByKo.get(baseVerb) ? (baseVerb === plainVerb ? vocabByKo.get(baseVerb)[0] : vocabByKo.get(baseVerb).find(u => ['d_irregular', K.S_IRREGULAR].includes(u[DATA_SCHEMA.Conjugation] || ''))) : null;
 		if (vUnit && (vUnit[DATA_SCHEMA.PartofSpeech] === K.DESCRIPTIVE_VERB || vUnit[DATA_SCHEMA.PartofSpeech] === K.ACTION_VERB)) {
 			return {
 				surface: word,
