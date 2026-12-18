@@ -197,17 +197,18 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 				const d = decomposeHangul(lastChar);
 				if (d && d.final === 20 && stem !== "있" && !stem.endsWith("있")) continue; // let past tense rules handle it
 				let candidateVerb = stem + "다";
+				const siVerb = stem + "시다";
 				if (rule.suffix === "고" && stem.endsWith("하")) {
 					const rootNoun = stem.slice(0, -1);
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(rootNoun)) {
 						continue;
 					}
 				}
-				if ((HC.ANALYZER_L_DROP_SUFFIX_PARTS.some(x => rule.suffix.includes(x)) || HC.ANALYZER_L_DROP_SUFFIXES.includes(rule.suffix)) && !rule.suffix.includes("았") && !rule.suffix.includes("었") && d && d.final === 0) {
+				if ((HC.ANALYZER_L_DROP_SUFFIX_PARTS.some(x => rule.suffix.includes(x)) || HC.ANALYZER_L_DROP_SUFFIXES.includes(rule.suffix) || HC.ANALYZER_L_DROP_HONORIFIC_PREFIXES.some(x => rule.suffix.startsWith(x))) && !rule.suffix.includes("았") && !rule.suffix.includes("었") && d && d.final === 0) {
 					// Check ㄹ-irregular drop (e.g. 썰다 -> 써세요, 팔다 -> 파는데/파니까/파나요, 만들다 -> 만드세요, 살다 -> 사세요)
 					const lChar = composeHangul(d.initial, d.medial, 8);
 					const lVerb = stem.slice(0, -1) + lChar + "다";
-					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(lVerb)) candidateVerb = lVerb;
+					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(lVerb) && !vocabByKo.has(siVerb)) candidateVerb = lVerb;   // 마셨어요 is 마시다, not 말다
 				}
 				if ((HC.ANALYZER_H_DROP_SUFFIX_PARTS.some(x => rule.suffix.includes(x)) || HC.ANALYZER_L_DROP_SUFFIXES.includes(rule.suffix)) && d && d.final === 0 && !vocabByKo.has(candidateVerb)) {
 					// ㅎ-irregular drop before -(으)세요/-(으)니까/-(으)면/-네요 (어떻다 -> 어떠세요, 그렇다 -> 그러네요)
@@ -219,7 +220,6 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 					const sVerb = stem.slice(0, -1) + composeHangul(d.initial, d.medial, 19) + "다";
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(sVerb)) candidateVerb = sVerb;
 				}
-				const siVerb = stem + "시다";
 				if (!vocabByKo.has(candidateVerb) && vocabByKo.has(siVerb)) candidateVerb = siVerb;
 				if (stem.endsWith("라") && stem.length >= 2) {
 					const prevChar = stem.slice(-2, -1);

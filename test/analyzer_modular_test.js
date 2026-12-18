@@ -530,6 +530,8 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	// chapter 12 (2026-12-19)
 	assert.ok(s3('등록금은 은행에 내야 합니다.').includes('=내다') && s3('나도 여행을 좋아해.').includes('나도=나'), '내야 is 내다 + -어야, not the pronoun 내 + vocative 야');
 	assert.ok(gids('회사에 대해 잘 알고 싶어요.').includes(2357) && gids('한국 문화에 대한 책을 읽어요.').includes(2357), '에 대해서 / 에 대한 (#2357)');
+	// chapter 13 (2026-12-19)
+	assert.ok(s3('통장부터 만드셔야 합니다.').includes('=만들다') && s3('언제 아셨어요?').includes('=알다') && s3('커피를 마셨어요.').includes('=마시다'), 'ㄹ-drop before the honorific ~(으)시~ (만드셔야: 만들다), but 마셨어요 stays 마시다');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

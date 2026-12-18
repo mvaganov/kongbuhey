@@ -28,6 +28,8 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// Endings before which an ㄹ-final stem drops its ㄹ (파는데, 파니까, 파나요 <- 팔다; 만드세요 <- 만들다): PARTS anywhere in the suffix, SUFFIXES whole
 	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요']),
 	ANALYZER_L_DROP_SUFFIXES: Object.freeze(['면']),
+	// an ending that starts with the honorific ~(으)시~ also drops ㄹ (만들다 -> 만드셨어요/만드셔야, 알다 -> 아셨어요)
+	ANALYZER_L_DROP_HONORIFIC_PREFIXES: Object.freeze(['시', '셔', '셨', '십']),
 	// ㅎ-irregular stems drop ㅎ before these endings (어떻다 -> 어떠세요, 그렇다 -> 그러네요); 면 comes from ANALYZER_L_DROP_SUFFIXES
 	ANALYZER_H_DROP_SUFFIX_PARTS: Object.freeze(['세요', '니까', '네요']),
 	// adnominal + this probes the -(으)ㄴ데/-는데 connective, which the analyzer reads well (아름다운 -> 아름다운데, 힘들었는 -> 힘들었는데)
