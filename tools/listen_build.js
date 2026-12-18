@@ -6,11 +6,15 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *   node tools/listen_build.js index         scrape the publisher's QR index pages (press.yonsei.ac.kr/qrcode/?idx=N) for the
  *                                            listening book (YK2LR) and write listen_practice/audio_index.js (committed:
  *                                            mp3 URLs and lesson labels only, no book text)
- *   node tools/listen_build.js transcripts   read the private answer-key transcriptions (local/listening_book/pages/*.proof.txt,
+ *   node tools/listen_build.js transcripts   read the private answer-key transcriptions (local/listening_book/pages/*.proof.txt
+ *                                            and local/listening_book2/pages/*.proof.txt for lessons 11-20,
  *                                            plus ch1_pairs.tsv for lesson 1) and write
  *                                              local/listen_transcripts.js    loaded by the page when opened from the repo
  *                                              local/listen_transcripts.json  to import on the phone (Menu > Import transcripts)
  *   node tools/listen_build.js transcripts --print   summary per lesson/section, writes nothing
+ *   --repo <dir>   read the proof files from and write the outputs to that checkout (both commands), while the code and
+ *                  data.js run from this one: run it from the fast test copy (CLAUDE.md) with --repo "$R" for the real repo
+ *                  (on a mounted folder loading the analyzer takes minutes; from the copy it takes ~1 s)
  *
  * Every line also gets "units": the ids of the data.js units korean/analyzer finds in it (vocabulary, then grammar), which the
  * page's "Review language" button sends to fc2/ (?review=<ids>) for a focused flashcard review of that line.
@@ -27,11 +31,14 @@ require('./cli_help.js').exitWithHeaderHelp(__filename);
 const fs = require('fs');
 const path = require('path');
 
-const REPO = path.resolve(__dirname, '..');
+const repoArg = process.argv.indexOf('--repo');
+const REPO = repoArg > 0 && process.argv[repoArg + 1] ? path.resolve(process.argv[repoArg + 1]) : path.resolve(__dirname, '..');
+if (require.main === module && !fs.existsSync(path.join(REPO, 'local'))) { console.error(`--repo ${REPO}: no local/ folder there`); process.exit(2); }
 const INDEX_URL = 'https://press.yonsei.ac.kr/qrcode/?idx=';
 const BOOK_DIR = 'YK2LR';            // the mp3 folder of Yonsei Korean Listening & Reading 2
 const FIRST_IDX = 103;               // first index page of that book (found by probing; earlier ids are other books)
 const BOOK = path.join(REPO, 'local', 'listening_book');
+const BOOK2 = path.join(REPO, 'local', 'listening_book2');   // second-half book (lessons 11-20): its own pages/, page numbers restart
 
 // ---------------------------------------------------------------------------------------------------------------------------
 // index
@@ -161,7 +168,8 @@ function lineUnits(ko, analyzer = require('../korean/analyzer/index.js')) {
 }
 
 function buildTranscripts(print) {
-	const sections = Object.assign(parseCh1(path.join(BOOK, 'ch1_pairs.tsv')), parseProofs(path.join(BOOK, 'pages')));
+	const sections = Object.assign(parseCh1(path.join(BOOK, 'ch1_pairs.tsv')), fs.existsSync(path.join(BOOK, 'pages')) ? parseProofs(path.join(BOOK, 'pages')) : {},
+		fs.existsSync(path.join(BOOK2, 'pages')) ? parseProofs(path.join(BOOK2, 'pages')) : {});
 	const keys = Object.keys(sections);
 	if (print || keys.length === 0) {
 		for (const k of keys) console.log(`${k.padEnd(12)} ${String(sections[k].length).padStart(3)} lines  ${sections[k][0].ko.slice(0, 40)}`);
@@ -184,7 +192,7 @@ if (require.main === module) {
 	const cmd = process.argv[2];
 	if (cmd === 'index') buildIndex().catch(e => { console.error(e.message); process.exit(1); });
 	else if (cmd === 'transcripts') buildTranscripts(process.argv.includes('--print'));
-	else { console.error('usage: node tools/listen_build.js index|transcripts [--print]   (--help for details)'); process.exit(1); }
+	else { console.error('usage: node tools/listen_build.js index|transcripts [--print] [--repo <dir>]   (--help for details)'); process.exit(1); }
 }
 
 module.exports = { lineUnits, lessonFromTitle, sectionFromLabel, parseIndexPage, parseProofs, parseCh1 };

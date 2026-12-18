@@ -63,6 +63,20 @@ async function main() {
 		assert.strictEqual(new Set(ids).size, ids.length, 'no id twice');
 	});
 
+	await t('transcripts --repo <dir>: reads that checkout\'s proof files and writes its local/ outputs (code runs from here)', () => {
+		const os = require('os'), { spawnSync } = require('child_process');
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'listen-repo-'));
+		try {
+			fs.mkdirSync(path.join(dir, 'local', 'listening_book2', 'pages'), { recursive: true });
+			fs.writeFileSync(path.join(dir, 'local', 'listening_book2', 'pages', 'p130.proof.txt'), '@ 11-1 Test\nH 1.\nS 저는 학교에 가요.\nEN I go to school.\n');
+			const r = spawnSync(process.execPath, [path.join(__dirname, '..', 'tools', 'listen_build.js'), 'transcripts', '--repo', dir], { encoding: 'utf8' });
+			assert.strictEqual(r.status, 0, r.stderr);
+			const out = JSON.parse(fs.readFileSync(path.join(dir, 'local', 'listen_transcripts.json'), 'utf8'));
+			assert.deepStrictEqual(Object.keys(out.sections), ['11-1|1']);
+			assert.strictEqual(out.sections['11-1|1'][0].en, 'I go to school.');
+		} finally { fs.rmSync(dir, { recursive: true, force: true }); }
+	});
+
 	const mem = new Map([['kb.listen.transcripts', JSON.stringify({ built: '2026-01-01', sections: { [KEY]: LINES } })]]);
 	let p = await open(mem);
 	const opt = () => p.d.getElementById('track').selectedOptions[0].textContent;
