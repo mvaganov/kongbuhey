@@ -42,6 +42,8 @@ const HANGUL_CONSTANTS = Object.freeze({
 	ANALYZER_PLAIN_IMPERATIVE: Object.freeze({ ending: '라', from: 49, to: 1182 }),
 	// subject particles: a word right after one is a predicate (소리가 나는 곳: 나다), not a pronoun + particle (token_analyzer)
 	ANALYZER_SUBJECT_PARTICLES: Object.freeze(['이', '가', '께서']),
+	// A pronoun + one of these never beats a verb form spelled the same: 내야 is 내다 + -어야, not 내 + the vocative 야 (#1834).
+	ANALYZER_PRONOUN_FIRST_SKIP_GRAMMAR: Object.freeze([1834]),
 	ANALYZER_NOT_INFORMAL_ENDINGS: Object.freeze(['에서', '에게서', '께서']),
 	// A polite ending the suffix rules always read after the stand-in's past form (했 + 어요): its analysis supplies the past
 	// grammar item when a past form is followed by an infix (반가웠 + 겠네요 -> 하 + 겠네요 plus past). Mechanics.

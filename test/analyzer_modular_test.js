@@ -527,6 +527,9 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('종로 아니에요?').includes('아니에요=아니다') && s3('학생이 아닙니다.').includes('아닙니다=아니다') && s3('부탁이 아니면 들어줄게.').includes('아니면=아니다'), 'negative copula 아니다 and its irregular forms');
 	assert.ok(s3('좌회전하는 차는 왼쪽에 서요.').includes('차는=차') && s3('소리가 나는 곳').includes('나는=나다'), 'after an adnominal a noun + particle beats another verb form (차는: 차, not 차다)');
 	assert.ok(s3('경복궁으로 가 주세요.').includes('가 주세요.=가다') && s3('빵을 사 주세요.').includes('=사다'), 'a one-syllable informal stem before 주다 is the verb (가 주세요: 가다, not the particle 가)');
+	// chapter 12 (2026-12-19)
+	assert.ok(s3('등록금은 은행에 내야 합니다.').includes('=내다') && s3('나도 여행을 좋아해.').includes('나도=나'), '내야 is 내다 + -어야, not the pronoun 내 + vocative 야');
+	assert.ok(gids('회사에 대해 잘 알고 싶어요.').includes(2357) && gids('한국 문화에 대한 책을 읽어요.').includes(2357), '에 대해서 / 에 대한 (#2357)');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

@@ -441,6 +441,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 	const pronounFirst = () => {
 		if (afterSubject) return null;
 		const alt = analyzeSingleToken(rawWord, prevWord, nextWord, { ...sentenceContext, skipVerbMatch: true, skipAdnominal: true }, explicitIndex);
+		if (alt && (alt.grammar || []).some(g => g.unit && hcS.ANALYZER_PRONOUN_FIRST_SKIP_GRAMMAR.includes(g.unit[DATA_SCHEMA.Id]))) return null;
 		return alt && alt.lexical && alt.lexical.unit && alt.lexical.unit[DATA_SCHEMA.PartofSpeech] === K.PRONOUN ? alt : null;
 	};
 	// After an adnominal (좌회전하는 차는) the word is a noun + particle, not another verb form (차다 + -는): nothing else can follow one.

@@ -2863,7 +2863,28 @@ const KR_EN_languageUnits = [
 	[2333, "인천", "Incheon (city)", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Incheon","nat":"Incheon","count":"p"}}, ""],
 	[2334, "이태원", "Itaewon (Seoul neighborhood)", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Itaewon","nat":"Itaewon","count":"p"}}, ""],
 	[2335, "인천공항", "Incheon Airport", "Noun", ["place", "proper_noun"], "", "", "class2111", 3, "", "", {"domain":"place","en":{"lit":"Incheon Airport","nat":"Incheon Airport","count":"p"}}, ""],
-	[2336, "영국", "the UK, Britain", "Noun", ["place", "country", "proper_noun"], "", "", "class2111", 2, "", "", {"domain":"place","en":{"lit":"the UK","nat":"the UK","count":"p"}}, ""]
+	[2336, "영국", "the UK, Britain", "Noun", ["place", "country", "proper_noun"], "", "", "class2111", 2, "", "", {"domain":"place","en":{"lit":"the UK","nat":"the UK","count":"p"}}, ""],
+	[2337, "복습", "review (of lessons)", "Noun", ["activity", "education"], "", "", "class2121", 2, "", "", {"domain":"education","en":{"lit":"review","count":"u"}}, ""],
+	[2338, "복습하다", "to review (lessons)", "Action Verb", ["transitive_general", "education"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"review","base":"review","past":"reviewed"},"req":"object"}, ""],
+	[2339, "숙제하다", "to do homework", "Action Verb", ["intransitive_general", "education"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"do-homework","base":"do homework","past":"did homework"}}, ""],
+	[2340, "계단", "stairs", "Noun", ["place", "building"], "", "", "class2121", 2, "", "", {"domain":"place","en":{"lit":"stairs","count":"c"}}, ""],
+	[2341, "등록하다", "to register, enroll", "Action Verb", ["transitive_general"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"register","base":"register","past":"registered"}}, ""],
+	[2342, "휴학하다", "to take a leave of absence from school", "Action Verb", ["intransitive_general"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"take-leave","base":"take a leave of absence","past":"took a leave of absence"}}, ""],
+	[2343, "정확하다", "to be exact, accurate", "Descriptive Verb", ["descriptive_general"], "", "hada", "class2121", 2, "", "", {"domain":"state","en":{"lit":"exact","adj":"exact","copula":true}}, ""],
+	[2344, "수업하다", "to hold class, teach a class", "Action Verb", ["intransitive_general", "education"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"have-class","base":"have class","past":"had class"}}, ""],
+	[2345, "웬일", "what matter, what brings (you)", "Noun", ["abstract"], "", "", "class2121", 2, "", "", {"domain":"abstract","en":{"lit":"what-matter","count":"u","nat":"what matter"}}, ""],
+	[2346, "틀리다", "to be wrong, make a mistake", "Action Verb", ["intransitive_general"], "", "regular", "class2121", 2, "", "", {"domain":"action","en":{"lit":"get-wrong","base":"get wrong","past":"got wrong"}}, ""],
+	[2347, "높임말", "honorific speech", "Noun", ["language", "communication"], "", "", "class2121", 2, "", "", {"domain":"communication","en":{"lit":"honorific-speech","count":"u","nat":"honorific speech"}}, ""],
+	[2348, "장학금", "scholarship", "Noun", ["education", "finance"], "", "", "class2121", 2, "", "", {"domain":"education","en":{"lit":"scholarship","count":"c"}}, ""],
+	[2349, "사과하다", "to apologize", "Action Verb", ["intransitive_general", "social"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"apologize","base":"apologize","past":"apologized"}}, ""],
+	[2350, "잘못하다", "to do wrong, make a mistake", "Action Verb", ["intransitive_general"], "", "hada", "class2121", 2, "", "", {"domain":"action","en":{"lit":"do-wrong","base":"do wrong","past":"did wrong"}}, ""],
+	[2351, "대학생", "college student", "Noun", ["person", "education"], "", "", "class2121", 2, "", "", {"domain":"person","en":{"lit":"college-student","count":"c","nat":"college student"}}, ""],
+	[2352, "헬스장", "gym (fitness center)", "Noun", ["place", "facility"], "", "", "class2121", 2, "", "", {"domain":"place","en":{"lit":"fitness-gym","count":"c","nat":"fitness gym"}}, ""],
+	[2353, "중간시험", "midterm exam", "Noun", ["education", "event"], "", "", "class2121", 2, "", "", {"domain":"education","en":{"lit":"midterm-exam","count":"c","nat":"midterm exam"}}, ""],
+	[2354, "시험장", "exam hall", "Noun", ["place", "education"], "", "", "class2121", 2, "", "", {"domain":"place","en":{"lit":"exam-hall","count":"c","nat":"exam hall"}}, ""],
+	[2355, "문장", "sentence", "Noun", ["language", "education"], "", "", "class2121", 2, "", "", {"domain":"communication","en":{"lit":"sentence","count":"c"}}, ""],
+	[2356, "서로", "each other, mutually", "Adverb", ["manner"], "", "", "class2121", 2, "", "", {"domain":"manner","en":{"lit":"each-other","nat":"each other"}}, ""],
+	[2357, "에 대해서", "about, regarding (topic)", "Grammar", ["grammar", "particle", "topic"], "", ["{N}에 대해서 {Clause}", "{N}에 대한 {N}"], "class2122", 3, "", "", {"logic":"topic","domain":"grammar","en":{"kind":"particle","role":"TOPIC","lit":"-about","prep":"about"}}, ({ w1, cleanW2 }) => (w1.length > 1 && /에$/.test(w1) && /^대(해|한)/.test(cleanW2)) ? { span: 2, pattern: '에 대해서 (About)', grammar: [{ text: '에 대해서', pos: 'Grammar Pattern', gloss: 'about, regarding' }] } : null]
 ];
 
 // Build the initial cache from the hardcoded array
