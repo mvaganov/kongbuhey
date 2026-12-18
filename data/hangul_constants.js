@@ -26,7 +26,7 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// The auxiliary of -아/어지다: its forms right after a 아/어 form (더워 + 졌어요, 익숙해 + 지지) mark the -어지다 grammar. Mechanics.
 	ANALYZER_INCHOATIVE_AUXILIARY: '지다',
 	// Endings before which an ㄹ-final stem drops its ㄹ (파는데, 파니까, 파나요 <- 팔다; 만드세요 <- 만들다): PARTS anywhere in the suffix, SUFFIXES whole
-	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요']),
+	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요', '냐고']),
 	ANALYZER_L_DROP_SUFFIXES: Object.freeze(['면']),
 	// an ending that starts with the honorific ~(으)시~ also drops ㄹ (만들다 -> 만드셨어요/만드셔야, 알다 -> 아셨어요)
 	ANALYZER_L_DROP_HONORIFIC_PREFIXES: Object.freeze(['시', '셔', '셨', '십']),

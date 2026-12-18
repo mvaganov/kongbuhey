@@ -20,6 +20,7 @@ const { conjugateAoStem } = (typeof require !== 'undefined') ? require('../core/
 
 const FINAL_SS = 20;                          // jamo index of the final ㅆ: -았/었- fused onto a 아/어 form (배워 -> 배웠)
 const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7, FINAL_H = 27;   // jamo indexes of the finals ㄴ, ㄹ, ㄷ and ㅎ
+const INITIAL_SILENT = 11, MEDIAL_EU = 18;   // jamo indexes of the initial ㅇ and the vowel ㅡ (the syllable 으)
 const INCHOATIVE_LOGIC = 'change_of_state';   // SemanticData.logic of the -아/어지다 grammar unit
 const EOHADA_LOGIC = 'emotion_transitive';   // SemanticData.logic of the -아/어하다 grammar unit (재미있어하다: feelings seen from outside)
 
@@ -221,6 +222,13 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(sVerb)) candidateVerb = sVerb;
 				}
 				if (!vocabByKo.has(candidateVerb) && vocabByKo.has(siVerb)) candidateVerb = siVerb;
+				if (!vocabByKo.has(candidateVerb) && stem.length >= 2 && HC.ANALYZER_L_DROP_HONORIFIC_PREFIXES.some(x => rule.suffix.startsWith(x)) && d && d.initial === INITIAL_SILENT && d.medial === MEDIAL_EU && d.final === 0) {
+					// a consonant stem takes 으 before the honorific ~(으)시~ (앉으셨어요 -> 앉다); ㄷ-irregular stems show ㄹ there (물으셨어요 -> 묻다)
+					const base = stem.slice(0, -1), bd = decomposeHangul(base.slice(-1));
+					const dVerb = bd && bd.final === FINAL_L ? base.slice(0, -1) + setFinal(base.slice(-1), FINAL_D) + candidateVerb.slice(-1) : null;
+					if (dVerb && (vocabByKo.get(dVerb) || []).some(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular')) candidateVerb = dVerb;
+					else if (bd && bd.final !== 0 && vocabByKo.has(base + candidateVerb.slice(-1))) candidateVerb = base + candidateVerb.slice(-1);
+				}
 				if (stem.endsWith("라") && stem.length >= 2) {
 					const prevChar = stem.slice(-2, -1);
 					const pd = decomposeHangul(prevChar);

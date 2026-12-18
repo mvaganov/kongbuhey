@@ -532,6 +532,10 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(gids('회사에 대해 잘 알고 싶어요.').includes(2357) && gids('한국 문화에 대한 책을 읽어요.').includes(2357), '에 대해서 / 에 대한 (#2357)');
 	// chapter 13 (2026-12-19)
 	assert.ok(s3('통장부터 만드셔야 합니다.').includes('=만들다') && s3('언제 아셨어요?').includes('=알다') && s3('커피를 마셨어요.').includes('=마시다'), 'ㄹ-drop before the honorific ~(으)시~ (만드셔야: 만들다), but 마셨어요 stays 마시다');
+	// chapter 14 (2026-12-19)
+	assert.ok(s3('앉으셨어요.').includes('=앉다') && s3('길을 물으셨어요.').includes('=묻다') && s3('들으셨어요?').includes('=듣다'), 'consonant stem + 으 before ~(으)시~ (앉으셨어요: 앉다), ㄷ-irregular 물으셨어요: 묻다');
+	assert.ok(gids('잘 지내냐고 물었어요.').includes(1346) && s3('잘 지내냐고 물었어요.').includes('=지내다') && s3('어떻게 만드냐고 물었어요.').includes('=만들다') && s3('뭐냐고 했어요.').includes('=뭐'), '-냐고 (#1346) after a verb stem is the verb (지내다, ㄹ-drop 만들다); after a noun the copula');
+	assert.ok(s3('저녁을 사겠다고 했어요.').includes('=사다') && gids('저녁을 사겠다고 했어요.').includes(1347), '-겠다고 (#1347)');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

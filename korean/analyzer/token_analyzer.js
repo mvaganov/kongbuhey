@@ -263,7 +263,7 @@ function analyzeSingleToken(rawWord, prevWord = "", nextWord = "", sentenceConte
 		const stemUnits = vocabByKo.get(stem) || [];
 		const nounUnits = stemUnits.filter(u => u[DATA_SCHEMA.PartofSpeech] === K.NOUN || u[DATA_SCHEMA.PartofSpeech] === K.PRONOUN);
 		const nUnit = nounUnits.length > 0 ? nounUnits[0] : null;
-		if (nUnit || vocabByKo.has(stem)) {
+		if (nUnit) {   // a verb stem (지내냐고, 듣냐고) goes on to the verb rules
 			return {
 				surface: word,
 				category: "noun_copula_quotation",

@@ -2898,7 +2898,30 @@ const KR_EN_languageUnits = [
 	[2368, "신입생", "new student, freshman", "Noun", ["person", "education"], "", "", "class2131", 2, "", "", {"domain":"person","en":{"lit":"new-student","count":"c","nat":"new student"}}, ""],
 	[2369, "대학원생", "graduate student", "Noun", ["person", "education"], "", "", "class2131", 2, "", "", {"domain":"person","en":{"lit":"graduate-student","count":"c","nat":"graduate student"}}, ""],
 	[2370, "아이디", "user ID", "Noun", ["technology"], "", "", "class2131", 2, "", "", {"domain":"technology","en":{"lit":"user-ID","count":"c","nat":"user ID"}}, ""],
-	[2371, "스프", "soup base, seasoning packet", "Noun", ["food"], "", "", "class2131", 2, "", "", {"domain":"food","en":{"lit":"soup-base","count":"c","nat":"soup base"}}, ""]
+	[2371, "스프", "soup base, seasoning packet", "Noun", ["food"], "", "", "class2131", 2, "", "", {"domain":"food","en":{"lit":"soup-base","count":"c","nat":"soup base"}}, ""],
+	[2372, "훨씬", "much (more), by far", "Adverb", ["degree"], "", "", "class2141", 2, "", "", {"domain":"degree","en":{"lit":"by-far","nat":"by far"}}, ""],
+	[2373, "텐트", "tent", "Noun", ["object", "camping"], "", "", "class2141", 2, "", "", {"domain":"object","en":{"lit":"tent","count":"c"}}, ""],
+	[2374, "태국", "Thailand", "Noun", ["country", "place"], "", "", "class2141", 2, "", "", {"domain":"place","en":{"lit":"Thailand","count":"u"}}, ""],
+	[2375, "청소년", "teenager, adolescent", "Noun", ["person"], "", "", "class2141", 2, "", "", {"domain":"person","en":{"lit":"teenager","count":"c"}}, ""],
+	[2376, "졸업", "graduation", "Noun", ["event", "education"], "", "", "class2141", 2, "", "", {"domain":"event","en":{"lit":"graduation","count":"u"}}, ""],
+	[2377, "정원", "garden", "Noun", ["place"], "", "", "class2141", 2, "", "", {"domain":"place","en":{"lit":"garden","count":"c"}}, ""],
+	[2378, "정신", "mind, spirit", "Noun", ["abstract"], "", "", "class2141", 2, "", "", {"domain":"abstract","en":{"lit":"mind","count":"u"}}, ""],
+	[2379, "깜빡", "(forget) for a moment, absent-mindedly", "Adverb", ["manner"], "", "", "class2141", 2, "", "", {"domain":"manner","en":{"lit":"absent-mindedly","nat":"absent mindedly"}}, ""],
+	[2380, "깜빡하다", "to forget (for a moment)", "Action Verb", ["transitive_general"], "", "hada", "class2141", 2, "", "", {"domain":"action","en":{"lit":"forget","base":"forget","past":"forgot"}}, ""],
+	[2381, "정문", "main gate, main entrance", "Noun", ["place", "building"], "", "", "class2141", 2, "", "", {"domain":"place","en":{"lit":"main-gate","count":"c","nat":"main gate"}}, ""],
+	[2382, "위험하다", "to be dangerous", "Descriptive Verb", ["state"], "", "hada", "class2141", 2, "", "", {"domain":"state","en":{"lit":"dangerous","adj":"dangerous","copula":true}}, ""],
+	[2383, "야외", "outdoors", "Noun", ["place"], "", "", "class2141", 2, "", "", {"domain":"place","en":{"lit":"outdoors","count":"u"}}, ""],
+	[2384, "아이스크림", "ice cream", "Noun", ["food"], "", "", "class2141", 2, "", "", {"domain":"food","en":{"lit":"ice-cream","count":"c","nat":"ice cream"}}, ""],
+	[2385, "우편함", "mailbox", "Noun", ["object", "post"], "", "", "class2141", 2, "", "", {"domain":"object","en":{"lit":"mailbox","count":"c"}}, ""],
+	[2386, "설명서", "manual, instructions", "Noun", ["document"], "", "", "class2141", 2, "", "", {"domain":"document","en":{"lit":"manual","count":"c"}}, ""],
+	[2387, "보고서", "report (written)", "Noun", ["document"], "", "", "class2141", 2, "", "", {"domain":"document","en":{"lit":"report","count":"c"}}, ""],
+	[2388, "다리", "leg", "Noun", ["body"], "", "", "class2141", 2, "", "", {"domain":"body","en":{"lit":"leg","count":"c"}}, ""],
+	[2389, "환송회", "farewell party", "Noun", ["event"], "", "", "class2141", 2, "", "", {"domain":"event","en":{"lit":"farewell-party","count":"c","nat":"farewell party"}}, ""],
+	[2390, "그룹", "group", "Noun", ["organization"], "", "", "class2141", 2, "", "", {"domain":"organization","en":{"lit":"group","count":"c"}}, ""],
+	[2391, "인터뷰", "interview", "Noun", ["activity"], "", "", "class2141", 2, "", "", {"domain":"activity","en":{"lit":"interview","count":"c"}}, ""],
+	[2392, "기능", "function, feature", "Noun", ["abstract", "technology"], "", "", "class2141", 2, "", "", {"domain":"abstract","en":{"lit":"feature","count":"c"}}, ""],
+	[2393, "낮잠", "nap", "Noun", ["activity"], "", "", "class2141", 2, "", "", {"domain":"activity","en":{"lit":"nap","count":"c"}}, ""],
+	[2394, "재밌다", "to be fun (short for 재미있다)", "Descriptive Verb", ["state"], "", "regular", "class2141", 2, "", "", {"domain":"state","en":{"lit":"fun","adj":"fun","copula":true}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array
