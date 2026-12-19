@@ -26,10 +26,11 @@ const test = (name, fn) => {
 };
 
 /** A fresh game, played by batch policy; returns the runner (stats, log lines) and the sim. */
-function play({ seed = 3, cards = 30, days = 2, policy = 'mixed', quiz = 0.2 } = {}) {
+function play({ seed = 3, cards = 30, days = 2, policy = 'mixed', quiz = 0.2, study } = {}) {
 	const s = sim.createSim({ seed });
 	s.addCustomNames();
 	s.core.newGame(false);
+	if (study) { s.core.opts.study = study; s.core._groups = undefined; }   // pin the study set: the default (newest chapter) changes with every ingest
 	s.secPerCard = 20;
 	const api = sim.makeRunner(s, null);
 	const played = sim.runBatch(s, api, { cards, days, policy, quiz });
@@ -75,7 +76,7 @@ test('end state is a backup the app restores (fc2/store.js) and the sim reloads'
 });
 
 test('policies move the game the way their scores say', () => {
-	const good = play({ policy: 'correct', cards: 60 }), bad = play({ policy: 'wrong', cards: 60 });   // 40 was marginal: one seed established 0 after a data change (2026-12-04)
+	const good = play({ policy: 'correct', cards: 60, study: 'y2u10' }), bad = play({ policy: 'wrong', cards: 60, study: 'y2u10' });   // 40 was marginal: one seed established 0 after a data change (2026-12-04); pinned to y2u10 after chapter 17's grammar book made the newest group (the default) bigger (2026-12-19). Still seed-sensitive: seeds 5-7 establish 0
 	assert.ok(good.api.stats.established > 0, 'always-correct establishes units');
 	assert.strictEqual(bad.api.stats.established, 0, 'always-wrong establishes nothing');
 	assert.ok(good.s.core.g.xp + 1000 * good.s.core.g.level > bad.s.core.g.xp + 1000 * bad.s.core.g.level, 'correct out-levels wrong');

@@ -2992,7 +2992,15 @@ const KR_EN_languageUnits = [
 	[2462, "새벽", "dawn, early morning", "Noun", ["time"], "", "", "class2171", 2, "", "", {"domain":"time","en":{"lit":"dawn","count":"u"}}, ""],
 	[2463, "과학", "science", "Noun", ["education", "subject"], "", "", "class2171", 2, "", "", {"domain":"education","en":{"lit":"science","count":"u"}}, ""],
 	[2464, "이젠", "now (short for 이제는)", "Adverb", ["time"], "", "", "class2171", 2, "", "", {"domain":"time","en":{"lit":"now","nat":"now"}}, ""],
-	[2465, "남녀", "men and women", "Noun", ["person"], "", "", "class2171", 2, "", "", {"domain":"person","en":{"lit":"men-and-women","count":"u","nat":"men and women"}}, ""]
+	[2465, "남녀", "men and women", "Noun", ["person"], "", "", "class2171", 2, "", "", {"domain":"person","en":{"lit":"men-and-women","count":"u","nat":"men and women"}}, ""],
+	[2466, "제품", "product", "Noun", ["object"], "", "", "class2132", 2, "", "", {"domain":"object","en":{"lit":"product","count":"c"}}, ""],
+	[2467, "돌려주다", "to give back, return", "Action Verb", ["transitive_general"], "", "regular", "class2132", 2, "", "", {"domain":"action","en":{"lit":"give-back","base":"give back","past":"gave back"},"req":"object"}, ""],
+	[2468, "출근", "going to work", "Noun", ["activity", "work"], "", "", "class2132", 2, "", "", {"domain":"activity","en":{"lit":"commute","count":"u"}}, ""],
+	[2469, "휴가철", "vacation season", "Noun", ["time"], "", "", "class2132", 2, "", "", {"domain":"time","en":{"lit":"vacation-season","count":"u","nat":"vacation season"}}, ""],
+	[2470, "광고", "advertisement", "Noun", ["object", "media"], "", "", "class2132", 2, "", "", {"domain":"object","en":{"lit":"ad","count":"c"}}, ""],
+	[2471, "슬프다", "to be sad", "Descriptive Verb", ["state", "emotion"], "", "eu_irregular", "class2132", 2, "", "", {"domain":"state","en":{"lit":"sad","adj":"sad","copula":true}}, ""],
+	[2472, "한글", "Hangeul (Korean alphabet)", "Noun", ["language"], "", "", "class2132", 2, "", "", {"domain":"language","en":{"lit":"Hangeul","count":"u"}}, ""],
+	[2473, "국밥", "gukbap (soup with rice)", "Noun", ["food"], "", "", "class2132", 2, "", "", {"domain":"food","en":{"lit":"gukbap","count":"c"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array
