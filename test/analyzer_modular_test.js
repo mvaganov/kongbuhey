@@ -559,6 +559,8 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	}
 	// chapter 20 (2026-12-19)
 	assert.ok(gids('제가 청소를 할 테니까 쉬세요.').includes(1601) && s3('사람이 많을 테니까 평일에 가세요.').includes('=많다') && gids('지금은 자고 있을 테니까 내일 전화하세요.').includes(1601), '-을 테니까 (#1601) after an adnominal -을');
+	assert.ok(s3('감기가 나았어요.').includes('=낫다') && s3('감기가 다 나아요.').includes('=낫다') && s3('문제가 났어요.').includes('=나다') && s3('집을 지었어요.').includes('=짓다'), 'uncontracted 아/어 after an open ㅏ/ㅓ stem is ㅅ-irregular (나았어요: 낫다; 났어요 stays 나다)');
+	assert.ok(s3('길을 물으세요.').includes('=묻다') && s3('길을 물으면 돼요.').includes('=묻다') && s3('물건을 만드세요.').includes('=만들다'), 'ㄹ + linking 으 is ㄷ-irregular (물으세요: 묻다); a real ㄹ stem drops ㄹ (만드세요)');
 	assert.ok(s3('오늘은 실내에만 있어야겠어요.').includes('실내에만=실내') && s3('저녁부터는 비가 내리겠습니다.').includes('저녁부터는=저녁'), 'stacked particles 에만, 부터는');
 });
 

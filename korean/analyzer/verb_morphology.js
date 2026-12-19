@@ -20,7 +20,7 @@ const { conjugateAoStem } = (typeof require !== 'undefined') ? require('../core/
 
 const FINAL_SS = 20;                          // jamo index of the final ㅆ: -았/었- fused onto a 아/어 form (배워 -> 배웠)
 const FINAL_N = 4, FINAL_L = 8, FINAL_D = 7, FINAL_H = 27, FINAL_S = 19;   // jamo indexes of the finals ㄴ, ㄹ, ㄷ, ㅎ and ㅅ
-const INITIAL_SILENT = 11, MEDIAL_EU = 18;   // jamo indexes of the initial ㅇ and the vowel ㅡ (the syllable 으)
+const INITIAL_SILENT = 11, MEDIAL_EU = 18, MEDIAL_A = 0, MEDIAL_EO = 4;   // jamo indexes of the initial ㅇ and the vowel ㅡ (the syllable 으)
 const INCHOATIVE_LOGIC = 'change_of_state';   // SemanticData.logic of the -아/어지다 grammar unit
 const EOHADA_LOGIC = 'emotion_transitive';   // SemanticData.logic of the -아/어하다 grammar unit (재미있어하다: feelings seen from outside)
 
@@ -223,11 +223,18 @@ function matchVerbSuffixRules(word, prevWord = "", nextWord = "", index, evaluat
 					const sIrregular = (vocabByKo.get(sVerb) || []).some(u => (u[DATA_SCHEMA.Conjugation] || '') === K.S_IRREGULAR);
 					// before 으 an open stem cannot be regular (나으면 is 낫다, not 나다; 부으세요 is 붓다, not ㄹ-drop 불다)
 					if (sd0 && sd0.initial === INITIAL_SILENT && sd0.medial === MEDIAL_EU && sIrregular) candidateVerb = sVerb;
+					// a regular open stem in ㅏ/ㅓ must contract (나다 -> 났어요, 나요), so an uncontracted 아/어 after it (나았어요, 나아요) is ㅅ-irregular 낫다
+					if (sIrregular && sd0 && sd0.initial === INITIAL_SILENT && sd0.medial === d.medial && (d.medial === MEDIAL_A || d.medial === MEDIAL_EO)) candidateVerb = sVerb;
 					if (!vocabByKo.has(candidateVerb) && vocabByKo.has(sVerb)) candidateVerb = sVerb;
 				}
+				if (sd0 && sd0.initial === INITIAL_SILENT && sd0.medial === MEDIAL_EU && d && d.final === FINAL_L) {
+					// a ㄹ stem never takes the linking 으 (물다 -> 무세요), so ㄹ + 으 (물으세요, 물으면) is a ㄷ-irregular stem (묻다)
+					const dVerb = stem.slice(0, -1) + setFinal(stem.slice(-1), FINAL_D) + candidateVerb.slice(-1);
+					if ((vocabByKo.get(dVerb) || []).some(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular')) candidateVerb = dVerb;
+				}
 				if (!vocabByKo.has(candidateVerb) && vocabByKo.has(siVerb)) candidateVerb = siVerb;
-				if (!vocabByKo.has(candidateVerb) && stem.length >= 2 && HC.ANALYZER_L_DROP_HONORIFIC_PREFIXES.some(x => rule.suffix.startsWith(x)) && d && d.initial === INITIAL_SILENT && d.medial === MEDIAL_EU && d.final === 0) {
-					// a consonant stem takes 으 before the honorific ~(으)시~ (앉으셨어요 -> 앉다); ㄷ-irregular stems show ㄹ there (물으셨어요 -> 묻다)
+				if (!vocabByKo.has(candidateVerb) && stem.length >= 2 && d && d.initial === INITIAL_SILENT && d.medial === MEDIAL_EU && d.final === 0) {
+					// a consonant stem takes the linking 으 before ~(으)시~, ~(으)세요, ~(으)면... (앉으셨어요 -> 앉다); ㄷ-irregular stems show ㄹ there (물으셨어요, 물으세요 -> 묻다)
 					const base = stem.slice(0, -1), bd = decomposeHangul(base.slice(-1));
 					const dVerb = bd && bd.final === FINAL_L ? base.slice(0, -1) + setFinal(base.slice(-1), FINAL_D) + candidateVerb.slice(-1) : null;
 					if (dVerb && (vocabByKo.get(dVerb) || []).some(u => (u[DATA_SCHEMA.Conjugation] || '') === 'd_irregular')) candidateVerb = dVerb;
