@@ -2080,7 +2080,11 @@ const KR_EN_languageUnits = [
 	[1598, "하지만", "but, however", ADV, [K.ADVERB, "adverb_discourse", DISCOURSE, "contrast"], "but, however", "", "class2202", 2, "", "", {"domain":"discourse","adverb_type":"discourse","position":"sentence_initial","en":{"lit":"but","nat":"but"}}, ""],
 	[1599, "햇빛", "sunlight, sunshine", N, [NATURE, WEATHER, "light"], "sunlight, sunshine", "", "class2202", 3, "", "", {"domain":"weather","en":{"lit":"sunlight","nat":"sunlight","count":"u"}}, ""],
 	[1600, "환기", "ventilation, airing out", N, ["housework", HEALTH, "hygiene"], "ventilation, airing out (rooms)", "", "class2202", 4, "", "", {"domain":"housework","en":{"lit":"ventilation","nat":"ventilation","count":"c"}}, ""],
-	[1601, "-을 테니까", "connective particle giving intent or assumption as reason (\"because it will be\", \"because I will...\")", G, [K.GRAMMAR, K.CONNECTIVE, "intent", "assumption", "cause", K.FUTURE, "temporal_future"], "because I will / because it will be (intent/assumption reason)", ["{VP_AVst}으/ㄹ 테니까 {Clause}", "{VP_DVst}으/ㄹ 테니까 {Clause}", "{Adv} {VP_AVst}으/ㄹ 테니까 {Clause}"], "class2202", 4, FLEXIBLE, "", {"domain":"aspect","logic":"intent_assumption_reason","tense":"future","en":{"kind":"connective","lit":"-since-will","frame":"Since {C1}, {C2}"}}, ""],
+	[1601, "-을 테니까", "connective particle giving intent or assumption as reason (\"because it will be\", \"because I will...\")", G, [K.GRAMMAR, K.CONNECTIVE, "intent", "assumption", "cause", K.FUTURE, "temporal_future"], "because I will / because it will be (intent/assumption reason)", ["{VP_AVst}으/ㄹ 테니까 {Clause}", "{VP_DVst}으/ㄹ 테니까 {Clause}", "{Adv} {VP_AVst}으/ㄹ 테니까 {Clause}"], "class2202", 4, FLEXIBLE, "", {"domain":"aspect","logic":"intent_assumption_reason","tense":"future","en":{"kind":"connective","lit":"-since-will","frame":"Since {C1}, {C2}"}},
+		({ cleanW2, isAdnominalL }) => (isAdnominalL && cleanW2 === '테니까')
+			? { span: 2, isAdnominalL: true, pattern: '-(으)ㄹ 테니까 (since I will / since it will be)', grammar: [{ text: '-을 테니까', pos: 'Grammar Pattern', unitId: 1601 }] }
+			: null
+	],
 	[1602, "접속사", "grammatical term for conjunctions (connecting words like 그래도, 그러나, 그러면, 하지만, 왜냐하면)", N, ["linguistics", K.GRAMMAR, CONCEPT, ABSTRACT], "conjunction (grammatical part of speech)", "", "class2202", 5, "", "", {"domain":"linguistics","en":{"lit":"grammatical-term-for-conjunctions","nat":"grammatical term for conjunctions","count":"c"}}, ""],
 	[1603, "독일", "Germany", N, [K.COUNTRY, PLACE, "geography", PROPER_NOUN], "Germany (country in Europe)", "", "studytext12", 2, UNIVERSAL, "", {"domain":"location","en":{"lit":"Germany","nat":"Germany","count":"p"}}, ""],
 	[1604, "영어학", "English linguistics, English studies", N, ["education", "linguistics", "academic_field", ABSTRACT], "academic discipline of English linguistics", "", "studytext12", 2, UNIVERSAL, "", {"domain":"education","en":{"lit":"English-linguistics","nat":"English linguistics","count":"c"}}, ""],
@@ -3039,7 +3043,27 @@ const KR_EN_languageUnits = [
 	[2509, "경험하다", "to experience", "Action Verb", ["transitive_general", "life_experience"], "", "hada", "class2191", 2, "", "", {"domain":"action","en":{"lit":"experience","base":"experience","past":"experienced"}}, ""],
 	[2510, "결정되다", "to be decided", "Action Verb", ["intransitive_general", "decision_passive"], "", "regular", "class2191", 2, "", "", {"domain":"action","en":{"lit":"be-decided","base":"be decided","past":"was decided"}}, ""],
 	[2511, "박", "night (of a stay)", "Noun", ["lodging_counter"], "", "", "class2191", 2, "", "", {"domain":"quantity","counter":true,"en":{"lit":"-night(박)","nat":"night","count":"counter"},"numType":"sino"}, ""],
-	[2512, "민박", "guesthouse stay", "Noun", ["lodging_type", "homestay"], "", "", "class2192", 2, "", "", {"domain":"place","en":{"lit":"guesthouse","count":"c"}}, ""]
+	[2512, "민박", "guesthouse stay", "Noun", ["lodging_type", "homestay"], "", "", "class2192", 2, "", "", {"domain":"place","en":{"lit":"guesthouse","count":"c"}}, ""],
+	[2513, "목도리", "scarf", "Noun", ["clothing", "neckwear"], "", "", "class2201", 2, "", "", {"domain":"clothing","en":{"lit":"scarf","count":"c"}}, ""],
+	[2514, "비구름", "rain cloud", "Noun", ["weather", "rain_cloud"], "", "", "class2201", 2, "", "", {"domain":"weather","en":{"lit":"rain-cloud","count":"c","nat":"rain cloud"}}, ""],
+	[2515, "계속되다", "to continue", "Action Verb", ["intransitive_general", "continuation"], "", "regular", "class2201", 2, "", "", {"domain":"action","en":{"lit":"continue","base":"continue","past":"continued"}}, ""],
+	[2516, "나들이", "outing", "Noun", ["activity", "outing"], "", "", "class2201", 2, "", "", {"domain":"activity","en":{"lit":"outing","count":"c"}}, ""],
+	[2517, "여의도공원", "Yeouido Park", "Noun", ["place", "named_park"], "", "", "class2201", 2, "", "", {"domain":"place","en":{"lit":"Yeouido-Park","count":"p","nat":"Yeouido Park"}}, ""],
+	[2518, "짜증", "irritation", "Noun", ["emotion", "irritation"], "", "", "class2201", 2, "", "", {"domain":"emotion","en":{"lit":"irritation","count":"u"}}, ""],
+	[2519, "청정기", "purifier", "Noun", ["appliance", "air_purifier"], "", "", "class2201", 2, "", "", {"domain":"object","en":{"lit":"purifier","count":"c"}}, ""],
+	[2520, "싱가포르", "Singapore", "Noun", ["place", "foreign_city"], "", "", "class2201", 2, "", "", {"domain":"place","en":{"lit":"Singapore","count":"p"}}, ""],
+	[2521, "워터파크", "water park", "Noun", ["place", "water_park"], "", "", "class2201", 2, "", "", {"domain":"place","en":{"lit":"water-park","count":"c","nat":"water park"}}, ""],
+	[2522, "물놀이", "playing in the water", "Noun", ["activity", "water_play"], "", "", "class2201", 2, "", "", {"domain":"activity","en":{"lit":"playing-in-the-water","count":"u","nat":"playing in the water"}}, ""],
+	[2523, "얘기하다", "to talk", "Action Verb", ["intransitive_general", "conversation_casual"], "", "hada", "class2201", 2, "", "", {"domain":"action","en":{"lit":"talk","base":"talk","past":"talked"}}, ""],
+	[2524, "차이", "difference", "Noun", ["abstract", "difference"], "", "", "class2201", 2, "", "", {"domain":"abstract","en":{"lit":"difference","count":"c"}}, ""],
+	[2525, "첫눈", "first snow", "Noun", ["weather", "first_snow"], "", "", "class2201", 2, "", "", {"domain":"weather","en":{"lit":"first-snow","count":"u","nat":"first snow"}}, ""],
+	[2526, "출근길", "commute to work", "Noun", ["travel_route", "commute"], "", "", "class2201", 2, "", "", {"domain":"activity","en":{"lit":"commute","count":"c"}}, ""],
+	[2527, "겉옷", "outerwear", "Noun", ["clothing", "outerwear"], "", "", "class2201", 2, "", "", {"domain":"clothing","en":{"lit":"outerwear","count":"u"}}, ""],
+	[2528, "바뀌다", "to change", "Action Verb", ["intransitive_general", "change_state"], "", "regular", "class2201", 2, "", "", {"domain":"action","en":{"lit":"change","base":"change","past":"changed"}}, ""],
+	[2529, "떨어지다", "to fall, drop", "Action Verb", ["intransitive_general", "falling"], "", "regular", "class2201", 2, "", "", {"domain":"action","en":{"lit":"drop","base":"drop","past":"dropped"}}, ""],
+	[2530, "불국사", "Bulguksa Temple", "Noun", ["place", "temple_site"], "", "", "class2201", 2, "", "", {"domain":"place","en":{"lit":"Bulguksa-Temple","count":"p","nat":"Bulguksa Temple"}}, ""],
+	[2531, "석굴암", "Seokguram Grotto", "Noun", ["place", "temple_site"], "", "", "class2201", 2, "", "", {"domain":"place","en":{"lit":"Seokguram-Grotto","count":"p","nat":"Seokguram Grotto"}}, ""],
+	[2532, "평년", "an average year", "Noun", ["time", "normal_year"], "", "", "class2201", 2, "", "", {"domain":"time","en":{"lit":"average-year","count":"u","nat":"average year"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

@@ -557,6 +557,9 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 		assert.ok(tpl('저는 공부한 뒤에 잤어요.') && tpl('인터넷에서 검색한 뒤에 예약했어요.'), 'a transitive verb before 뒤 in -은 뒤에 (after doing) is a valid template (뒤 is after_clause)');
 		assert.ok(tpl('저는 2박 3일 있었어요.'), 'the counter 박 (nights of a stay) is a unit');
 	}
+	// chapter 20 (2026-12-19)
+	assert.ok(gids('제가 청소를 할 테니까 쉬세요.').includes(1601) && s3('사람이 많을 테니까 평일에 가세요.').includes('=많다') && gids('지금은 자고 있을 테니까 내일 전화하세요.').includes(1601), '-을 테니까 (#1601) after an adnominal -을');
+	assert.ok(s3('오늘은 실내에만 있어야겠어요.').includes('실내에만=실내') && s3('저녁부터는 비가 내리겠습니다.').includes('저녁부터는=저녁'), 'stacked particles 에만, 부터는');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

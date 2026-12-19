@@ -257,6 +257,8 @@ const HANGUL_CONSTANTS = Object.freeze({
 		{ text: "에서도", ids: [199, 366], desc: "에서 + 도 (Location additive)", isCompound: true },
 		{ text: "에서만", ids: [199, 1402], desc: "에서 + 만 (Location only)", isCompound: true },
 		{ text: "에라도", ids: [132, 1453], desc: "에 + (이)라도 (Location, at least)", isCompound: true },
+		{ text: "에만", ids: [132, 1402], desc: "에 + 만 (Location only)", isCompound: true },
+		{ text: "부터는", ids: [1312, 36], desc: "부터 + 은/는 (From, as for)", isCompound: true },
 		{ text: "으로만", ids: [1240, 1402], desc: "(으)로 + 만 (Means/direction only)", isCompound: true, batchimReq: "consonant_not_l" },
 		{ text: "로만", ids: [1240, 1402], desc: "(으)로 + 만 (Means/direction only)", isCompound: true, batchimReq: "vowel_or_l" },
 		{ text: "으로도", ids: [1240, 366], desc: "(으)로 + 도 (Means/direction also)", isCompound: true, batchimReq: "consonant_not_l" },
