@@ -3000,7 +3000,27 @@ const KR_EN_languageUnits = [
 	[2470, "광고", "advertisement", "Noun", ["object", "media"], "", "", "class2132", 2, "", "", {"domain":"object","en":{"lit":"ad","count":"c"}}, ""],
 	[2471, "슬프다", "to be sad", "Descriptive Verb", ["state", "emotion"], "", "eu_irregular", "class2132", 2, "", "", {"domain":"state","en":{"lit":"sad","adj":"sad","copula":true}}, ""],
 	[2472, "한글", "Hangeul (Korean alphabet)", "Noun", ["language"], "", "", "class2132", 2, "", "", {"domain":"language","en":{"lit":"Hangeul","count":"u"}}, ""],
-	[2473, "국밥", "gukbap (soup with rice)", "Noun", ["food"], "", "", "class2132", 2, "", "", {"domain":"food","en":{"lit":"gukbap","count":"c"}}, ""]
+	[2473, "국밥", "gukbap (soup with rice)", "Noun", ["food"], "", "", "class2132", 2, "", "", {"domain":"food","en":{"lit":"gukbap","count":"c"}}, ""],
+	[2474, "입학", "entrance (to a school)", "Noun", ["event", "education"], "", "", "class2181", 2, "", "", {"domain":"event","en":{"lit":"admission","count":"u"}}, ""],
+	[2475, "실력", "skill, ability", "Noun", ["abstract"], "", "", "class2181", 2, "", "", {"domain":"abstract","en":{"lit":"skill","count":"u"}}, ""],
+	[2476, "부장님", "department head (honorific)", "Noun", ["person", "work"], "", "", "class2181", 2, "", "", {"domain":"person","en":{"lit":"manager","count":"c"}}, ""],
+	[2477, "인턴", "intern, internship", "Noun", ["person", "work"], "", "", "class2181", 2, "", "", {"domain":"person","en":{"lit":"intern","count":"c"}}, ""],
+	[2478, "외식", "eating out", "Noun", ["activity", "dining"], "", "", "class2181", 2, "", "", {"domain":"activity","en":{"lit":"eating-out","count":"u","nat":"eating out"}}, ""],
+	[2479, "여수", "Yeosu (city)", "Noun", ["place", "city"], "", "", "class2181", 2, "", "", {"domain":"place","en":{"lit":"Yeosu","count":"u"}}, ""],
+	[2480, "새롭다", "to be new", "Descriptive Verb", ["state"], "", "b_irregular", "class2181", 2, "", "", {"domain":"state","en":{"lit":"new","adj":"new","copula":true}}, ""],
+	[2481, "하나하나", "one by one", "Adverb", ["manner"], "", "", "class2181", 2, "", "", {"domain":"manner","en":{"lit":"one-by-one","nat":"one by one"}}, ""],
+	[2482, "신혼여행", "honeymoon", "Noun", ["event", "travel"], "", "", "class2181", 2, "", "", {"domain":"event","en":{"lit":"honeymoon","count":"c"}}, ""],
+	[2483, "사이트", "website", "Noun", ["technology"], "", "", "class2181", 2, "", "", {"domain":"technology","en":{"lit":"website","count":"c"}}, ""],
+	[2484, "관계", "relationship, relation", "Noun", ["abstract"], "", "", "class2181", 2, "", "", {"domain":"abstract","en":{"lit":"relationship","count":"c"}}, ""],
+	[2485, "똑같다", "to be exactly the same", "Descriptive Verb", ["state", "comparison"], "", "regular", "class2181", 2, "", "", {"domain":"state","en":{"lit":"same","adj":"same","copula":true}}, ""],
+	[2486, "케이티엑스", "KTX (express train)", "Noun", ["transport"], "", "", "class2181", 2, "", "", {"domain":"transport","en":{"lit":"KTX","count":"u"}}, ""],
+	[2487, "순서대로", "in order", "Adverb", ["manner"], "", "", "class2181", 2, "", "", {"domain":"manner","en":{"lit":"in-order","nat":"in order"}}, ""],
+	[2488, "계획대로", "as planned", "Adverb", ["manner"], "", "", "class2181", 2, "", "", {"domain":"manner","en":{"lit":"as-planned","nat":"as planned"}}, ""],
+	[2489, "게으르다", "to be lazy", "Descriptive Verb", ["state"], "", "reu_irregular", "class2181", 2, "", "", {"domain":"state","en":{"lit":"lazy","adj":"lazy","copula":true}}, ""],
+	[2490, "도전하다", "to challenge, attempt", "Action Verb", ["intransitive_general"], "", "hada", "class2181", 2, "", "", {"domain":"action","en":{"lit":"challenge","base":"try","past":"tried"}}, ""],
+	[2491, "유학하다", "to study abroad", "Action Verb", ["intransitive_general", "education"], "", "hada", "class2181", 2, "", "", {"domain":"action","en":{"lit":"study-abroad","base":"study abroad","past":"studied abroad"}}, ""],
+	[2492, "사업", "business", "Noun", ["abstract", "work"], "", "", "class2181", 2, "", "", {"domain":"abstract","en":{"lit":"business","count":"c"}}, ""],
+	[2493, "증권사", "securities company", "Noun", ["place", "work"], "", "", "class2181", 2, "", "", {"domain":"place","en":{"lit":"securities-firm","count":"c","nat":"securities firm"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

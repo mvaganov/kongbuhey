@@ -26,7 +26,7 @@ const HANGUL_CONSTANTS = Object.freeze({
 	// The auxiliary of -아/어지다: its forms right after a 아/어 form (더워 + 졌어요, 익숙해 + 지지) mark the -어지다 grammar. Mechanics.
 	ANALYZER_INCHOATIVE_AUXILIARY: '지다',
 	// Endings before which an ㄹ-final stem drops its ㄹ (파는데, 파니까, 파나요 <- 팔다; 만드세요 <- 만들다): PARTS anywhere in the suffix, SUFFIXES whole
-	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요', '냐고']),
+	ANALYZER_L_DROP_SUFFIX_PARTS: Object.freeze(['세요', '는데', '니까', '나요', '냐고', '네요']),
 	ANALYZER_L_DROP_SUFFIXES: Object.freeze(['면']),
 	// an ending that starts with the honorific ~(으)시~ also drops ㄹ (만들다 -> 만드셨어요/만드셔야, 알다 -> 아셨어요)
 	ANALYZER_L_DROP_HONORIFIC_PREFIXES: Object.freeze(['시', '셔', '셨', '십']),
@@ -311,6 +311,9 @@ const HANGUL_CONSTANTS = Object.freeze({
 		{ text: "만큼", ids: [1469], desc: "만큼 (Extent / Degree delimiter)" },
 		{ text: "처럼", ids: [2201], desc: "처럼 (Like / As, similarity)" },
 		{ text: "밖에", ids: [1522], desc: "밖에 (Restriction / Only with negative verb)" },
+		{ text: "에게든지", ids: [618, 1507], desc: "에게 + (이)든지 (Dative, whoever)", isCompound: true },
+		{ text: "이든지", ids: [1507], desc: "(이)든지 (Whichever / Whatever)", batchimReq: true },
+		{ text: "든지", ids: [1507], desc: "(이)든지 (Whichever / Whatever)", batchimReq: false },
 		{ text: "에게서", ids: [1706], desc: "에게서 (Ablative / From person formal)" },
 		{ text: "한테서", ids: [1707], desc: "한테서 (Ablative / From person informal)" },
 		{ text: "쯤", ids: [653], desc: "쯤 (Approximation particle)" },

@@ -545,6 +545,10 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(s3('편의점에라도 가 보세요.').includes('=편의점'), 'stacked particle 에라도');
 	// chapter 17 (2026-12-19)
 	assert.ok(s3('할머니께서 키우시던 강아지예요.').includes('=키우다') && gids('할머니께서 키우시던 강아지예요.').includes(1490), 'honorific + -던 (키우시던: 키우다, #678 + #1490)');
+	// chapter 18 (2026-12-19)
+	assert.ok(gids('존 씨가 책을 읽던데요.').includes(1506) && s3('수업이 벌써 끝났던데요.').includes('=끝나다') && s3('식당에 있던데.').includes('=있다'), '-던데요 / -던데 (#1506), past 끝났던데요');
+	assert.ok(s3('무슨 음식이든지 잘 먹어요.').includes('음식이든지=음식') && s3('어디든지 갈 수 있어요.').includes('어디든지=어디'), '(이)든지 (#1507) after a noun');
+	assert.ok(s3('생각보다 힘드네요.').includes('=힘들다') && s3('잘 만드네요.').includes('=만들다'), 'ㄹ-drop before -네요');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {
