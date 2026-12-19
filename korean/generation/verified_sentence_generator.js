@@ -2322,7 +2322,8 @@ function validateVerifiedSentence(ast, realized, slotChoices) {
 					const headKo = headNoun ? (headNoun[DATA_SCHEMA.Korean] || "") : "";
 					if (!headNoun) continue;
 
-					if (_hasTag(headNoun, K.POSITION) && _hasTag(modVerb, "transitive", K.TRANSITIVE_GENERAL)) {
+					// A position noun flagged after_clause ("behind" used as "after doing") heads a whole clause, not a place.
+					if (_hasTag(headNoun, K.POSITION) && _hasTag(modVerb, "transitive", K.TRANSITIVE_GENERAL) && !parseSemanticData(headNoun).after_clause) {
 						errors.push({
 							code: "INVALID_ADNOMINAL_POSITION_MODIFICATION",
 							message: `Transitive verb '${modKo}' cannot adnominally modify relational position noun '${headKo}' in: "${realized.ko}"`

@@ -549,6 +549,14 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	assert.ok(gids('존 씨가 책을 읽던데요.').includes(1506) && s3('수업이 벌써 끝났던데요.').includes('=끝나다') && s3('식당에 있던데.').includes('=있다'), '-던데요 / -던데 (#1506), past 끝났던데요');
 	assert.ok(s3('무슨 음식이든지 잘 먹어요.').includes('음식이든지=음식') && s3('어디든지 갈 수 있어요.').includes('어디든지=어디'), '(이)든지 (#1507) after a noun');
 	assert.ok(s3('생각보다 힘드네요.').includes('=힘들다') && s3('잘 만드네요.').includes('=만들다'), 'ㄹ-drop before -네요');
+	// chapter 19 (2026-12-19)
+	assert.ok(s3('방 두 개 예약하셨네요.').includes('=예약하다') && gids('방 두 개 예약하셨네요.').includes(839), 'honorific past + -네요 (예약하셨네요)');
+	{
+		const vg = require('../korean/generation/verified_sentence_generator.js');
+		const tpl = s => vg.extractVerifiedSentenceTemplate(analyzer.analyzeSentence(s, 1, analyzer.getIndex()), 'zz', null, 1);
+		assert.ok(tpl('저는 공부한 뒤에 잤어요.') && tpl('인터넷에서 검색한 뒤에 예약했어요.'), 'a transitive verb before 뒤 in -은 뒤에 (after doing) is a valid template (뒤 is after_clause)');
+		assert.ok(tpl('저는 2박 3일 있었어요.'), 'the counter 박 (nights of a stay) is a unit');
+	}
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

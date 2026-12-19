@@ -378,7 +378,7 @@ const KR_EN_languageUnits = [
 	[102, "학생회관", "student union", N, [PLACE, FACILITY, SINOROOT], "", "", SUOBI03, 2, "", "", {"domain":"place","en":{"lit":"student-union","nat":"student union","count":"c"},"venue_allowed_verbs":["식사하다","만나다","이야기하다","쉬다","공부하다","가다","오다","기다리다","있다"]}, ""],
 	[103, "기숙사", "dormitory", N, [PLACE, FACILITY, SINOROOT], "", "", SUOBI03, 2, "", "", {"domain":"place","en":{"lit":"dormitory","nat":"dormitory","count":"c"}}, ""],
 	[104, "꽃", "flower", N, [OBJECT, "plant", NATURE, "flower"], "", "", SUOBI03, 1, "", "", {"domain":"object","en":{"lit":"flower","nat":"flower","count":"c"}}, ""],
-	[105, "뒤", "behind", N, [K.POSITION], "", "", SUOBI03, 1, "", "", {"domain":"position","en":{"lit":"behind","nat":"behind","count":"c"}}, ""],
+	[105, "뒤", "behind", N, [K.POSITION], "", "", SUOBI03, 1, "", "", {"domain":"position","after_clause":true,"en":{"lit":"behind","nat":"behind","count":"c"}}, ""],
 	[106, "밖", "outside", N, [K.POSITION], "", "", SUOBI03, 1, "", "", {"domain":"position","en":{"lit":"outside","nat":"outside","count":"c"}}, ""],
 	[107, "사무실", "office", N, [PLACE, FACILITY, K.ROOM, SINOROOT], "", "", SUOBI03, 2, "", "", {"domain":"place","en":{"lit":"office","nat":"office","count":"c"}}, ""],
 	[108, "서점", "bookstore", N, [PLACE, FACILITY, "shop", SINOROOT, K.INANIMATE_INSTITUTION], "", "", SUOBI03, 2, "", "", {"domain":"place","en":{"lit":"bookstore","nat":"bookstore","count":"c"},"venue_allowed_verbs":["사다","고르다","읽다","찾다","구경하다","가다","오다","들어가다","만나다","있다"]}, ""],
@@ -3020,7 +3020,26 @@ const KR_EN_languageUnits = [
 	[2490, "도전하다", "to challenge, attempt", "Action Verb", ["intransitive_general"], "", "hada", "class2181", 2, "", "", {"domain":"action","en":{"lit":"challenge","base":"try","past":"tried"}}, ""],
 	[2491, "유학하다", "to study abroad", "Action Verb", ["intransitive_general", "education"], "", "hada", "class2181", 2, "", "", {"domain":"action","en":{"lit":"study-abroad","base":"study abroad","past":"studied abroad"}}, ""],
 	[2492, "사업", "business", "Noun", ["abstract", "work"], "", "", "class2181", 2, "", "", {"domain":"abstract","en":{"lit":"business","count":"c"}}, ""],
-	[2493, "증권사", "securities company", "Noun", ["place", "work"], "", "", "class2181", 2, "", "", {"domain":"place","en":{"lit":"securities-firm","count":"c","nat":"securities firm"}}, ""]
+	[2493, "증권사", "securities company", "Noun", ["place", "work"], "", "", "class2181", 2, "", "", {"domain":"place","en":{"lit":"securities-firm","count":"c","nat":"securities firm"}}, ""],
+	[2494, "숙박", "lodging", "Noun", ["lodging_stay", "travel_service"], "", "", "class2191", 2, "", "", {"domain":"travel","en":{"lit":"lodging","count":"u"}}, ""],
+	[2495, "관광", "sightseeing", "Noun", ["activity", "sightseeing_activity"], "", "", "class2191", 2, "", "", {"domain":"activity","en":{"lit":"sightseeing","count":"u"}}, ""],
+	[2496, "유적지", "historic site", "Noun", ["place", "historic_site"], "", "", "class2191", 2, "", "", {"domain":"place","en":{"lit":"historic-site","count":"c","nat":"historic site"}}, ""],
+	[2497, "한옥", "hanok", "Noun", ["building", "traditional_house"], "", "", "class2191", 2, "", "", {"domain":"place","en":{"lit":"hanok","count":"c"}}, ""],
+	[2498, "마을", "village", "Noun", ["place", "village"], "", "", "class2191", 2, "", "", {"domain":"place","en":{"lit":"village","count":"c"}}, ""],
+	[2499, "고객님", "customer", "Noun", ["person", "customer"], "", "", "class2191", 2, "", "", {"domain":"person","en":{"lit":"customer","count":"c"}}, ""],
+	[2500, "제주", "Jeju", "Noun", ["place", "island_region"], "", "", "class2191", 2, "", "", {"domain":"place","en":{"lit":"Jeju","count":"p"}}, ""],
+	[2501, "아기", "baby", "Noun", ["person", "baby"], "", "", "class2191", 2, "", "", {"domain":"person","en":{"lit":"baby","count":"c"}}, ""],
+	[2502, "파리", "Paris", "Noun", ["place", "foreign_city"], "", "", "class2191", 2, "", "", {"domain":"place","en":{"lit":"Paris","count":"p"}}, ""],
+	[2503, "시드니", "Sydney", "Noun", ["place", "foreign_city"], "", "", "class2191", 2, "", "", {"domain":"place","en":{"lit":"Sydney","count":"p"}}, ""],
+	[2504, "나무", "tree", "Noun", ["plant", "tree"], "", "", "class2191", 2, "", "", {"domain":"nature","en":{"lit":"tree","count":"c"}}, ""],
+	[2505, "먹을거리", "things to eat", "Noun", ["food_variety", "travel_food"], "", "", "class2191", 2, "", "", {"domain":"food","en":{"lit":"things-to-eat","count":"p","nat":"things to eat"}}, ""],
+	[2506, "마술", "magic trick", "Noun", ["entertainment", "magic_show"], "", "", "class2191", 2, "", "", {"domain":"entertainment","en":{"lit":"magic-trick","count":"c","nat":"magic trick"}}, ""],
+	[2507, "부족하다", "to be insufficient", "Descriptive Verb", ["state", "insufficient"], "", "hada", "class2191", 2, "", "", {"domain":"state","en":{"lit":"insufficient","adj":"insufficient","copula":true}}, ""],
+	[2508, "추천하다", "to recommend", "Action Verb", ["transitive_general", "recommendation"], "", "hada", "class2191", 2, "", "", {"domain":"action","en":{"lit":"recommend","base":"recommend","past":"recommended"}}, ""],
+	[2509, "경험하다", "to experience", "Action Verb", ["transitive_general", "life_experience"], "", "hada", "class2191", 2, "", "", {"domain":"action","en":{"lit":"experience","base":"experience","past":"experienced"}}, ""],
+	[2510, "결정되다", "to be decided", "Action Verb", ["intransitive_general", "decision_passive"], "", "regular", "class2191", 2, "", "", {"domain":"action","en":{"lit":"be-decided","base":"be decided","past":"was decided"}}, ""],
+	[2511, "박", "night (of a stay)", "Noun", ["lodging_counter"], "", "", "class2191", 2, "", "", {"domain":"quantity","counter":true,"en":{"lit":"-night(박)","nat":"night","count":"counter"},"numType":"sino"}, ""],
+	[2512, "민박", "guesthouse stay", "Noun", ["lodging_type", "homestay"], "", "", "class2192", 2, "", "", {"domain":"place","en":{"lit":"guesthouse","count":"c"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array
