@@ -2969,7 +2969,30 @@ const KR_EN_languageUnits = [
 	[2439, "검사", "test, examination", "Noun", ["health", "medical"], "", "", "class2161", 2, "", "", {"domain":"health","en":{"lit":"test","count":"c"}}, ""],
 	[2440, "어린이", "child", "Noun", ["person"], "", "", "class2161", 2, "", "", {"domain":"person","en":{"lit":"child","count":"c"}}, ""],
 	[2441, "흘리다", "to shed, spill, drip", "Action Verb", ["transitive_general"], "", "regular", "class2161", 2, "", "", {"domain":"action","en":{"lit":"shed","base":"shed","past":"shed"}}, ""],
-	[2442, "차다", "to be cold (to the touch)", "Descriptive Verb", ["state", "temperature"], "", "regular", "class2161", 2, "", "", {"domain":"state","en":{"lit":"cold","adj":"cold","copula":true}}, ""]
+	[2442, "차다", "to be cold (to the touch)", "Descriptive Verb", ["state", "temperature"], "", "regular", "class2161", 2, "", "", {"domain":"state","en":{"lit":"cold","adj":"cold","copula":true}}, ""],
+	[2443, "조깅", "jogging", "Noun", ["activity", "sport"], "", "", "class2171", 2, "", "", {"domain":"activity","en":{"lit":"jogging","count":"u"}}, ""],
+	[2444, "낚시", "fishing", "Noun", ["activity", "hobby"], "", "", "class2171", 2, "", "", {"domain":"activity","en":{"lit":"fishing","count":"u"}}, ""],
+	[2445, "한자", "Chinese characters", "Noun", ["language"], "", "", "class2171", 2, "", "", {"domain":"language","en":{"lit":"Chinese-characters","count":"u","nat":"Chinese characters"}}, ""],
+	[2446, "와이파이", "Wi-Fi", "Noun", ["technology"], "", "", "class2171", 2, "", "", {"domain":"technology","en":{"lit":"Wi-Fi","count":"u","nat":"Wi Fi"}}, ""],
+	[2447, "악기", "musical instrument", "Noun", ["object", "music"], "", "", "class2171", 2, "", "", {"domain":"object","en":{"lit":"instrument","count":"c"}}, ""],
+	[2448, "사회", "society", "Noun", ["abstract"], "", "", "class2171", 2, "", "", {"domain":"abstract","en":{"lit":"society","count":"u"}}, ""],
+	[2449, "밴드", "band (music)", "Noun", ["organization", "music"], "", "", "class2171", 2, "", "", {"domain":"organization","en":{"lit":"band","count":"c"}}, ""],
+	[2450, "모습", "appearance, figure", "Noun", ["abstract"], "", "", "class2171", 2, "", "", {"domain":"abstract","en":{"lit":"appearance","count":"c"}}, ""],
+	[2451, "끊다", "to quit, cut off", "Action Verb", ["transitive_general"], "", "regular", "class2171", 2, "", "", {"domain":"action","en":{"lit":"quit","base":"quit","past":"quit"}}, ""],
+	[2452, "펜팔", "pen pal", "Noun", ["person"], "", "", "class2171", 2, "", "", {"domain":"person","en":{"lit":"pen-pal","count":"c","nat":"pen pal"}}, ""],
+	[2453, "코미디", "comedy", "Noun", ["genre", "movie"], "", "", "class2171", 2, "", "", {"domain":"genre","en":{"lit":"comedy","count":"u"}}, ""],
+	[2454, "공포", "horror, fear", "Noun", ["genre", "movie"], "", "", "class2171", 2, "", "", {"domain":"genre","en":{"lit":"horror","count":"u"}}, ""],
+	[2455, "액션", "action (genre)", "Noun", ["genre", "movie"], "", "", "class2171", 2, "", "", {"domain":"genre","en":{"lit":"action","count":"u"}}, ""],
+	[2456, "공상 과학", "science fiction", "Noun", ["genre", "movie"], "", "", "class2171", 2, "", "", {"domain":"genre","en":{"lit":"science-fiction","count":"u","nat":"science fiction"}}, ""],
+	[2457, "로맨틱하다", "to be romantic", "Descriptive Verb", ["state"], "", "hada", "class2171", 2, "", "", {"domain":"state","en":{"lit":"romantic","adj":"romantic","copula":true}}, ""],
+	[2458, "장면", "scene", "Noun", ["abstract", "movie"], "", "", "class2171", 2, "", "", {"domain":"abstract","en":{"lit":"scene","count":"c"}}, ""],
+	[2459, "결과", "result", "Noun", ["abstract"], "", "", "class2171", 2, "", "", {"domain":"abstract","en":{"lit":"result","count":"c"}}, ""],
+	[2460, "이후", "after, since", "Noun", ["time"], "", "", "class2171", 2, "", "", {"domain":"time","en":{"lit":"after","count":"u"}}, ""],
+	[2461, "볼링장", "bowling alley", "Noun", ["place", "sport"], "", "", "class2171", 2, "", "", {"domain":"place","en":{"lit":"bowling-alley","count":"c","nat":"bowling alley"}}, ""],
+	[2462, "새벽", "dawn, early morning", "Noun", ["time"], "", "", "class2171", 2, "", "", {"domain":"time","en":{"lit":"dawn","count":"u"}}, ""],
+	[2463, "과학", "science", "Noun", ["education", "subject"], "", "", "class2171", 2, "", "", {"domain":"education","en":{"lit":"science","count":"u"}}, ""],
+	[2464, "이젠", "now (short for 이제는)", "Adverb", ["time"], "", "", "class2171", 2, "", "", {"domain":"time","en":{"lit":"now","nat":"now"}}, ""],
+	[2465, "남녀", "men and women", "Noun", ["person"], "", "", "class2171", 2, "", "", {"domain":"person","en":{"lit":"men-and-women","count":"u","nat":"men and women"}}, ""]
 ];
 
 // Build the initial cache from the hardcoded array

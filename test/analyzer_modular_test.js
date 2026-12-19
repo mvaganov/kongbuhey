@@ -543,6 +543,8 @@ check("Fallback infixes, copula + -네요, attached auxiliaries, -기 + particle
 	// chapter 16 (2026-12-19)
 	assert.ok(s3('목이 부으면 쉬어요.').includes('=붓다') && s3('손이 부은 것 같아요.').includes('=붓다') && s3('감기가 나으면 좋겠어요.').includes('=낫다') && s3('물을 부으세요.').includes('=붓다'), 'ㅅ-irregular before 으 and in the adnominal 은 (부으면, 부은, 나으면: not 부다, 나다 or ㄹ-drop 불다)');
 	assert.ok(s3('편의점에라도 가 보세요.').includes('=편의점'), 'stacked particle 에라도');
+	// chapter 17 (2026-12-19)
+	assert.ok(s3('할머니께서 키우시던 강아지예요.').includes('=키우다') && gids('할머니께서 키우시던 강아지예요.').includes(1490), 'honorific + -던 (키우시던: 키우다, #678 + #1490)');
 });
 
 check("Sentence-final bare -아/어 is the informal ending (#1113); a connective -아/어 or -아/어서 stays #459", () => {

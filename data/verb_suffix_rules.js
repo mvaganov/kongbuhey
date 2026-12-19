@@ -71,6 +71,7 @@ const VERB_SUFFIX_RULES = Object.freeze([
 	{ suffix: "했던", stemType: K.HADA, isAdnominal: true, grammar: [{ text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-던", pos: "Adnominal Ending", id: 1490, gloss: "retrospective adnominal (ID 1490)" }] },
 	{ suffix: "았던", stemType: K.STEM_DA, isAdnominal: true, grammar: [{ text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-던", pos: "Adnominal Ending", id: 1490, gloss: "retrospective adnominal (ID 1490)" }] },
 	{ suffix: "었던", stemType: K.STEM_DA, isAdnominal: true, grammar: [{ text: "-았/었-", pos: "Tense Infix", id: 335, gloss: "past tense (ID 335)" }, { text: "-던", pos: "Adnominal Ending", id: 1490, gloss: "retrospective adnominal (ID 1490)" }] },
+	{ suffix: "시던", stemType: K.STEM_DA, isAdnominal: true, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-던", pos: "Adnominal Ending", id: 1490, gloss: "retrospective adnominal (ID 1490)" }] },   // 키우시던, 드시던
 	{ suffix: "던", stemType: K.STEM_DA, isAdnominal: true, grammar: [{ text: "-던", pos: "Adnominal Ending", id: 1490, gloss: "retrospective adnominal (ID 1490)" }] },
 	// Prerequisite condition endings (-아/어야 ID 1276)
 	{ suffix: "하셔야", stemType: K.HADA, grammar: [{ text: "-(으)시-", pos: "Honorific Infix", id: 678, gloss: "honorific subject (ID 678)" }, { text: "-아/어야", pos: "Verb Ending", id: 1276, gloss: "prerequisite condition (ID 1276)" }] },
