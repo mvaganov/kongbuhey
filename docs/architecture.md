@@ -16,7 +16,7 @@ Last reviewed 2026-11-22.
 - **Browser-safe directories** (`korean/`, `shared/`, `fc2/`, `flashcards/`, `webapp/`): no `fs`, `process`, console output. ESLint enforces
   this only for `korean/analyzer/` and `korean/core/`.
 - **The only build step is the stamp.** `tools/stamp.js` hashes everything `fc2/index.html` loads, writes `?v=<hash>` on each tag and
-  generates `fc2/version.js` (same for `listen_practice/` and `exam/`, each its own hash; private `local/` files are tagged but not hashed). It runs as the last step of a green `node test.js`. Reason: phones cached a stale `index.html` beside a fresh
+  generates `fc2/version.js` (same for `listen_practice/`, `exam/` and `speech_test/`, each its own hash; private `local/` files are tagged but not hashed). It runs as the last step of a green `node test.js`. Reason: phones cached a stale `index.html` beside a fresh
   `app.js`; `app.js` still tolerates a missing optional module (`store()` / `NO_STORE`).
 - **Goal: linguistic knowledge lives in data, not code.** Facts about particular words (which verbs take which objects, which adverbs
   need a negative predicate, which units are exceptions) belong in `data/data.js` tags and `SemanticData`, so a fix is a data edit with a
@@ -336,6 +336,13 @@ Rules that keep them exact:
   the review in localStorage `<ns>review` and removes the parameters from the address, so a reload continues it. The listening page
   keeps per-line Check results in `kb.listen.chk.<key>` (first and latest %, done = all green); the track list shows ✅ / 📝 / ✎.
   Sim: `review [<ids> | off]`. Enforced: `fc2_sim_test` (line review), `fc2_ui_test` (scenes `line-review`, `line-review-done`).
+- **Speech test** (2026-12-22): listen_practice/ "🎤 Speak these lines" (below the last line) writes the track's lines (transcript, or
+  the typed notes) and a way back (`#t=<track>`) to localStorage `kb.speech.assignment` and opens `speech_test/`: the phone's Web Speech
+  recognition (ko-KR, continuous, restarted after every pause) checks each line, graded with `listen_practice/compare.js` through
+  `speech_test/check.js` (everything heard for a line graded together, words in order, done = every syllable right). A final result
+  that gets no further is "stuck": the next words are shown and, by default, spoken with the mic paused. ★ = no help (no hint, no 🔊 Hear).
+  Per-line best % in `kb.speech.res.<key>`. Transcript text never enters the address or the published folder. Enforced:
+  `speech_test_test` (jsdom, fake recognizer), `listen_practice_test` (the button).
 - **Parity rule:** a new gameplay feature goes into `FC2Core` (not `app.js`), gets a simulator command or batch behaviour, and a
   `test/fc2_sim_test.js` case. Exempt from full parity: speech, sound, haptics, animation, layout. Stub them instead (e.g. `canSpeak`
   decides whether listening trials exist; the simulator answers them like reading trials).

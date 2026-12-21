@@ -187,7 +187,7 @@ function runTests(options = {}) {
 	for (const s of skippedAll) console.log(`skipped ${s}`);
 	for (const e of echoed) { console.log(e.heading); for (const l of e.lines) console.log(l); }
 
-	// The stamp of approval: only a fully green run stamps the phone pages' builds (fc2, listen_practice, exam: hash of everything the page loads, ?v= cache busting, version.js).
+	// The stamp of approval: only a fully green run stamps the phone pages' builds (fc2, listen_practice, exam, speech_test: hash of everything the page loads, ?v= cache busting, version.js).
 	let stampNote;
 	try { stampNote = 'builds ' + require('./tools/stamp.js').stamp(true).map(st => `${st.dir} ${st.hash}${st.stale ? ' (re-stamped)' : ''}`).join(', '); } catch (err) { stampNote = `build stamp FAILED: ${err.message}`; }
 	console.log(`PASS: ${suitesRun} suites, ${total.toLocaleString()} assertions, ${sec(Date.now() - runStart)} | ${stampNote}`);

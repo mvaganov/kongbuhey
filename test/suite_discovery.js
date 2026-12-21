@@ -27,7 +27,7 @@ const STAGES = [
 	{ id: 'data', title: 'data integrity' },           // data.js rows, tag taxonomy, homonyms
 	{ id: 'generation', title: 'generation' },         // smoke generation, study-text gaps
 	{ id: 'engine', title: 'language engine' },        // concord, semantic sets, pronunciation, analyzer, golden sentences
-	{ id: 'apps', title: 'apps and pages' },           // webapp, fc2, flashcards, listen_practice, exam, spreadsheet
+	{ id: 'apps', title: 'apps and pages' },           // webapp, fc2, flashcards, listen_practice, exam, speech_test, spreadsheet
 	{ id: 'tooling', title: 'repo tooling' },          // flags and hooks, content hygiene, data tools, CLI --help, bench
 ];
 const STAGE_IDS = STAGES.map(s => s.id);

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>Speech test</title>
+<!-- The listen_practice stylesheet first: this page is its continuation and looks the same. -->
+<link rel="stylesheet" href="../listen_practice/style.css?v=3c28668b">
+<link rel="stylesheet" href="style.css?v=3c28668b">
+</head>
+<body>
+<header class="top bar-top">
+	<a id="back" class="btn small backlink" href="../listen_practice/index.html">← Listening</a>
+	<div class="titles"><div id="title" class="title">Speech test</div><div id="subtitle" class="sub"></div></div>
+</header>
+
+<section class="player" id="panel">
+	<div class="times"><span id="count">–</span><span id="status"></span><span id="tally"></span></div>
+	<div class="progress" aria-hidden="true"><div id="bar"></div></div>
+	<div class="buttons">
+		<button id="hear" class="btn" aria-label="Hear the line">🔊 Hear</button>
+		<button id="mic" class="btn play mic" aria-label="Start listening">🎤</button>
+		<button id="skip" class="btn" aria-label="Next line">Skip ›</button>
+	</div>
+</section>
+
+<main class="lines">
+	<div id="stage"></div>
+	<div id="finish" class="line finish" hidden></div>
+	<div id="list" class="list"></div>
+</main>
+
+<footer class="foot">
+	<div class="opts">
+		<label class="opt"><input type="checkbox" id="hintAloud"> Say the next words aloud when I get stuck</label>
+		<div class="opt">Say each line <span class="chips reps" id="reps"></span></div>
+	</div>
+	<details id="editor" class="editor">
+		<summary>✎ Use my own text</summary>
+		<textarea id="text" lang="ko" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="한 줄에 한 문장씩 쓰세요"></textarea>
+		<button id="useText" class="btn small">Use this text</button>
+	</details>
+	<p id="support"></p>
+	<p id="build" class="build"></p>
+</footer>
+
+<script src="version.js?v=3c28668b"></script>
+<script src="../listen_practice/compare.js?v=3c28668b"></script>
+<script src="check.js?v=3c28668b"></script>
+<script src="app.js?v=3c28668b"></script>
+</body>
+</html>

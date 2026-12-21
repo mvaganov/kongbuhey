@@ -132,6 +132,17 @@ async function main() {
 		assert.strictEqual(mem.get('kb.listen.pos.' + TRACK.url), '0', 'the audio position is saved');
 		assert.deepStrictEqual(p.errors, []);
 	});
+	await t('🎤 Speak these lines: hands the transcript lines and a way back to speech_test through storage', () => {
+		p.seen.went.length = 0;
+		click(p.d.querySelector('#lines .speak'));
+		assert.deepStrictEqual(p.seen.went, ['../speech_test/index.html']);
+		const a = JSON.parse(mem.get('kb.speech.assignment'));
+		assert.strictEqual(a.key, KEY);
+		assert.deepStrictEqual(a.lines.map(l => l.ko), LINES.map(l => l.ko));
+		assert.strictEqual(a.lines[1].speaker, '가');
+		assert.strictEqual(new URLSearchParams(new URL(a.back).hash.slice(1)).get('t'), TRACK.url);
+		mem.delete('kb.speech.assignment');
+	});
 	p.w.close();
 
 	await t('back from the review (#t=<track>&line=<i>): same track, answers and Check results shown again, address cleaned', async () => {

@@ -10,6 +10,8 @@
  * had every transcript syllable right (all green). The track list marks a track ✅ when every line is done, 📝 when started.
  * "Review language" on a line opens ../fc2/index.html?review=<unit ids>&back=<this page>#t=<track url>&line=<i>: a flashcard
  * review of that line's units (ids from tools/listen_build.js transcripts) that ends with a card leading back here.
+ * "🎤 Speak these lines" (below the last line) opens ../speech_test/ with this track's lines (localStorage kb.speech.assignment)
+ * and a way back here (#t=<track url>).
  */
 (function () {
 	'use strict';
@@ -223,10 +225,12 @@
 				t.track.section === 'repeat' ? 'Repeat-after-me track: no transcript.' : 'No transcript for this track yet.';
 			box.innerHTML = `<p class="note">${why} You can still listen, and write freely below.</p>`;
 			box.appendChild(lineCard(t.key, 0, null));
+			box.appendChild(speakButton(t, null));
 			return;
 		}
 		box.insertAdjacentHTML('beforeend', `<p class="note">${lines.length} lines. Write what you hear for each, then Check.</p>`);
 		lines.forEach((line, i) => box.appendChild(lineCard(t.key, i, line)));
+		box.appendChild(speakButton(t, lines));
 		if (scrollToLine !== null) {
 			const card = box.querySelectorAll('.line')[scrollToLine];
 			scrollToLine = null;
@@ -257,6 +261,30 @@
 		const back = location.href.split('#')[0] + '#' + new URLSearchParams({ t: t.track.url, line: String(i) });
 		const q = new URLSearchParams({ review: line.units.join(','), back, title: `${t.page.title} · ${t.track.label} · Line ${i + 1}` });
 		window.ListenPractice.go('../fc2/index.html?' + q);
+	}
+
+	/**
+	 * "🎤 Speak these lines": hands this track's lines (the transcript, or the typed notes when there is none) to ../speech_test/
+	 * through localStorage kb.speech.assignment (same site, so the text never goes into an address), with the way back here.
+	 */
+	function speakButton(t, lines) {
+		const b = document.createElement('button');
+		b.className = 'btn speak';
+		b.textContent = '🎤 Speak these lines';
+		b.title = 'Read the lines aloud and see if the phone\'s speech recognition understands you';
+		b.addEventListener('click', () => {
+			const notes = String(store.get('ans.' + t.key, {})[0] || '');
+			const list = lines ? lines.map(l => ({ ko: l.ko, en: l.en || '', speaker: l.speaker || null }))
+				: notes.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(ko => ({ ko }));
+			if (!list.length) { alert('Nothing to say yet: write the lines in the notes box first.'); return; }
+			audio.pause();
+			store.set('pos.' + t.track.url, Math.floor(audio.currentTime || 0));
+			const back = location.href.split('#')[0] + '#' + new URLSearchParams({ t: t.track.url });
+			const assignment = { key: t.key, title: `${t.page.title} · ${t.track.label}`, sub: lines ? 'transcript' : 'your notes', lines: list, back };
+			try { localStorage.setItem('kb.speech.assignment', JSON.stringify(assignment)); } catch (_) { alert('The browser refused to store the lines (storage full or disabled).'); return; }
+			window.ListenPractice.go('../speech_test/index.html');
+		});
+		return b;
 	}
 
 	function lineCard(key, i, line) {

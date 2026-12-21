@@ -55,7 +55,7 @@ assert(problems.length === 0, `every FC2-prefixed window global that fc2 scripts
 
 // The other stamped pages (listen_practice, exam): stamp consistency, existing own scripts (../local/ files are private and optional),
 // and every own *.js file loaded.
-for (const dir of ['listen_practice', 'exam']) {
+for (const dir of ['listen_practice', 'exam', 'speech_test']) {
 	const LP = path.join(ROOT, dir);
 	const lpHtml = fs.readFileSync(path.join(LP, 'index.html'), 'utf8');
 	const lpVersion = path.join(LP, 'version.js');
