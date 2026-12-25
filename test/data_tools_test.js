@@ -20,6 +20,8 @@
  * @stage tooling
  * @name Data tools API round trips (vs_tune, merge_units, text_analyzer on temp copies)
  * @order 40
+ * @full-only
+ * @slow datatools
  */
 require('./suite_env.js');
 const fs = require('fs');

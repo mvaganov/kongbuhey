@@ -8,6 +8,8 @@
  * @stage tooling
  * @name select.js API (temp data copy)
  * @order 30
+ * @full-only
+ * @slow select
  */
 require('./suite_env.js');
 const fs = require('fs');

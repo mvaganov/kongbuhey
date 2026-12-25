@@ -9,7 +9,7 @@ Experiment in a small separate project, not in a branch.
 caches and the invariants that keep them exact, fc2 persistence layers, test architecture, performance record. Update it when a design changes.
 
 ## Commands
-- `node test.js`: default suite, ~50 s on a local disk (2026-12-10): runs every `test/*_test.js` stage by stage (static, data, generation, engine, apps, tooling), stops at the first failure, then stamps the builds of fc2, listen_practice, exam and speech_test if all passed. One line per stage; a failure shows that suite's output and its rerun command. Run before every commit.
+- `node test.js`: default suite, ~70 s on the owner's laptop (2026-12-25): runs every `test/*_test.js` stage by stage (static, data, generation, engine, apps, tooling), stops at the first failure, then stamps the builds of fc2, listen_practice, exam and speech_test if all passed. One line per stage; a failure shows that suite's output and its rerun command. Run before every commit.
 - Agents running through `device_bash` on a mounted folder: file opens there are very slow (`require('jsdom')` took 25 s vs 0.4 s on the owner's host, so the suite took ~75 s). Run tests from a local copy instead (~30 s):
   `mkdir -p /tmp/kb && [ -d /tmp/kb/node_modules ] || cp -r node_modules /tmp/kb/` (once per session, ~45 s), then
   `rsync -a --delete --exclude .git --exclude node_modules ./ /tmp/kb/ && (R=$PWD; cd /tmp/kb && node test.js --repo "$R")` (sync 0.3 s), then `node tools/stamp.js` in the real repo (the stamp inside the copy is discarded; `--repo` reads and writes flags and check state in the real repo).
@@ -32,15 +32,16 @@ caches and the invariants that keep them exact, fc2 persistence layers, test arc
 - `unfinished_work.txt` (repo root, written by `tools/expeditor.js` at the end of every `node test.js`): the soft tier, non-blocking work
   (review queues, open fixtures, lint backlog). Never commit it (the hook refuses it staged) and never gitignore it: it stays visible
   in `git status` on purpose. When finishing a task, read it and offer one quick item in the Workflow note.
-- `node test.js --only sweep,bench`: just the named slower checks (`tools/checks.js`: sweep, browser, bench, cli, sim); every run
+- `node test.js --only sweep,bench`: just the named slower checks (`tools/checks.js`: sweep, browser, bench, cli, select, datatools, bugtools, sim); every run
   notes which are due from what changed (that is `]test_full.txt`).
-- `node test.js --full`: adds the every-unit generation sweep (~20 s), the jsdom browser load test (slow on some disks), the CLI `--help` check (~2 s) and the generation bench (~10 s); the fc2 UI playthrough already runs by default.
+- `node test.js --full`: adds the every-unit generation sweep (~20 s), the jsdom browser load test (slow on some disks), the CLI `--help` check (~2 s), the tool round trips (select, datatools, bugtools: ~25 s; otherwise due only when a tool changes) and the generation bench (~10 s); the fc2 UI playthrough already runs by default.
 - `node test/bench_test.js` (old name `tools/bench_generation.js` still works): generation timings (report only) plus deterministic checks against `test/bench_baseline.json`: work counters (caches stay warm, work does not grow) and a seeded output fingerprint. Run it before and after any generation refactor; `--save` only when the change is intended.
 - `npm run lint`: ESLint only. 0 errors required; `no-unused-vars` warnings are a dead-code cleanup backlog.
-- `node test/<name>_test.js`: one suite, 1-3 s. A new suite is just a new `test/*_test.js` with header tags (`@stage`, `@name`, ...; list in `test/suite_discovery.js`; checks via `test/harness.js`); test.js refuses to run without them. `node test/browser_load_test.js`: jsdom check of `webapp/index.html`.
+- `node test/<name>_test.js`: one suite, 1-3 s. A new suite is just a new `test/*_test.js` with header tags (`@stage`, `@name`, ...; list in `test/suite_discovery.js`; checks via `test/harness.js`); test.js refuses to run without them. A suite that starts processes requires `test/harness.js` or `test/suite_env.js`. `node test/browser_load_test.js`: jsdom check of `webapp/index.html`.
 - State what you ran. Done means named tests pass and lint is clean.
 - Agent shells: start compound commands with `set -o pipefail` and check exit codes (`cmd | tail` reports tail's status; a failed
-  step in `a && b` silently skips b). `node test.js` lists every CLI that exited non-zero since its last run.
+  step in `a && b` silently skips b). `node test.js` lists every CLI that exited non-zero since its last run
+  (tool errors inside a suite you ran on its own are only counted if that suite passed).
 - Regex or backslashes in a command line (`node -e`, heredocs, sed) are error prone, because each shell layer eats backslashes differently: edit code with the Edit tool, or write a script file and run it.
 - fc2 `?debug` pages never save. Never send the owner to a `?debug` URL for real play. Other fc2 rules: `fc2/CLAUDE.md` (read it before changing `fc2/`).
 - Build stamp: `tools/stamp.js` stamps the phone pages; `node test.js` runs it only when every stage passed, so run the suite right before committing. Never hand-edit `version.js` or the `?v=` values. Add new script tags without `?v=`: the stamp adds it. A new page folder goes in its `PAGES`, or `UNSTAMPED` with a reason.
@@ -80,7 +81,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/only_expansion.js` (library): INSERT queues words that may fit `only`-list slots (`vs_tune.js expansions`).
 - `tools/usage_report.js`: token use and workflow of this repo's Claude Code sessions (`--turns`, `--files`, `--context`, `--retries`, `timeline`, `export`); design in docs/agent_telemetry_design.md.
 - `tools/agent_log.js`: append-only agent event log in `local/agent_log/` (hooks, test runs, commits, flags, CLI failures); `tail`, `codes`.
-- `tools/exit_log.js` (library): logs every CLI's non-zero exit; `node test.js` prints them (a new CLI copies the `watch()` line).
+- `tools/exit_log.js` (library): logs every CLI's non-zero exit, marked when a suite run on its own caused it; `node test.js` prints the real ones (a new CLI copies the `watch()` line).
 - External APIs (OpenAI-compatible, keys in gitignored `local/keys.env`): `https://api.exaone.ai/v1` model `k-exaone_v2.5`
   (free), `https://api.upstage.ai/v1` model `solar-pro4` (paid).
 

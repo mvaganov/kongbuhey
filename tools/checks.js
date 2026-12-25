@@ -27,6 +27,11 @@ const CHECKS = {
 	bench: { desc: 'generation speed and output-unchanged check (test/bench_test.js), ~10 s', watch: ['korean/generation', 'korean/core', 'korean/concord', 'korean/translation', 'shared/sentence_adapter.js',
 		'data/data.js', 'data/verified_sentences.js'] },   // @args-full --repo {repo}: writes test/bench_baseline.json and ]bench_baseline.txt in the real repo
 	cli: { desc: 'every CLI answers --help fast and writes nothing (test/cli_help_test.js), ~2 s', watch: ['tools', '*.js'] },
+	// The data-writing and bug-hunting tools run when a tool (or the suite itself) changes, not on every data or generator change: a
+	// data or engine change that breaks a tool shows at the next --full (owner decision 2026-12-25).
+	select: { desc: 'select.js round trips on a data copy (test/select_test.js), ~6 s', watch: ['tools', '*.js', 'test/select_test.js'] },
+	datatools: { desc: 'data-writing tools on temp copies (test/data_tools_test.js), ~10 s', watch: ['tools', '*.js', 'test/data_tools_test.js'] },
+	bugtools: { desc: 'exhaustive.js and triage_flags.js (test/bug_tools_test.js), ~5 s', watch: ['tools', '*.js', 'test/bug_tools_test.js', 'test/golden_lib.js'] },
 	sim: { desc: '200-card simulator runs for every policy (test/fc2_sim_test.js --full), ~9 s', watch: ['fc2/controller.js', 'fc2/game.js', 'fc2/queue.js', 'fc2/store.js', 'tools/fc2_sim.js'] },
 };
 const NAMES = Object.keys(CHECKS);

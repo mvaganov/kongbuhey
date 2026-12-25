@@ -380,7 +380,14 @@ Rules that keep them exact:
   Output (for agents, token-cheap): one line per stage (suites, assertions, time, suites over 5 s), a `PASS:` verdict line with the
   build stamp, then due checks, flags written and unfinished work. A failure prints `FAIL <stage>: <suite>`, the suite's output
   (failure lines and the tail when long), the command to rerun it alone, and the stages not run. `-v`: one line per suite.
-  `node test.js --full` adds the every-unit sweep, the browser load test, the full simulator, the CLI `--help` check and the bench.
+  `node test.js --full` adds the every-unit sweep, the browser load test, the full simulator, the CLI `--help` check, the tool
+  suites and the bench. The tool suites (`select_test`, `data_tools_test`, `bug_tools_test`) are the slower checks select, datatools and
+  bugtools: due when a file in `tools/`, a root CLI or the suite itself changes, not on data or engine changes (owner decision
+  2026-12-25, ~20 s off every default run). Trade-off: a data or engine change that breaks a tool shows only at the next `--full`.
+- **Failed-CLI report** (`tools/exit_log.js`, printed by `test.js`): every CLI logs a non-zero exit. A suite run on its own marks the
+  CLIs it starts (`test/suite_env.js`, env `KONGBUHEY_TEST_SUITE`) and logs its own result. If it passed, its tool errors were provoked
+  on purpose: they are counted in one line and kept in a second temp file. If it failed or never finished they are listed with the
+  suite's name, until a later run of that suite passes. Enforced: `test/flags_test.js`.
 - **Generation bench** (`test/bench_test.js`, ~10 s; `node tools/bench_generation.js` is a wrapper under the old name). Timings (module load, first use, cold/warm card, availability slices, fc2 quiz
   build in jsdom) are printed next to the baseline's and never fail: they vary by machine. What can fail is deterministic:
   - work counters (`getWorkStats()` in the generator): a second identical pass rebuilds no cache and repeats exactly the first pass's

@@ -28,7 +28,7 @@ process.on('exit', () => {
  *   node test.js --full          # Also every slower check: every-unit generation, browser jsdom load, simulator, CLI --help, bench
  *   node test.js <source>        # Scope generation and study-text checks to one source (e.g. node test.js studytext21)
  *   node test.js -v, --verbose   # One line per suite instead of per stage
- *   node test.js --only a,b      # Only these slower checks (sweep, browser, bench, cli, sim; tools/checks.js), nothing else
+ *   node test.js --only a,b      # Only these slower checks (sweep, browser, bench, cli, select, datatools, bugtools, sim; tools/checks.js), nothing else
  *   node test.js --repo <dir>    # Testing a copy (agents: /tmp/kb): the flag and check state go to the real repo <dir>
  *   node test.js --no-samples    # Skip the sample sentences for units added since the last commit
  *
@@ -66,7 +66,7 @@ OPTIONS:
   <source>             Scope generation and study-text checks to one source (e.g. studytext21, class2012)
   -v, --verbose        One line per suite (name, assertions, time)
   --full               Everything, including every slower check (tools/checks.js); clears ]test_full.txt when it passes
-  --only a,b           Run only these slower checks (sweep, browser, bench, cli, sim); what node tools/flags.js resolve uses
+  --only a,b           Run only these slower checks (sweep, browser, bench, cli, select, datatools, bugtools, sim); what node tools/flags.js resolve uses
   --repo <dir>         When testing a copy: read and write the flag and check state in the real repo <dir>
   --no-samples         Skip the 3 sample sentences printed for each unit added since the last commit (tools/new_unit_samples.js)
   -h, --help           Display this help text and exit

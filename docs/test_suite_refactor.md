@@ -114,6 +114,7 @@ Owner: the whole suite should work the same way; the output may change if it get
 
 ## Proposal: skip suites whose inputs have not changed (2026-12-25, not built)
 Status: on hold (owner, 2026-12-25) until the slow suites are faster and the gain is measured again. Nothing below exists in code.
+Since then `data_tools` and `select` left the default run (slower checks datatools and select), so the figures below are too high.
 
 **The rule.** A suite may be skipped only when we can show that this exact suite already passed with byte-identical inputs. Any
 doubt means it runs. A wrong skip hides a bug; a needless run costs seconds.
