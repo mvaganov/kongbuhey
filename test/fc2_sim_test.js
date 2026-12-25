@@ -12,6 +12,7 @@
  * @args-full --full
  * @slow sim
  */
+require('./suite_env.js');
 const assert = require('assert');
 const path = require('path');
 const { execFileSync } = require('child_process');

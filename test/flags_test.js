@@ -8,6 +8,7 @@
  * @name Flag files, slower-check state, pre-commit hook
  * @order 10
  */
+require('./suite_env.js');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -200,6 +201,30 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 	assert(suiteChecks.every(c => all.suites.filter(s => s.slow === c).length === 1), 'each slower check is exactly one suite tagged @slow', suiteChecks.join(','));
 	const bench = all.suites.find(s => s.slow === 'bench');
 	assert(bench && D.argsFor(bench, true, 'R').join(' ') === '--repo R' && D.forStage(ROOT, 'tooling').every(s => s.slow !== 'bench'), 'the bench gets --repo <repo> and runs only with --full');
+}
+
+{	// The failed-CLI report (tools/exit_log.js): errors a suite run on its own provoked are expected once it passed, real when it did not
+	const X = require('../tools/exit_log.js');
+	const err = (tool, suite) => ({ tool, code: 1, suite }), end = (suite, code) => ({ tool: `test/${X.suiteName(suite)}`, suite, code, end: true });
+	const names = l => l.map(e => `${e.tool}@${e.suite || '-'}`).join(' ');
+	let r = X.split([err('a'), err('b', 'x_test.js#1'), end('x_test.js#1', 0), err('c')]);
+	assert(names(r.real) === 'a@- c@-' && names(r.expected) === 'b@x_test.js#1', 'a passed suite explains its own tool errors and no others', JSON.stringify(r));
+	r = X.split([end('x_test.js#1', 0), err('b', 'x_test.js#2'), end('x_test.js#2', 1), err('d', 'y_test.js#3')]);
+	assert(names(r.real) === 'b@x_test.js#2 test/x_test.js@x_test.js#2 d@y_test.js#3' && !r.expected.length, 'a failed suite and its tool errors are real, also after an earlier pass; so are those of a run that never ended', JSON.stringify(r));
+	r = X.split([err('b', 'x_test.js#1'), end('x_test.js#1', 1), end('x_test.js#2', 0)]);
+	assert(!r.real.length && r.expected.length === 2, 'a failed suite that passed later is settled');
+	// End to end: a suite started on its own runs a CLI that fails.
+	const dir = tmp(), q = f => JSON.stringify(path.join(ROOT, f)), env = { ...process.env, TEMP: dir, TMP: dir, TMPDIR: dir };
+	delete env.KONGBUHEY_TEST_RUN; delete env.KONGBUHEY_TEST_SUITE;
+	fs.writeFileSync(path.join(dir, 'cli.js'), `require(${q('tools/exit_log.js')}).watch('cli.js'); console.error('boom'); process.exit(3);`);
+	fs.writeFileSync(path.join(dir, 'z_test.js'), `require(${q('test/suite_env.js')}); require('child_process').spawnSync(process.execPath, [${JSON.stringify(path.join(dir, 'cli.js'))}]);`);
+	spawnSync(process.execPath, [path.join(dir, 'z_test.js')], { env });
+	spawnSync(process.execPath, [path.join(dir, 'cli.js')], { env });
+	const log = fs.readFileSync(path.join(dir, path.basename(X.LOG)), 'utf8').trim().split('\n').map(l => JSON.parse(l)), s = X.split(log);
+	assert(s.expected.length === 1 && s.expected[0].suite.startsWith('z_test.js#') && s.real.length === 1 && s.real[0].error === 'boom' && !s.real[0].suite, 'the mark reaches the CLIs a suite starts; the same CLI run by hand stays a real failure', JSON.stringify(log));
+	fs.rmSync(dir, { recursive: true, force: true });
+	const unmarked = fs.readdirSync(path.join(ROOT, 'test')).filter(f => f.endsWith('_test.js')).filter(f => { const t = fs.readFileSync(path.join(ROOT, 'test', f), 'utf8'); return /child_process/.test(t) && !/require\('\.\/(suite_env|harness)\.js'\)/.test(t); });
+	assert(!unmarked.length, "every suite that starts processes requires ./suite_env.js (or ./harness.js)", unmarked.join(', '));
 }
 
 // ---- agent telemetry: event log format, no logging without local/, transcript parsing (docs/agent_telemetry_design.md)

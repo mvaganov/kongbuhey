@@ -10,6 +10,7 @@
  * @name Golden Sentences (flag + slot fixtures, tuning ledger)
  * @order 150
  */
+require('./suite_env.js');
 'use strict';
 
 const { loadFixtures, sampleSentences, findViolations } = require('./golden_lib.js');

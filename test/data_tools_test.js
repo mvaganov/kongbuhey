@@ -21,6 +21,7 @@
  * @name Data tools API round trips (vs_tune, merge_units, text_analyzer on temp copies)
  * @order 40
  */
+require('./suite_env.js');
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');

@@ -11,6 +11,7 @@
  * @order 100
  */
 'use strict';
+require('./suite_env.js');
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');

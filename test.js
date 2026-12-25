@@ -1,15 +1,20 @@
 #!/usr/bin/env node
 // Failed CLI runs since the last test run (tools/exit_log.js): shell pipelines can hide a failure, so list them
-// loudly at the end. Entries the suite itself causes are discarded.
+// loudly at the end. Entries the suite itself causes are discarded; errors that suites run on their own provoked are only counted.
 const _isHelpRun = process.argv.some(a => a === '--help' || a === '-h');
 const _toolErrors = _isHelpRun ? [] : require('./tools/exit_log.js').takeAll();
 process.env.KONGBUHEY_TEST_RUN = '1';   // child CLIs: failures the suites provoke on purpose stay out of the agent log (tools/exit_log.js)
 process.on('exit', () => {
 	if (_isHelpRun) return;
 	require('./tools/exit_log.js').takeAll();
-	if (!_toolErrors.length) return;
-	console.log(`\n!!! ${_toolErrors.length} CLI run(s) FAILED since the last test run (check they were noticed and redone):`);
-	for (const e of _toolErrors.slice(-20)) console.log(`!!!   ${e.at || ''} ${e.tool || '?'} exit ${e.code} ${e.args || ''}\n!!!      ${e.error || ''}`);
+	const ExitLog = require('./tools/exit_log.js'), { real, expected } = ExitLog.split(_toolErrors);
+	if (expected.length) {
+		const suites = [...new Set(expected.map(e => ExitLog.suiteName(e.suite)))].join(', ');
+		console.log(`(${expected.length} tool error(s) inside suites run on their own that passed, not listed: ${suites}; details: ${ExitLog.keepExpected(expected)})`);
+	}
+	if (!real.length) return;
+	console.log(`\n!!! ${real.length} CLI run(s) FAILED since the last test run (check they were noticed and redone):`);
+	for (const e of real.slice(-20)) console.log(`!!!   ${e.at || ''} ${e.tool || '?'} exit ${e.code} ${e.args || ''}${e.suite && !e.end ? ` [inside ${ExitLog.suiteName(e.suite)}, which did not pass]` : ''}\n!!!      ${e.error || ''}`);
 });
 
 /**

@@ -10,6 +10,7 @@
  *
  * Also: T.repo (the --repo <dir> argument, else the checkout), T.source (test.js <source> scope, or null), T.full (--full given).
  */
+require('./suite_env.js');
 const path = require('path');
 
 module.exports = function harness(name) {

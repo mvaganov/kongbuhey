@@ -9,6 +9,7 @@
  * @name select.js API (temp data copy)
  * @order 30
  */
+require('./suite_env.js');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

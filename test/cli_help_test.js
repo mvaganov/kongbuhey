@@ -16,6 +16,7 @@
  * @slow cli
  */
 'use strict';
+require('./suite_env.js');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
