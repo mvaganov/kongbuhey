@@ -1098,7 +1098,14 @@ function buildSlotMatchContext(slot, units) {
 	const slotHasParticle = Boolean((slot.grammar && slot.grammar.length > 0) || slotMorph);
 	const slotGramTexts = (slot.grammar || []).map(g => sanitizeParticleMorph(g.text || ""));
 	const origHasCountry = origUnit && _hasTag(origUnit, K.COUNTRY);
+	// Read the slot's rules once here: isUnitEligibleForSlot runs for every unit of the part of speech.
+	const rules = Array.isArray(slot.rules) ? slot.rules : [];
+	const allowIds = new Set(rules.filter(r => r && r.kind === 'allow' && Array.isArray(r.ids)).flatMap(r => r.ids));
+	// 'staticStudy' behaves like 'only' (a study-text lock); it is never queued for only-list expansion.
+	const onlyRule = rules.find(r => r && (r.kind === 'only' || r.kind === 'staticStudy') && Array.isArray(r.ids)) || null;
 	return {
+		allowIds,
+		onlyRule,
 		requiredPos: slot.pos,
 		requiredTags,
 		origUnit,
@@ -1116,9 +1123,8 @@ function isUnitEligibleForSlot(u, slot, ctx, options = {}) {
 	if (u[DATA_SCHEMA.PartofSpeech] !== ctx.requiredPos) return false;
 	const uId = u[DATA_SCHEMA.Id];
 	const isOrigUnit = uId === slot.originalUnitId;
-	const isAllowed = Array.isArray(slot.rules) && slot.rules.some(r => r && r.kind === 'allow' && Array.isArray(r.ids) && r.ids.includes(uId));
-	// 'staticStudy' behaves like 'only' (a study-text lock); it is never queued for only-list expansion.
-	const onlyRule = Array.isArray(slot.rules) ? slot.rules.find(r => r && (r.kind === 'only' || r.kind === 'staticStudy') && Array.isArray(r.ids)) : null;
+	const isAllowed = ctx.allowIds.has(uId);
+	const onlyRule = ctx.onlyRule;
 	if (onlyRule) {
 		if (!isOrigUnit && !onlyRule.ids.includes(uId)) return false;
 		return slotRulesAllow(u, { rules: slot.rules.filter(r => r && r.kind === 'deny') });
