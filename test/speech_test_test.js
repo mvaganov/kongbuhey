@@ -17,6 +17,7 @@ const ROOT = path.resolve(__dirname, '..');
 let n = 0;
 const t = async (name, fn) => { try { await fn(); n++; } catch (err) { console.error(`  [FAIL] ${name}\n${err.stack}`); process.exitCode = 1; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ADVANCE_WAIT = 150;   // longer than speech_test/app.js ADVANCE_MS / 10 (page timers are sped up in open())
 
 const LINES = [
 	{ ko: '저는 학교에 가요.', en: 'I go to school.' },
@@ -53,6 +54,9 @@ async function open(mem) {
 	});
 	await new Promise(r => dom.window.addEventListener('load', r));
 	const w = dom.window, d = w.document;
+	// The page's own timers (the pause before the next line) run 10x faster: same order, less waiting.
+	const st = w.setTimeout;
+	w.setTimeout = (f, ms, ...a) => st.call(w, f, Math.ceil((ms || 0) / 10), ...a);
 	const click = el => el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
 	const rec = () => seen.recs[seen.recs.length - 1];
 	return { w, d, errors, seen, click, rec };
@@ -107,7 +111,7 @@ async function main() {
 	await t('finishing the line (in a new recognizer session) marks ✓ (helped) and moves on', async () => {
 		p.rec().say('가요', true);
 		assert.ok(p.d.querySelector('.cur.done'), 'the finished line is outlined');
-		await sleep(1000);
+		await sleep(ADVANCE_WAIT);
 		assert.match(stage(), /Line 2 · 가/);
 		assert.strictEqual(p.d.querySelectorAll('#list .item .mk')[0].textContent, '✓');
 		const res = JSON.parse(p.w.localStorage.getItem('kb.speech.res.k1'));
@@ -115,7 +119,7 @@ async function main() {
 	});
 	await t('a line said right in one go is ★; the last line finishes with the way back to listen_practice', async () => {
 		p.rec().say('물을 마셔요', true);
-		await sleep(1000);
+		await sleep(ADVANCE_WAIT);
 		assert.strictEqual(p.d.querySelectorAll('#list .item .mk')[1].textContent, '★');
 		const fin = p.d.getElementById('finish');
 		assert.ok(!fin.hidden); assert.match(fin.textContent, /2 of 2 lines understood, 1 without help/);
@@ -133,7 +137,7 @@ async function main() {
 		assert.strictEqual(p.seen.spoken[p.seen.spoken.length - 1], '물을 마셔요.');
 		p.click(p.d.getElementById('mic'));
 		p.rec().say('물을 마셔요', true);
-		await sleep(1000);
+		await sleep(ADVANCE_WAIT);
 		assert.strictEqual(p.d.querySelectorAll('#list .item .mk')[1].textContent, '✓', 'heard first: ✓, not ★');
 		assert.match(p.d.getElementById('finish').textContent, /1 of 2 lines/);
 	});
