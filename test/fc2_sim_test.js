@@ -76,7 +76,9 @@ test('end state is a backup the app restores (fc2/store.js) and the sim reloads'
 });
 
 test('policies move the game the way their scores say', () => {
-	const good = play({ policy: 'correct', cards: 60, study: 'y2u10' }), bad = play({ policy: 'wrong', cards: 60, study: 'y2u10' });   // 40 was marginal: one seed established 0 after a data change (2026-12-04); pinned to y2u10 after chapter 17's grammar book made the newest group (the default) bigger (2026-12-19). Still seed-sensitive: seeds 5-7 establish 0
+	// 320 cards: every seed 1-8 establishes 8+ units (200 left some at 0). A sentence quiz credits one answer per unit since 2026-12-25, so units
+	// establish more slowly than when this played 60. Study set pinned to y2u10: the default (newest chapter) changes with every ingest.
+	const good = play({ policy: 'correct', cards: 320, study: 'y2u10' }), bad = play({ policy: 'wrong', cards: 320, study: 'y2u10' });
 	assert.ok(good.api.stats.established > 0, 'always-correct establishes units');
 	assert.strictEqual(bad.api.stats.established, 0, 'always-wrong establishes nothing');
 	assert.ok(good.s.core.g.xp + 1000 * good.s.core.g.level > bad.s.core.g.xp + 1000 * bad.s.core.g.level, 'correct out-levels wrong');
@@ -389,6 +391,21 @@ test('highlight: generated sentences bracket the card unit (verified and generat
 	const segOf = (x, t) => [].concat(...x.eojeols.map(e => e.segments)).find(g => g.textKo === t);
 	for (const x of gen(800)) { const last = x.eojeols[x.eojeols.length - 1].segments.slice(-1)[0]; assert.notStrictEqual(last.unitId, 800, `-게 on the final ending: ${x.ko}`); }
 	for (const x of gen(785)) if (/닐 /.test(x.ko)) assert.ok(segOf(x, '다닐') || (segOf(x, '닐') && segOf(x, '닐').unitId === 785), `다닐 split: ${x.ko}`);
+});
+
+test('a passed sentence quiz gives every credited unit exactly one right answer, the card unit included', () => {
+	const s = sim.createSim({ seed: 1 }); s.addCustomNames(); s.core.newGame(false);
+	const core = s.core, api = sim.makeRunner(s, null), answer = core.answerSentence.bind(core);
+	let res = null, answers = 0, coins = 0;
+	core.answerSentence = (...a) => { const n = core.g.totals.answers, c = core.g.totals.earned; res = answer(...a); answers = core.g.totals.answers - n; coins = core.g.totals.earned - c; return res; };
+	sim.runCommand(api, 'pull');
+	for (let i = 0; i < 20 && !(res && res.rows.length > 1); i++) { api.next(); sim.runCommand(api, 'quiz right'); if (!res || res.rows.length < 2) sim.runCommand(api, 'answer 1'); }
+	assert.ok(res && res.rows.length > 1, 'a quiz crediting more than one unit could be built within 20 cards');
+	assert.strictEqual(answers, res.rows.length, 'one answer booked per credited unit');
+	for (const r of res.rows) assert.ok(r.after.score - r.before.score <= 1, `unit ${r.id} advances by at most 1 (${r.before.score} -> ${r.after.score})`);
+	assert.ok(res.own.after.score === res.own.before.score + 1, 'the card unit advances by 1');
+	assert.strictEqual(res.coins, res.rows.reduce((n, r) => n + r.coins, 0), 'the total is the sum of the rows');
+	assert.strictEqual(res.coins, coins, 'and matches the coins paid');
 });
 
 test('right/wrong tally per unit and Bonus Points: answers, trials, sentence quizzes, Clear, backups, old saves', () => {

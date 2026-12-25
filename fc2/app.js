@@ -1214,7 +1214,7 @@ class FC2App {
 		const btns = t.choices.map((c, j) => `<button type="button" class="choice${!t.done ? (spark && c.ok ? ' sparkle' : '') : c.ok ? ' right' : j === t.picked ? ' wrong' : ''}" data-act="stest-pick" data-i="${j}" ${t.done ? 'disabled' : ''}>${escapeHtml(c.text)}</button>`).join('');
 		this.openModal('Sentence test', `<div class="sent-test"><div class="s-big${t.rev ? ' en' : ''}">${escapeHtml(t.rev ? this.enOf(t.s) : t.s.ko)}</div>${t.rev ? '' : this.speakBtn('stest-say')}
 			<p class="ask">${t.rev ? 'Which Korean sentence says this?' : 'What does it mean?'}</p><div class="choices${t.rev ? ' ko' : ''}">${btns}</div>
-			<p class="muted center">Right: 2 correct answers for every unit in it, 3 for ${escapeHtml(ko)}. Wrong: Missed it for ${escapeHtml(ko)}.</p></div>`);
+			<p class="muted center">Right: 1 correct answer for every unit in it, and a Bonus Point for ${escapeHtml(ko)}. Wrong: Missed it for ${escapeHtml(ko)}.</p></div>`);
 	}
 
 	stestPick(j, el) {
@@ -1233,9 +1233,9 @@ class FC2App {
 	}
 
 	/**
-	 * Right: a big bonus. Every unlocked unit in the sentence gets 2 "Correct" answers and the card's own unit gets 3 (2 + 1 for spawning the
-	 * test), each paying everything an answer pays (score, coins, XP, combo, quests). Units waiting on a promotion trial are skipped, and a
-	 * second answer on a ripe unit pays as practice (one harvest per review). Wrong: "Missed it" for the card.
+	 * Right: every unlocked unit in the sentence, the card's own included, gets one "Correct" answer that pays everything an answer pays
+	 * (score, coins, XP, combo, quests), and the card's unit a Bonus Point. Units waiting on a promotion trial are skipped.
+	 * Wrong: "Missed it" for the card.
 	 */
 	sentenceSettle(s, ok, meta = {}) {
 		const el = this.$('#card');
@@ -1291,7 +1291,7 @@ class FC2App {
 				const state = r.promoted ? `★ promoted` : r.established ? '✨ established' : learning ? `🌱 ${Math.max(0, r.before.score)}/${T.ESTABLISHED} → ${Math.min(T.ESTABLISHED, r.after.score)}/${T.ESTABLISHED}` : r.harvested ? '🌾 harvested' : '🌿 practiced';
 				const chip = document.createElement('div');
 				chip.className = 'bchip' + (r.own ? ' own' : '');
-				chip.innerHTML = `<b>${escapeHtml(ko(r.id))}</b><span>${r.own ? '🎯 ×3 · ' : '×2 · '}${state}</span><em>+${fmt(r.coins)} 냥 · +${r.xp} XP</em>`;
+				chip.innerHTML = `<b>${escapeHtml(ko(r.id))}</b><span>${r.own ? '🎯 ' : ''}${state}</span><em>+${fmt(r.coins)} 냥 · +${r.xp} XP</em>`;
 				box.appendChild(chip);
 				FX.sfx('answer', 3 + i * 2); FX.buzz(10);
 				FX.fly(chip, coinEl, 4); FX.burstAt(chip, { count: 14, power: 6 });

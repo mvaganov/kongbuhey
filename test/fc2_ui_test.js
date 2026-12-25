@@ -223,7 +223,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(app.card.id === id && cardEl.classList.contains('back') && cardEl.querySelector('.unit-en') && !d.querySelector('.scorebar'),
 			'during the bonus show the card is turned to its back (meaning visible), with no score buttons');
 		const moved = await until(() => app.card && app.card.id !== id && !app.card.done);
-		assert(moved && app.g.totals.answers - answers === 3 + 2 * others && app.g.coins > coins0 && app.g.xp + app.g.level * 1000 > xp0, 'a right answer gives the card unit 3 correct answers and every other unit 2, then moves on');
+		assert(moved && app.g.totals.answers - answers === 1 + others && app.g.coins > coins0 && app.g.xp + app.g.level * 1000 > xp0, 'a right answer gives the card unit and every other unit one correct answer each, then moves on');
 		showTestable();
 		const id2 = app.card.id, p2 = app.unitOf(id2).score;
 		click('[data-act="sent-test"]'); app.stest.readyAt = 0;

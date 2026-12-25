@@ -279,7 +279,7 @@ function makeRunner(sim, logPath) {
 			book(res.wrong || res.settled, { mode: k.mode, quiz: ok ? 'right' : 'wrong', sentence: s.ko, choices: choices.map(c => c.text), bonusUnits: res.rows ? res.rows.length : 0, bonusCoins: res.coins || 0 });
 			afterAction(`quiz on ${ko(k.id)}`);
 			sim.ms += (sim.secPerCard || 20) * 1000 * 2;
-			return `${ko(k.id)} quiz ${ok ? 'right' : 'wrong'}${res.rows ? `: ${res.rows.length} units credited, +${res.coins} bonus coins` : ''}`;
+			return `${ko(k.id)} quiz ${ok ? 'right' : 'wrong'}${res.rows ? `: ${res.rows.length} units credited, +${res.coins} coins` : ''}`;
 		},
 		next() { if (core.card && !core.card.done) core.card.done = true; ensureCard(); return cardView(core) ? `next: ${cardView(core).ko}` : 'no card'; },
 		/**

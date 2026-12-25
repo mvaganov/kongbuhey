@@ -550,9 +550,10 @@ class FC2Core {
 
 	/**
 	 * Sentence comprehension test answered. Wrong: "Missed it" for the card ({ wrong: settle result }). Right: every unlocked unit in the
-	 * sentence gets 2 "Correct" answers and the card's own unit its normal answer plus 2 more ({ own, rows, coins, xp, ups, settled }).
-	 * Units waiting on a promotion trial are skipped. hooks.settled(r) runs right after the card's own answer is booked (where the view
-	 * plays that answer's effects), before the 2 extra credits, so the effects see the state at that moment.
+	 * sentence, the card's own included, gets one "Correct" answer ({ own, rows, coins, xp, ups, settled }): the quiz's extra reward is the
+	 * Bonus Point, not a multiplied score. coins and xp total all rows, the card's own answer included; ups counts only the other units'
+	 * level-ups (the card's own are in settled). Units waiting on a promotion trial are skipped. hooks.settled(r) runs right after the
+	 * card's own answer is booked (where the view plays that answer's effects).
 	 * Right also adds a Bonus Point to the card's unit (g.bonus; result .bonus = its new count). Telemetry: hooks.rev (reverse quiz) and
 	 * hooks.openedMs (clock ms when the quiz opened; default: when the card was shown).
 	 */
@@ -568,23 +569,19 @@ class FC2Core {
 		g.bonus = { ...g.bonus, [k.id]: G.bonusOf(g, k.id) + 1 };
 		const st = this.classify(), rows = [], before = { ...u };
 		let xp = 0, coins = 0, ups = 0;
-		const credit = (id, row) => {
-			const r = this.creditAnswer(id, row.n ? G.status(this.unitOf(id), this.clock.sec()) : st.get(id));
-			row.n++; row.coins += r.coins; row.xp += r.xp; row.harvested = row.harvested || r.ev.harvested; row.established = row.established || r.ev.established; row.promoted = row.promoted || r.ev.promoted;
-			coins += r.coins; xp += r.xp; ups += r.ups;
+		const rowOf = (id, was, r) => {
+			coins += r.coins; xp += r.xp;
+			return { id, coins: r.coins, xp: r.xp, harvested: r.ev.harvested, established: r.ev.established, promoted: r.ev.promoted, before: was, after: { ...this.unitOf(id) } };
 		};
 		for (const id of R.unitIdsOf(s)) {
 			if (id === k.id || !g.owned.includes(id) || !st.has(id) || G.isTrial(this.unitOf(id), g.h[id] || 0, st.get(id))) continue;
-			const row = { id, n: 0, coins: 0, xp: 0, before: { ...this.unitOf(id) } };
-			credit(id, row); credit(id, row);
-			row.after = { ...this.unitOf(id) }; rows.push(row);
+			const was = { ...this.unitOf(id) }, r = this.creditAnswer(id, st.get(id));
+			ups += r.ups; rows.push(rowOf(id, was, r));
 		}
-		// The card's own unit: its normal answer (all the usual effects), then 2 more.
+		// The card's own unit: its normal answer, with all the usual effects.
 		const settled = this.settle(G.answer(u, g.h[k.id] || 0, 1, now, k.st), 1, u.tier);
 		const settledOut = hooks.settled ? hooks.settled(settled) : undefined;
-		const own = { id: k.id, n: 1, coins: 0, xp: 0, before, own: true };
-		credit(k.id, own); credit(k.id, own);
-		own.after = { ...this.unitOf(k.id) };
+		const own = { ...rowOf(k.id, before, settled), own: true };
 		this.persist.game();
 		tel({ n: rows.length, bp: G.bonusOf(g, k.id) });
 		return { settled, settledOut, own, rows: [own, ...rows], coins, xp, ups, bonus: G.bonusOf(g, k.id) };

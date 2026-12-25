@@ -225,9 +225,10 @@ Rules that keep them exact:
   needs the "Listening trials" option and speech synthesis (otherwise a reading trial).
 - **Sentence test** (🎯 on an example): forward = Korean + 4 English choices, reverse = English + 4 Korean sentences; distractors are
   other sentences from the same units, sharing the sentence's nouns where possible (a noun card's unit never appears in a wrong answer;
-  each wrong answer swaps in a different noun). Right = 2 "Correct" answers for every unlocked unit in the sentence and 3 for the card's
-  unit (units waiting on a trial are skipped; a second answer on a ripe unit pays as practice), shown by `bonusShow` in `app.js`; wrong
-  = "Missed it" for the card. Opening a test marks lastSeen for every unit shown. Examples use unlocked units only by default (Menu).
+  each wrong answer swaps in a different noun). Right = one "Correct" answer for every unlocked unit in the sentence, the card's
+  unit included (units waiting on a trial are skipped), shown by `bonusShow` in `app.js`, plus a Bonus Point for the card's unit; the
+  Bonus Point is the incentive (until 2026-12-25 it was 2 answers per unit and 3 for the card's). Wrong = "Missed it" for the card.
+  Opening a test marks lastSeen for every unit shown. Examples use unlocked units only by default (Menu).
 - **Layering:** `game.js` (pure rules, tuning table `T`), `store.js` (pure persistence helpers), `queue.js` (pure queue), `controller.js`
   (game flow, no DOM), `fx.js` (effects canvas, sound, haptics), `debug.js` (scenes), `app.js` (the view). Pure modules are tested directly
   in `test/fc2_game_test.js`.
