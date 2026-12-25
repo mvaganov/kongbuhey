@@ -1,6 +1,6 @@
 #!/bin/sh
 # Kongbuhey pre-commit hook: refuses to commit while a flag file (a name starting with "]") or pending_confirmation.txt exists in
-# the repo root, or when a flag file or unfinished_work.txt is staged. Project tooling writes flags to say what must happen before the next commit; line 1 of each says why.
+# the repo root, when a flag file or unfinished_work.txt is staged, or when the commit untracks files without approval. Project tooling writes flags to say what must happen before the next commit; line 1 of each says why.
 # See and resolve them with: node tools/flags.js resolve      Never bypass this hook with --no-verify.
 # Enabled once per clone: git config core.hooksPath tools/githooks   (test/flags_test.js checks it)
 root=$(git rev-parse --show-toplevel) || exit 1
@@ -30,6 +30,21 @@ if [ -n "$staged" ]; then
 	echo "commit blocked: flag files are staged (never commit them):" >&2
 	echo "$staged" >&2
 	blocked=1
+fi
+# A commit that drops files from tracking needs the owner's approval (CLAUDE.md "Approvals and source control"). The id is a hash of
+# the exact list, so an approval never covers another deletion. Only a one-off "git -c" counts (scope "command"), not saved config:
+# .claude/settings.json asks the owner about every "git -c". A move (90% similar) is still tracked, so it is not a deletion.
+dropped=$(git -c core.quotepath=off diff --cached --name-only --find-renames=90% --diff-filter=D)
+if [ -n "$dropped" ]; then
+	id=$(printf '%s\n' "$dropped" | git hash-object --stdin | cut -c1-10)
+	if ! git config --show-scope --get-all kongbuhey.untrack | grep -qx "command[[:space:]]$id"; then
+		echo "commit blocked: it removes these files from source control:" >&2
+		printf '%s\n' "$dropped" | sed 's/^/  /' >&2
+		echo "Agents: show the owner this list and wait for a yes. Then: git -c kongbuhey.untrack=$id commit ..." >&2
+		echo "Not intended? Put a file back with: git restore --staged --worktree <file>" >&2
+		pending_msg=1
+		blocked=1
+	fi
 fi
 if [ "$blocked" -ne 0 ]; then
 	[ -n "$pending_msg" ] || echo "Resolve with: node tools/flags.js resolve" >&2

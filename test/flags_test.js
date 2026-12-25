@@ -99,6 +99,21 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 		git(repo, 'add', 'unfinished_work.txt');
 		const ru = git(repo, 'commit', '-qm', 'c');
 		assert(ru.status !== 0 && /unfinished_work\.txt is staged/.test(ru.stderr), 'a staged unfinished_work.txt (tools/expeditor.js) blocks the commit', ru.stderr);
+		git(repo, 'rm', '-q', '--cached', 'unfinished_work.txt');
+		// Dropping a tracked file needs the owner's approval, bound to the exact list and given per command.
+		git(repo, 'mv', 'b.txt', 'moved.txt');
+		assert(git(repo, 'commit', '-qm', 'mv').status === 0, 'a move keeps the file tracked: not blocked');
+		git(repo, 'rm', '-q', '--cached', 'a.txt');
+		const rd = git(repo, 'commit', '-qm', 'd'), id = (/kongbuhey\.untrack=(\w+)/.exec(rd.stderr) || [])[1];
+		assert(rd.status !== 0 && /removes these files/.test(rd.stderr) && /^ {2}a\.txt$/m.test(rd.stderr) && id, 'untracking a file blocks the commit and names the file', rd.stderr);
+		git(repo, 'config', 'kongbuhey.untrack', id);
+		assert(git(repo, 'commit', '-qm', 'd').status !== 0, 'an approval saved in the git config does not count');
+		git(repo, 'config', '--unset', 'kongbuhey.untrack');
+		git(repo, 'rm', '-q', 'moved.txt');
+		assert(git(repo, '-c', `kongbuhey.untrack=${id}`, 'commit', '-qm', 'd').status !== 0, 'an approval does not cover a different list of files');
+		git(repo, 'reset', '-q', 'HEAD', 'moved.txt');
+		const ry = git(repo, '-c', `kongbuhey.untrack=${id}`, 'commit', '-qm', 'd');
+		assert(ry.status === 0, 'the approved deletion commits', ry.stderr);
 	} else console.log('  [SKIP] hook run (git or sh missing)');
 	fs.rmSync(repo, { recursive: true, force: true });
 	// The real checkout must use the hook (skipped in test copies without .git, e.g. /tmp/kb).
@@ -106,6 +121,16 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'kb-flags-'));
 		const v = git(ROOT, 'config', '--get', 'core.hooksPath');
 		assert(v.stdout.trim() === 'tools/githooks', 'this clone runs tools/githooks (run: git config core.hooksPath tools/githooks)', v.stdout.trim() || '(unset)');
 	}
+}
+
+// 3a. The agent permission rules that make git history changes prompt the owner, for both shells (.claude/settings.json).
+{
+	const { ask, allow } = JSON.parse(fs.readFileSync(path.join(ROOT, '.claude', 'settings.json'), 'utf8')).permissions;
+	const need = ['git push:*', 'git reset:*', 'git rm:*', 'git rebase:*', 'git commit *--amend*', 'git commit *--no-verify*', 'git branch -D:*', 'git stash drop:*', 'git reflog expire:*', 'git -c:*', 'git -C:*'];
+	const missing = need.flatMap(n => [`Bash(${n})`, `PowerShell(${n})`]).filter(r => !ask.includes(r));
+	assert(!missing.length, 'settings.json asks before every git command that can drop or rewrite history', missing.join(', '));
+	const lone = ask.filter(r => /^Bash\((git|gh) /.test(r) && !ask.includes(r.replace('Bash', 'PowerShell')));
+	assert(!lone.length && !allow.some(r => /^\w+\(git(:\*| \*)?\)$/.test(r)), 'each git ask rule exists for Bash and PowerShell, and no rule allows all of git', lone.join(', '));
 }
 
 // 3b. The soft tier (tools/expeditor.js): unfinished_work.txt lists the sources with work, as size buckets, and is rewritten

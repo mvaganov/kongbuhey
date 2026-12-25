@@ -410,6 +410,8 @@ Rules that keep them exact:
 - **Flag files** (`]name` in the repo root) say "something must happen before the next commit"; the pre-commit hook refuses commits
   while one exists and `node test.js` names any flag it wrote. `grep 'writeFlag' tools/*.js` to see what writes them (`tools/flags.js`
   owns the format and the registered actions that resolve them: `node tools/flags.js list`, `node tools/flags.js resolve`).
+- **Untracking check:** the pre-commit hook also refuses a commit that drops files from tracking, until the owner approves that exact list
+  (`git -c kongbuhey.untrack=<id> commit`, id printed by the hook). Policy and the other layers: `CLAUDE.md` "Approvals and source control".
 - UI tests that generate a lot run inside `quiet()` (stubs `prefetchSoon`, restores options), or background quiz building starves later
   steps' timers. Steps that wait on the app's animation timers run inside `fast()` (timers 10x shorter: same order of events, less waiting). Agents on a mounted folder run tests from a local copy (see `CLAUDE.md`).
 
