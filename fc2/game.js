@@ -119,6 +119,9 @@ const effectiveScore = (u, now) => clamp(u.score - decay(u, now));
 /** 0..1 progress of a growing unit toward ripe. */
 const ripeness = (u, now) => u.score < T.ESTABLISHED ? 0 : Math.max(0, Math.min(1, (now - u.lastCorrect) / T.INTERVAL[u.tier]));
 
+/** When a growing unit turns ripe (seconds): the moment it joins the due count. */
+const ripeAt = u => u.lastCorrect + T.INTERVAL[u.tier];
+
 /** units: Map id -> unit. Returns Map id -> status, with wilted units past WILT_CAP (oldest first keep the risk) marked dormant. */
 function classify(units, ownedIds, now) {
 	const out = new Map(), wilted = [];
@@ -581,11 +584,14 @@ function nextCard(g, units, st, s, study = null) {
 	}
 	const by = (want, key, only = null) => g.owned.filter(id => want.includes(st.get(id)) && not(id) && (!only || only.has(id))).sort((a, b) => key(a) - key(b));
 	const dueAt = id => s.due.has(id) ? s.due.get(id) : 0, lc = id => (units.get(id) || {}).lastCorrect || 0, ls = id => (units.get(id) || {}).lastSeen || 0;
-	// Interleave: every T.REVIEW_EVERY cards a due review (wilted, then ripe; study units first) comes up even while learning cards
-	// wait. Without it, many units in learning (no cap since 2026-12-01) keep a learning card always due and learned units wilt.
+	// Interleave: every T.REVIEW_EVERY cards a due review comes up even while learning cards wait: first the open study units (the ones the
+	// Study badge counts: core, then review), then other study units, then the rest; within each wilted, then ripe. Done study units must
+	// not go first: their wilted backlog refills from the dormant ones, so open ones would never come up (2026-12-26, badge stuck at 20).
+	// Without it, many units in learning (no cap since 2026-12-01) keep a learning card always due and learned units wilt.
 	// The first one comes after T.REVIEW_EVERY cards, so a session still opens with the study order.
 	if (s.n - (s.reviewAt || 0) >= T.REVIEW_EVERY) {
-		const inS = id => (study && study.units.has(id) ? 0 : 1), due = [...by(['wilted'], lc), ...by(['ripe'], lc)].sort((a, b) => inS(a) - inS(b));
+		const rank = id => !study || !study.units.has(id) ? 3 : studyDone(units.get(id), study.core.has(id)) ? 2 : study.core.has(id) ? 0 : 1;
+		const due = [...by(['wilted'], lc), ...by(['ripe'], lc), ...by(['dormant'], lc).filter(id => rank(id) < 2)].sort((a, b) => rank(a) - rank(b));
 		if (due.length) { s.reviewAt = s.n; return { id: due[0], mode: 'harvest', interleaved: true }; }
 	}
 	const learning = by(['learning'], dueAt);
@@ -693,7 +699,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, ripeAt, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

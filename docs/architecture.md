@@ -260,7 +260,9 @@ Rules that keep them exact:
   new (core) and review units (`studyStatus`); tapping one reviews it next. Every unit of the group is unlocked without a pull
   (`ensureStudyUnlocked`, run with `ensureCoreUnlocked` on load, save and new game; people's names excepted). In `nextCard`, core
   units come first until `G.studyDone` (★★ or score `T.STUDY_DONE_SCORE` = 5), then review units until established or ★, each due
-  reviews before new ones. The Study tab badge counts study cards waiting. Runtime ingestion of a text (claude/runtime-curriculum-plan.md
+  reviews before new ones. The Study tab badge counts study cards waiting; a done unit is never counted, even when it has wilted or
+  is being relearned. The interleaved review takes counted (open) units first: until 2026-12-26 done wilted ones, refilled from dormant,
+  went first and the badge never moved. The tiny countdown under Play / Study is `FC2Core.nextDue` (sim: `status`). Runtime ingestion of a text (claude/runtime-curriculum-plan.md
   in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>[,<id>...]]`. Enforced: `fc2_game_test` (rules,
   merge, migration), `fc2_sim_test` (controller), `fc2_ui_test` (Study tab, scene `study`).
 - **Exam readiness** (2026-12-09): the Study tab shows one percentage for the ticked groups (and one per group), what it is made
@@ -304,7 +306,7 @@ Rules that keep them exact:
   `tools/fc2_telemetry.js saves` lists slots (never keys), `save <id|name>` writes one to `local/fc2_saves/<id>.json`.
   Enforced: `fc2_game_test` (id, key, payload, PUT with a fake fetch), scene `cloud-save`, `fc2_telemetry_test` (saves, save).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
-  So reviews cannot starve: `nextCard` interleaves a due review (wilted, then ripe; study units first) every `T.REVIEW_EVERY` (4)
+  So reviews cannot starve: `nextCard` interleaves a due review (open study units first, then done study units, then the rest; wilted, then ripe) every `T.REVIEW_EVERY` (4)
   cards, ahead of waiting learning cards (sim, 600 cards: 0 -> 58 harvests, 74 -> 0 dormant). Study tab option `opts.studyOnly`
   ("Study cards only", default off) limits Play to the study group (`FC2Core.playSet`), blocking other units even when ripe.
   Sim: `study-only on|off`.

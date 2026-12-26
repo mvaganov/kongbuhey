@@ -131,6 +131,11 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	const sti = G.classify(ui, gi.owned, NOW), si = { n: 0, due: new Map([[7, 0], [8, 0]]), last: null, front: [] }, seen = [];
 	for (let i = 0; i < 10; i++) { const p = G.nextCard(gi, ui, sti, si, { core: new Set([9]), units: new Set([9]) }); seen.push(p.id + (p.interleaved ? '*' : '')); if (p.interleaved) sti.set(p.id, 'growing'); si.last = p.id; si.n++; si.due.set(7, si.n); si.due.set(8, si.n); }
 	assert(seen[4] === '9*' && seen[8] === '1*' && seen.filter(x => x.endsWith('*')).length === 2, `a due review every ${T.REVIEW_EVERY} cards, study unit first, while learning cards are always due (${seen.join(' ')})`);
+	// the interleaved review goes to an open study unit before done ones, even when those are wilted (a save's badge stuck at 20, 2026-12-26)
+	const uo = new Map([[1, est(0, 20 * HOUR)], [7, unit({ score: 1, lastSeen: NOW })], [8, est(1, 70 * HOUR)], [9, est(0, 5 * HOUR)]]);
+	const po = G.nextCard(gi, uo, G.classify(uo, gi.owned, NOW), { n: T.REVIEW_EVERY, due: new Map(), last: null, front: [] }, { core: new Set([9]), units: new Set([8, 9]) });
+	assert(po.id === 9 && po.interleaved, 'interleaved review: an open study unit (ripe) before a done one (wilted)');
+	assert(G.ripeAt(est(0, 0)) === NOW + T.INTERVAL[0] && G.status(est(0, 0), G.ripeAt(est(0, 0))) === 'ripe', 'ripeAt: the second a growing unit turns ripe');
 	assert(G.studyDone({ tier: 0, score: T.STUDY_DONE_SCORE }) && !G.studyDone({ tier: 1, score: 4 }) && G.studyDone({ tier: 2, score: 0 }) && !G.studyDone(undefined),
 		`core done: ★★ or score ${T.STUDY_DONE_SCORE}`);
 	assert(G.studyDone({ tier: 0, score: T.ESTABLISHED }, false) && G.studyDone({ tier: 1, score: 0 }, false) && !G.studyDone({ tier: 0, score: 2 }, false),

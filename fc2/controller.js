@@ -263,6 +263,21 @@ class FC2Core {
 		}
 		return { id: f.id, due, left };
 	}
+	/**
+	 * When the next unit joins each tab's count by itself (clock seconds, null: none is growing toward it): play = the next growing unit
+	 * of the Play set to turn ripe, study = the same among study units that are not done yet (done ones never count there).
+	 */
+	nextDue(play = this.playSet()) {
+		const f = this.studyInfo(), r = { play: null, study: null };
+		const soonest = (a, t) => (a === null || t < a ? t : a);
+		for (const [id, s] of play) {   // the Play set always holds every study unit, also with opts.studyOnly
+			if (s !== 'growing') continue;
+			const u = this.unitOf(id), t = G.ripeAt(u);
+			r.play = soonest(r.play, t);
+			if (f && f.units.has(id) && !G.studyDone(u, f.core.has(id))) r.study = soonest(r.study, t);
+		}
+		return r;
+	}
 	/** Study tab rows: [{ id, core, score, tier, st, done }]: core first, open before done, lowest score first; null without a group. */
 	studyStatus(st = this.classify()) {
 		const f = this.studyInfo();

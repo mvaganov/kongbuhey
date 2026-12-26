@@ -373,8 +373,9 @@ function makeRunner(sim, logPath) {
 		'buy-numbers'() { return core.buyNumbers() ? 'number board bought' : 'cannot buy the number board'; },
 		wait(hours) { core.pauseSession(); sim.ms += Number(hours) * 3600 * 1000; if (core.card && !core.card.done) core.card = null; return `clock +${hours} h: ${new Date(sim.ms).toISOString()}`; },
 		status() {
+			const next = core.nextDue(), dueIn = () => ['play', 'study'].map(k => `${k} ${next[k] ? `${Math.ceil((next[k] - sim.clock.sec()) / 60)} min` : '-'}`).join(', ');
 			const g = core.g, c = core.counts();
-			return `level ${g.level} xp ${g.xp}/${G.xpToNext(g.level)} coins ${g.coins} owned ${g.owned.length} stars ${g.owned.reduce((n, id) => n + core.unitOf(id).tier, 0)} seals ${g.seals} | ${Object.entries(c).map(([k, n]) => `${k} ${n}`).join(' ')} | pull ${G.pullCost(g)} (${core.pullBlocked() || 'ready'}) | verified examples ready ${(core.examplesUsable() || {}).usable}/${(core.examplesUsable() || {}).total} | ${new Date(sim.ms).toISOString()}`;
+			return `level ${g.level} xp ${g.xp}/${G.xpToNext(g.level)} coins ${g.coins} owned ${g.owned.length} stars ${g.owned.reduce((n, id) => n + core.unitOf(id).tier, 0)} seals ${g.seals} | ${Object.entries(c).map(([k, n]) => `${k} ${n}`).join(' ')} | pull ${G.pullCost(g)} (${core.pullBlocked() || 'ready'}) | verified examples ready ${(core.examplesUsable() || {}).usable}/${(core.examplesUsable() || {}).total} | next due: ${dueIn()} | ${new Date(sim.ms).toISOString()}`;
 		},
 		units(text = '') {
 			return core.g.owned.filter(id => !text || ko(id).includes(text)).map(id => { const p = core.unitOf(id); return `${id} ${ko(id)} score ${p.score} tier ${p.tier}`; }).join('\n') || '(none)';

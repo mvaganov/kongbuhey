@@ -177,6 +177,23 @@ test('study group (Study tab): the newest by default, unlocked without a pull, n
 	assert.match(sim.runCommand(api, 'study newest'), /^study \S+: 0 units unlocked/, 'turning it back on: already unlocked');
 });
 
+test('next-due countdown: play and study are separate, and the count goes up when it runs out', () => {
+	const T = require('../fc2/game.js').T;
+	const s = sim.createSim({ seed: 4 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	assert.deepStrictEqual(core.nextDue(), { play: null, study: null }, 'nothing growing: no countdown');
+	const now = core.clock.sec(), f = core.studyInfo(), [a, b] = core.studyStatus().filter(r => r.core).map(r => r.id);
+	core.prog.set(a, { score: 3, tier: 0, lastCorrect: now, lastSeen: now });              // open: back in 4 h
+	core.prog.set(b, { score: T.STUDY_DONE_SCORE, tier: 0, lastCorrect: now - 3600, lastSeen: now });   // done: only Play counts it, in 3 h
+	assert.deepStrictEqual(core.nextDue(), { play: now + 3 * 3600, study: now + 4 * 3600 });
+	const ripe = () => core.counts(core.playSet()).ripe, due = core.studyCounts().due;
+	s.ms += 3 * 3600e3 - 1000; assert.strictEqual(ripe(), 0);
+	s.ms += 1000; assert.strictEqual(ripe(), 1); assert.strictEqual(core.studyCounts().due, due, 'a done unit never joins the Study count');
+	s.ms += 3600e3; assert.strictEqual(core.studyCounts().due, due + 1);
+	assert.ok(f.core.has(a));
+	assert.match(sim.runCommand(sim.makeRunner(s, null), 'status'), /next due: play -, study -/);
+});
+
 test('several study groups at once (exam review): units of every ticked group unlocked, merged order, toggling one off', () => {
 	const s = sim.createSim({ seed: 9, opts: { study: 'off' } }), core = s.core;
 	s.addCustomNames(); core.newGame(false);

@@ -31,6 +31,12 @@ const PARTICLES = { sparks: ['Sparks', 0], stars: ['Stars', 250], petals: ['Peta
 const SPEAK_MODES = [['none', "Don't speak"], ['front', 'When the front is shown'], ['back', 'When the back is shown'], ['both', 'Front and back']];
 const DEFAULT_OPTS = (window.FC2Controller && window.FC2Controller.DEFAULT_OPTS) || {};   // defined in controller.js (shared with tools/fc2_sim.js)
 const nowSec = () => Math.floor(Date.now() / 1000);
+/** Seconds as a very short countdown: 4:05, 3h 07m, 2d 5h. */
+const countdown = s => {
+	s = Math.max(0, Math.ceil(s));
+	const pad = n => String(n).padStart(2, '0'), m = Math.floor(s / 60), h = Math.floor(m / 60);
+	return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h ? `${h}h ${pad(m % 60)}m` : `${m}:${pad(s % 60)}`;
+};
 const fmt = n => Math.round(n).toLocaleString();
 const dur = s => s < 90 ? `${Math.max(1, Math.round(s))}s` : s < 5400 ? `${Math.round(s / 60)}m` : s < 129600 ? `${Math.round(s / 3600)}h` : `${Math.round(s / 86400)}d`;
 const hangulOf = text => String(text).replace(/[^가-힣]/g, '');
@@ -204,6 +210,7 @@ class FC2App {
 		this.render();
 		if (DEBUG !== null) this.debugScene(DEBUG);
 		setInterval(() => { if (this.tab === 'map' && this.modalHidden() && !this.cheat) this.renderScreen(false); }, 15000);
+		setInterval(() => this.tickDue(), 1000);
 	}
 
 	/** First launch: adopt scores, timestamps, notes and flags from flashcards/ (kb.fc.v1.*). Scored cards start owned. */
@@ -387,10 +394,22 @@ class FC2App {
 	}
 
 	renderTabs() {
-		const p = this.core.counts(this.core.playSet()), due = p.ripe + p.wilted, qs = this.g.quests, fc = this.core.studyCounts();
+		const play = this.core.playSet(), p = this.core.counts(play), due = p.ripe + p.wilted, qs = this.g.quests, fc = this.core.studyCounts();
 		const claim = qs ? qs.list.filter(q => !q.claimed && q.have >= q.need).length + (!qs.bonus && qs.list.every(q => q.claimed) ? 1 : 0) : 0;
+		this.nextDue = this.core.nextDue(play);
+		const timer = key => `<small class="next-due" data-due="${key}" title="Time until the next unit joins this count">${this.dueText(key)}</small>`;
 		const tab = (id, icon, label, badge = '') => `<button type="button" class="tab${this.tab === id ? ' on' : ''}" data-act="tab" data-tab="${id}"><span>${icon}</span>${label}${badge}</button>`;
-		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', due ? `<em>${due}</em>` : '') + (this.core.studyGroups().length ? tab('study', '📖', 'Study', fc && fc.due ? `<em>${fc.due}</em>` : '') : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
+		this.$('#tabs').innerHTML = tab('map', '🗺', 'Map', claim ? `<em>${claim}</em>` : '') + tab('play', '▶', 'Play', (due ? `<em>${due}</em>` : '') + timer('play')) + (this.core.studyGroups().length ? tab('study', '📖', 'Study', (fc && fc.due ? `<em>${fc.due}</em>` : '') + (fc ? timer('study') : '')) : '') + tab('shop', '🛒', 'Shop') + tab('slots', '🎒', 'Slots', this.emptySlots() ? `<em>${this.emptySlots()}</em>` : '') + tab('menu', '☰', 'Menu');
+	}
+
+	/** Countdown under Play / Study: time until core.nextDue, "–" when no unit is on its way. */
+	dueText(key) { const t = this.nextDue && this.nextDue[key]; return t ? countdown(t - this.clock.sec()) : '–'; }
+	/** Once a second: move the countdowns; when one runs out, recount (the badge goes up and the next countdown starts). */
+	tickDue() {
+		if (!this.g || !this.nextDue) return;
+		const now = this.clock.sec();
+		if (Object.values(this.nextDue).some(t => t && t <= now)) { this.renderTabs(); return; }
+		this.root.querySelectorAll('#tabs [data-due]').forEach(el => { const text = this.dueText(el.dataset.due); if (el.textContent !== text) el.textContent = text; });
 	}
 
 	go(tab) {
@@ -410,7 +429,16 @@ class FC2App {
 		const el = this.$('#screen'), y = el.scrollTop;
 		el.className = 'tab-' + this.tab;
 		el.innerHTML = this.tab === 'map' ? this.mapHtml() : this.tab === 'play' ? this.playHtml() : this.tab === 'shop' ? this.shopHtml() : this.tab === 'slots' ? this.slotsHtml() : this.tab === 'study' ? this.studyHtml() : this.menuHtml();
+		this.renderActionBar();   // before the scroll position: the bar takes its height from #screen
 		if (animate) { el.classList.add('enter'); el.scrollTop = 0; } else el.scrollTop = y;
+	}
+
+	/** Buttons that answer the card, between #screen and the tabs: outside the scrolling area, so they stay put and never cover the card. */
+	renderActionBar() {
+		let bar = this.$('#actionbar');
+		if (!bar) { bar = document.createElement('div'); bar.id = 'actionbar'; this.$('#screen').after(bar); }
+		const html = this.tab === 'play' ? this.scorebarHtml() : '';
+		if (html !== this.actionHtml) { bar.innerHTML = html; this.actionHtml = html; }
 	}
 
 	toast(text) {
@@ -884,6 +912,14 @@ class FC2App {
 		if (back) location.href = back; else { this.pickCard(); this.renderTabs(); this.renderScreen(true); }
 	}
 
+	/** Self-score buttons (back of a card) or Continue (after a trial's verdict); '' when the card cannot be answered this way now. */
+	scorebarHtml() {
+		const k = this.card;
+		if (!k || k.side !== 'back') return '';
+		if (k.mode === 'trial') return '<nav class="scorebar one"><button type="button" class="btn primary wide" data-act="continue">Continue ▶</button></nav>';
+		return `<nav class="scorebar">${SCORES.map(([v, label]) => `<button type="button" class="score" data-act="score" data-v="${v}" style="--h:${SCORE_HUE[v]}"><b>${v > 0 ? '+' : ''}${v}</b>${label}</button>`).join('')}</nav>`;
+	}
+
 	playHtml() {
 		const s = this.session, k = this.card;
 		if (this.core.review && !k && this.core.reviewComplete()) return this.reviewDoneHtml();
@@ -892,9 +928,8 @@ class FC2App {
 		const mode = k.mode === 'trial' ? '<span class="mode m-trial">⚔ Trial</span>' : k.mode === 'harvest' ? `<span class="mode m-harvest">${STATUS_LABEL[k.st]} · ${T.HARVEST_PAY[p.tier]} 냥</span>`
 			: k.mode === 'learn' ? `<span class="mode m-learn">🌱 Learning ${Math.max(0, p.score)}/${T.ESTABLISHED}</span>` : '<span class="mode m-practice">Practice · nothing ripe</span>';
 		const pips = Array.from({ length: T.ROUND }, (_, i) => `<i class="${i < s.round.n ? 'on' : ''}"></i>`).join('');
-		const scorebar = k.mode === 'trial' ? (k.side === 'back' ? '<nav class="scorebar one"><button type="button" class="btn primary wide" data-act="continue">Continue ▶</button></nav>' : '') : k.side === 'back' ? `<nav class="scorebar">${SCORES.map(([v, label]) => `<button type="button" class="score" data-act="score" data-v="${v}" style="--h:${SCORE_HUE[v]}"><b>${v > 0 ? '+' : ''}${v}</b>${label}</button>`).join('')}</nav>` : '';
 		return `${this.core.review ? this.reviewBarHtml() : ''}<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
-			<article class="card ${k.side} k-${k.mode}" id="card">${this.cardHtml()}</article>${scorebar}`;
+			<article class="card ${k.side} k-${k.mode}" id="card">${this.cardHtml()}</article>`;
 	}
 
 	flip() {

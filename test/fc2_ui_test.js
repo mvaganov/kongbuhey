@@ -171,7 +171,15 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 	await step('learn a card', async () => {
 		app.go('play');
 		assert(app.card && app.card.mode !== 'trial', 'Play shows a learning card');
+		assert(!d.querySelector('.scorebar') && d.querySelector('#tabs [data-due="play"]'), 'the front has no score buttons; a countdown sits under Play');
 		app.flip();
+		assert(d.querySelectorAll('#actionbar .score').length === 5 && !d.querySelector('#screen .score') && d.querySelector('#screen').nextElementSibling.id === 'actionbar',
+			'the score buttons sit between the scrolling area and the tabs, not inside the scroll');
+		const real = app.nextDue, soon = app.clock.sec() + 3725;
+		app.nextDue = { play: soon, study: null }; app.tickDue();
+		assert(/^1h 0[12]m$/.test(d.querySelector('[data-due="play"]').textContent) && (!d.querySelector('[data-due="study"]') || d.querySelector('[data-due="study"]').textContent === '–'), 'the countdowns show the time left, or – when nothing is on its way');
+		app.nextDue = { play: app.clock.sec() - 1, study: null }; app.tickDue();
+		assert(JSON.stringify(app.nextDue) === JSON.stringify(real), 'a countdown that ran out recounts the tabs');
 		click('[data-act="score"]');
 		assert(app.g.totals.answers === 1 && app.g.coins > 0, 'scoring a card is recorded and pays coins');
 		await until(() => app.card && !app.card.done);   // let the card swap finish
