@@ -19,8 +19,9 @@ process.on('exit', () => {
 
 /**
  * test.js - the test runner for Kongbuhey. It owns no checks: every check is a test/*_test.js suite, found and ordered by the tags
- * in its header (test/suite_discovery.js lists them and the stages). test.js runs the stages in order and the suites one at a
- * time, each as a child process, and stops at the first failure, so the cheap static and data stages gate the slow ones. Then it
+ * in its header (test/suite_discovery.js lists them and the stages). test.js runs the static stage, the data stage, then
+ * the rest, and stops at a failure, so the cheap static and data stages gate the slow ones. Suites run side by side, each in its own
+ * process with its own result files, collated in stage order at the end (test/suite_runner.js); --serial runs them one at a time. Then it
  * stamps the phone pages' builds (tools/stamp.js), notes the slower checks that are due and refreshes unfinished_work.txt.
  *
  * Usage:
@@ -29,6 +30,8 @@ process.on('exit', () => {
  *   node test.js <source>        # Scope generation and study-text checks to one source (e.g. node test.js studytext21)
  *   node test.js -v, --verbose   # One line per suite instead of per stage
  *   node test.js --only a,b      # Only these slower checks (sweep, browser, bench, cli, select, datatools, bugtools, sim; tools/checks.js), nothing else
+ *   node test.js --serial        # One suite at a time, in order: rules out races between suites (also: KONGBUHEY_TEST_JOBS=1)
+ *   node test.js --jobs N        # At most N suites side by side
  *   node test.js --repo <dir>    # Testing a copy (agents: /tmp/kb): the flag and check state go to the real repo <dir>
  *   node test.js --no-samples    # Skip the sample sentences for units added since the last commit
  *
@@ -43,7 +46,7 @@ const path = require('path');
 const fs = require('fs');
 const Checks = require('./tools/checks.js');
 const SuiteDiscovery = require('./test/suite_discovery.js');
-const { suiteAssertionCount } = require('./test/suite_summary.js');
+const { runSuites, defaultJobs, parseJobs } = require('./test/suite_runner.js');
 
 function printHelp() {
 	const stages = SuiteDiscovery.STAGES.map(s => `  ${s.id.padEnd(11)} ${s.title}`).join('\n');
@@ -52,14 +55,15 @@ function printHelp() {
 USAGE:
   node test.js [source] [options]
 
-Runs every test/*_test.js, stage by stage, one at a time, stopping at the first failure. Each suite says in its header where
-and how it runs (@stage, @name, @order, @args-default, @args-full, @full-only, @slow, @echo: test/suite_discovery.js); a
+Runs every test/*_test.js, up to ${defaultJobs()} side by side on this computer, and stops at a failure: the static stage, then the data
+stage, then all others together. Suites tagged @alone never overlap another. Each suite says in its header where
+and how it runs (@stage, @name, @order, @args-default, @args-full, @full-only, @alone, @slow, @echo: test/suite_discovery.js); a
 missing or malformed header stops the run before anything runs. Run one suite alone: node test/<name>_test.js.
 
 STAGES (in order):
 ${stages}
 
-OUTPUT: one line per stage (suites, assertions, time, slowest suites); on a failure the failing suite's output, how to rerun
+OUTPUT: one line per stage (suites, assertions, their times added up, slowest suites); on a failure the failing suite's output, how to rerun
 it, and the stages not run. The last lines: the verdict, the slower checks due, flag files written, unfinished work.
 
 OPTIONS:
@@ -67,6 +71,8 @@ OPTIONS:
   -v, --verbose        One line per suite (name, assertions, time)
   --full               Everything, including every slower check (tools/checks.js); clears ]test_full.txt when it passes
   --only a,b           Run only these slower checks (sweep, browser, bench, cli, select, datatools, bugtools, sim); what node tools/flags.js resolve uses
+  --serial             One suite at a time, in order; use it when a parallel failure looks like interference between suites
+  --jobs N             At most N suites side by side (1 = --serial). Default from KONGBUHEY_TEST_JOBS, else ${defaultJobs()} here
   --repo <dir>         When testing a copy: read and write the flag and check state in the real repo <dir>
   --no-samples         Skip the 3 sample sentences printed for each unit added since the last commit (tools/new_unit_samples.js)
   -h, --help           Display this help text and exit
@@ -101,6 +107,7 @@ function expeditorLine() {
 	try { const E = require('./tools/expeditor.js'); return E.summaryLine(E.run({ repo: flagRepo })); } catch (err) { return `(expeditor failed: ${err.message})`; }
 }
 
+const jobsText = jobs => (jobs > 1 ? `up to ${jobs} suites side by side` : 'one suite at a time');
 const sec = ms => `${(ms / 1000).toFixed(1)}s`;
 const short = file => file.replace(/_test\.js$/, '');
 
@@ -124,47 +131,41 @@ function trimOutput(text) {
 	return [...failing, `... (${lines.length} lines; the last 20:)`, ...lines.slice(-20)].join('\n');
 }
 
-/** Runs one stage's suites; returns { count, ms, skipped, timings, echoed }. Fails the run at the first failing suite. */
-function runStage(stage, suites, ctx) {
-	const child_process = require('child_process');
-	const res = { count: 0, ms: 0, skipped: [], timings: [], echoed: [] };
-	for (const s of suites) {
-		const t0 = Date.now(), rel = path.relative(__dirname, s.path).split(path.sep).join('/');
-		const rerun = `node ${rel}${s.args.length ? ' ' + s.args.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ') : ''}`;
-		const where = `${stage.id}: ${rel} (${s.name})`;
-		let out;
-		try {
-			out = child_process.execFileSync(process.execPath, [s.path, ...s.args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024, env: ctx.env });
-		} catch (err) {
-			fail(`${where}, exit ${err.status}, ${sec(Date.now() - t0)}`, [err.stdout, err.stderr].filter(Boolean).join('\n') || err.message, { rerun, notRun: ctx.after });
-		}
-		const ms = Date.now() - t0;
-		res.ms += ms;
-		const skip = out.match(/^SKIPPED: (.*)$/m);
-		// A suite must report its assertions: one that exits 0 without running them (vs_tune printed its help when a test
-		// required it, 2026-12-06, and 540 assertions silently stopped) fails here instead of passing.
-		const count = suiteAssertionCount(out);
-		if (skip && !(count > 0)) { res.skipped.push(`${short(s.file)}: ${skip[1]}`); if (ctx.verbose) console.log(`  ${s.name}: skipped (${skip[1]})`); continue; }
-		if (!(count > 0)) fail(where, `exited 0 but reported no assertions (it must print "N passed", "TOTAL TESTS: N", "TOTAL: N", "RESULTS: x/N", [PASS] lines, or "SKIPPED: <reason>"). Did it exit before its tests?\n--- output ---\n${out.slice(-1500)}`, { rerun, notRun: ctx.after });
-		if (out.includes('FAILED:      ') && !out.includes('FAILED:      0')) fail(where, out, { rerun, notRun: ctx.after });
-		res.count += count;
-		res.timings.push({ file: s.file, ms });
-		if (ctx.verbose) console.log(`  ${s.name}: ${count.toLocaleString()} ${sec(ms)}`);
-		if (s.echo) res.echoed.push({ heading: s.echo, lines: out.split('\n').filter(l => /^ {2}\S/.test(l) && !/\[PASS\]/.test(l)) });   // @echo: e.g. the bench's timing table
+const relOf = s => path.relative(__dirname, s.path).split(path.sep).join('/');
+const rerunOf = s => `node ${relOf(s)}${s.args.length ? ' ' + s.args.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(' ') : ''}`;
+
+/**
+ * Stops the run on failed suites. In a parallel run each is first run again, alone: that never turns the failure into a pass, it only
+ * says whether the suite itself is broken or something running beside it disturbed it.
+ */
+async function failSuites(run, { jobs, env, notRun }) {
+	const bad = run.results.filter(r => !r.ok), first = bad[0];
+	const where = r => `${r.suite.stage}: ${relOf(r.suite)} (${r.suite.name})`;
+	const notes = [];
+	if (jobs > 1) {
+		const again = await runSuites(bad.map(r => r.suite), { jobs: 1, cwd: __dirname, env, stopOnFail: false });
+		again.results.forEach((r, i) => notes.push(r.ok
+			? `${where(bad[i])}: PASSED when run again alone. Still a failure: it may depend on timing or share a file with a suite that ran beside it. Compare with node test.js --serial; if so, tag it @alone (test/suite_discovery.js) or give it its own files.`
+			: `${where(bad[i])}: fails alone too, so parallel running is not the cause`));
+		if (again.dir) fs.rmSync(again.dir, { recursive: true, force: true });
 	}
-	return res;
+	const text = r => [r.problem, r.out, r.err].filter(Boolean).join('\n');
+	for (const r of bad.slice(1)) console.log(`FAIL ${where(r)}, ${sec(r.ms)}\n${trimOutput(text(r))}\nRerun alone: ${rerunOf(r.suite)}`);
+	for (const n of notes) console.log(`>>> ${n}`);
+	console.log(`Full output of this run: ${run.dir}`);
+	fail(`${where(first)}, ${sec(first.ms)}`, text(first), { rerun: rerunOf(first.suite), notRun });
 }
 
-function runTests(options = {}) {
-	const full = options.full || false;
+async function runTests(options = {}) {
+	const full = options.full || false, jobs = options.jobs || parseJobs(process.env.KONGBUHEY_TEST_JOBS);
 	const repoDir = options.repoDir || __dirname;
 	flagRepo = repoDir; flagBefore = readFlagFiles(repoDir);
 	runStart = Date.now(); runMode = options.only ? 'only' : full ? 'full' : 'default';
-	if (options.only) return runOnly(options.only, repoDir);
+	if (options.only) return runOnly(options.only, repoDir, jobs);
 	let dueChecks = [];
 	try { dueChecks = Checks.note(__dirname, repoDir); } catch (err) { dueChecks = [{ name: '?', changed: [`flag check failed: ${err.message}`] }]; }
 
-	console.log(`kongbuhey tests: ${full ? '--full' : 'default'} run${options.targetSource ? `, source ${options.targetSource}` : ''} (${PLATFORM})`);
+	console.log(`kongbuhey tests: ${full ? '--full' : 'default'} run${options.targetSource ? `, source ${options.targetSource}` : ''}, ${jobsText(jobs)} (${PLATFORM})`);
 
 	// The suites must describe themselves correctly before anything runs: a broken header would silently drop or misplace a suite.
 	const discovered = SuiteDiscovery.discover(__dirname, Checks.NAMES);
@@ -177,18 +178,34 @@ function runTests(options = {}) {
 	const stages = SuiteDiscovery.STAGES;
 	let suitesRun = 0, total = 0;
 	const skippedAll = [], echoed = [];
-	stages.forEach((stage, i) => {
-		const suites = SuiteDiscovery.forStage(__dirname, stage.id, { full, repo: repoDir });
-		if (!suites.length) return;
-		if (options.verbose) console.log(`${stage.title}:`);
-		const r = runStage(stage, suites, { env, verbose: options.verbose, after: stages.slice(i + 1).map(s => s.title) });
-		suitesRun += suites.length - r.skipped.length; total += r.count;
-		skippedAll.push(...r.skipped); echoed.push(...r.echoed);
-		// Name the suites that cost real time (>= 5 s), slowest first, so a long run says where it went.
-		const slow = r.timings.filter(t => t.ms >= 5000).sort((a, b) => b.ms - a.ms).slice(0, 3).map(t => `${short(t.file)} ${sec(t.ms)}`);
-		const n = suites.length - r.skipped.length;
-		console.log(`${stage.title.padEnd(16)} ${String(n).padStart(2)} suite${n === 1 ? ' ' : 's'} ${r.count.toLocaleString().padStart(6)} assertions ${sec(r.ms).padStart(6)}${slow.length ? `  slowest: ${slow.join(', ')}` : ''}${r.skipped.length ? `  (${r.skipped.length} skipped)` : ''}`);
-	});
+	const planned = stages.map(stage => ({ stage, suites: SuiteDiscovery.forStage(__dirname, stage.id, { full, repo: repoDir }) })).filter(p => p.suites.length);
+	// Serial: stage by stage. Parallel: the gate stages one by one, then all the others together (they do not depend on each other).
+	const groups = [];
+	for (const p of planned) {
+		const last = groups[groups.length - 1];
+		if (jobs > 1 && last && !p.stage.gate && !last[0].stage.gate) last.push(p); else groups.push([p]);
+	}
+	for (const [g, group] of groups.entries()) {
+		const run = await runSuites(group.flatMap(p => p.suites), { jobs, cwd: __dirname, env, timesDir: repoDir });
+		if (run.results.some(r => !r.ok)) {
+			await failSuites(run, { jobs, env, notRun: [...run.notRun.map(s => short(s.file)), ...groups.slice(g + 1).flat().map(p => p.stage.title)] });
+		}
+		for (const { stage } of group) {
+			const all = run.results.filter(r => r.suite.stage === stage.id), done = all.filter(r => !r.skipped), skipped = all.filter(r => r.skipped);
+			if (options.verbose) {
+				console.log(`${stage.title}:`);
+				for (const r of all) console.log(r.skipped ? `  ${r.suite.name}: skipped (${r.skipped})` : `  ${r.suite.name}: ${r.count.toLocaleString()} ${sec(r.ms)}`);
+			}
+			const n = done.length, count = done.reduce((a, r) => a + r.count, 0), ms = all.reduce((a, r) => a + r.ms, 0);
+			suitesRun += n; total += count;
+			skippedAll.push(...skipped.map(r => `${short(r.suite.file)}: ${r.skipped}`));
+			// @echo: e.g. the bench's timing table
+			for (const r of done) if (r.suite.echo) echoed.push({ heading: r.suite.echo, lines: r.out.split('\n').filter(l => /^ {2}\S/.test(l) && !/\[PASS\]/.test(l)) });
+			// Name the suites that cost real time (>= 5 s), slowest first, so a long run says where it went.
+			const slow = done.filter(r => r.ms >= 5000).sort((a, b) => b.ms - a.ms).slice(0, 3).map(r => `${short(r.suite.file)} ${sec(r.ms)}`);
+			console.log(`${stage.title.padEnd(16)} ${String(n).padStart(2)} suite${n === 1 ? ' ' : 's'} ${count.toLocaleString().padStart(6)} assertions ${sec(ms).padStart(6)}${slow.length ? `  slowest: ${slow.join(', ')}` : ''}${skipped.length ? `  (${skipped.length} skipped)` : ''}`);
+		}
+	}
 	for (const s of skippedAll) console.log(`skipped ${s}`);
 	for (const e of echoed) { console.log(e.heading); for (const l of e.lines) console.log(l); }
 
@@ -213,19 +230,21 @@ function runTests(options = {}) {
 }
 
 /** `--only a,b`: run just these slower checks (tools/checks.js), record the passes, update the flag. */
-function runOnly(names, repoDir) {
+async function runOnly(names, repoDir, jobs) {
 	const bad = names.filter(n => !Checks.NAMES.includes(n));
 	if (bad.length || !names.length) { console.error(`--only: unknown check ${bad.join(', ') || '(none given)'} (checks: ${Checks.NAMES.join(', ')})`); process.exit(2); }
-	console.log(`Slower checks: ${names.join(', ')}`);
-	const results = Checks.run(__dirname, names, repoDir);
+	console.log(`Slower checks, ${jobsText(jobs)}: ${names.join(', ')}`);
+	const results = await Checks.run(__dirname, names, repoDir, { jobs });
 	for (const r of results) {
 		console.log(`  ${r.ok ? '[ PASS ]' : '[ FAIL ]'} ${r.name.padEnd(8)} ${(r.ms / 1000).toFixed(1)}s  ${Checks.CHECKS[r.name].desc}`);
+		if (!r.ok && jobs > 1) console.log('      (to rule out interference between suites: node test.js --serial --only ' + r.name + ')');
 		if (!r.ok) console.log(r.out.split('\n').filter(l => /FAIL|Error|error|FAILED/.test(l)).slice(0, 15).map(l => '      ' + l).join('\n'));
 	}
 	const passed = results.filter(r => r.ok).map(r => r.name);
 	const left = Checks.markPassed(__dirname, repoDir, passed);
 	console.log(left.length ? `Still due: ${left.map(x => x.name).join(', ')} (${Checks.FLAG} stays)` : `Nothing due: ${Checks.FLAG} removed`);
 	for (const l of flagsWrittenLines()) console.log(`>>> ${l}`);
+	console.log(`${passed.length}/${names.length} passed in ${sec(Date.now() - runStart)}`);
 	logRun(passed.length === names.length, names.filter(n => !passed.includes(n)).join(','));
 	if (passed.length < names.length) process.exit(1);
 	return { success: true };
@@ -233,20 +252,24 @@ function runOnly(names, repoDir) {
 
 if (require.main === module) {
 	const args = process.argv.slice(2);
-	const opts = { targetSource: null, verbose: false, full: false, repoDir: null, only: null, samples: true };
+	const opts = { targetSource: null, verbose: false, full: false, repoDir: null, only: null, samples: true, jobs: null };
+	const jobsFrom = value => { try { return parseJobs(value); } catch (err) { console.error(err.message); process.exit(2); } };
 	for (let i = 0; i < args.length; i++) {
 		const arg = args[i];
 		if (arg === '-h' || arg === '--help' || arg === 'help') { printHelp(); process.exit(0); }
 		else if (arg === '-v' || arg === '--verbose') opts.verbose = true;
 		else if (arg === '--full') opts.full = true;
 		else if (arg === '--no-samples') opts.samples = false;
+		else if (arg === '--serial') opts.jobs = 1;
+		else if (arg === '--jobs') opts.jobs = jobsFrom(args[++i] || 'nothing');
 		else if (arg === '--only') opts.only = String(args[++i] || '').split(',').map(x => x.trim()).filter(Boolean);
 		else if (arg === '--repo') {
 			opts.repoDir = path.resolve(args[++i] || '.');
 			if (!fs.existsSync(path.join(opts.repoDir, 'test.js'))) { console.error(`--repo ${opts.repoDir}: not a kongbuhey checkout (no test.js)`); process.exit(2); }
 		} else if (!arg.startsWith('-')) opts.targetSource = arg;
 	}
-	runTests(opts);
+	if (!opts.jobs) opts.jobs = jobsFrom(process.env.KONGBUHEY_TEST_JOBS);
+	runTests(opts).catch(err => { console.error(err); process.exit(1); });
 }
 
 module.exports = { printHelp, runTests };

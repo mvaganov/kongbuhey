@@ -112,24 +112,23 @@ function note(root, repo) {
 	return list;
 }
 
-/** [suite path, ...@args-full] for a check: the test/*_test.js tagged @slow <name>. Throws when none is. */
-function suiteArgs(root, name, repo) {
+/** The suite of a check, ready to run: the test/*_test.js tagged @slow <name> with its @args-full. Throws when none is. */
+function suiteOf(root, name, repo) {
 	const D = require('../test/suite_discovery.js');
 	const s = D.discover(root).suites.find(x => x.slow === name);
 	if (!s) throw new Error(`check ${name}: no test/*_test.js is tagged @slow ${name}`);
-	return [s.path, ...D.argsFor(s, true, repo)];
+	return { ...s, args: D.argsFor(s, true, repo) };
 }
 
-/** Runs checks in the checkout at root (repo: the real repo, for checks that write there); returns [{ name, ok, ms, out }]. */
-function run(root, names, repo = root) {
-	const { spawnSync } = require('child_process');
-	return names.map(name => {
-		const t0 = Date.now();
-		const args = suiteArgs(root, name, repo);
-		const r = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
-		const out = (r.stdout || '') + (r.stderr || '');
-		return { name, ok: r.status === 0, ms: Date.now() - t0, out };
-	});
+/**
+ * Runs checks in the checkout at root (repo: the real repo, for checks that write there), at most `jobs` side by side, all of them
+ * even when one fails. Resolves to [{ name, ok, ms, out }] in the order of names. Records nothing: the caller calls markPassed once,
+ * after every check has ended, so check_state.json has a single writer.
+ */
+async function run(root, names, repo = root, { jobs = 1 } = {}) {
+	const { runSuites } = require('../test/suite_runner.js');
+	const { results } = await runSuites(names.map(n => suiteOf(root, n, repo)), { jobs, cwd: root, stopOnFail: false, timesDir: repo });
+	return results.map((r, i) => ({ name: names[i], ok: r.ok, ms: r.ms, out: [r.problem, r.out, r.err].filter(Boolean).join('\n') }));
 }
 
 module.exports = { FLAG, CHECKS, NAMES, due, note, markPassed, writeFlag, run, hashes };

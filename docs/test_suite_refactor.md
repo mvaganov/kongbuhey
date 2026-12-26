@@ -74,6 +74,7 @@ Alternatives considered:
 - Is parallel execution wanted, given the logs then interleave unless buffered?
   **No.** Suites stay sequential and deterministic: parallel runs would raise the token cost of his workflows and risk build-time
   race conditions. Step 6 is dropped; do not add a parallel option.
+  **Reversed by the owner 2026-12-26:** parallel is implemented, with `--serial` kept (docs/architecture.md section 5).
 - Should the bench move into `test/` as a wrapper so every suite is discoverable from one folder?
   **Yes, move it.** It is now `test/bench_test.js` (tagged `@slow bench`, `@full-only`); `tools/bench_generation.js` is a thin
   wrapper so `node tools/bench_generation.js --save` and older notes keep working.

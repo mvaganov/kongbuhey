@@ -13,6 +13,7 @@
  * @name CLI --help (fast, exit 0, no writes)
  * @order 50
  * @full-only
+ * @alone
  * @slow cli
  */
 'use strict';

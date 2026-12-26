@@ -32,6 +32,7 @@
  * @name Generation bench (speed + output unchanged)
  * @order 60
  * @full-only
+ * @alone
  * @args-full --repo {repo}
  * @slow bench
  * @echo Generation bench (ms; "was" = test/bench_baseline.json):

@@ -391,16 +391,24 @@ Rules that keep them exact:
 ## 5. Quality loop and tests
 - Correctness of Korean comes from fixtures, not self-checks: "⚐ Bad sentence" flags -> `tools/triage_flags.js` -> `test/golden_sentences.json`
   (open = known bug), plus slot fixtures and gap classes from `tools/vs_tune.js`. A bug is fixed only with a fixture.
-- `node test.js` (~30-90 s by disk) is only a runner: every check is a `test/*_test.js` suite. `test/suite_discovery.js` reads the
-  tags in each suite's header (`@stage`, `@name`, `@order`, `@args-default`, `@args-full`, `@full-only`, `@slow <check>`, `@echo`;
+- `node test.js` (~15 s on the owner's laptop, ~55 s with `--serial`) is only a runner: every check is a `test/*_test.js` suite. `test/suite_discovery.js` reads the
+  tags in each suite's header (`@stage`, `@name`, `@order`, `@args-default`, `@args-full`, `@full-only`, `@alone`, `@slow <check>`, `@echo`;
   the list and the stages are in that file's header) and the run stops before anything runs on a missing or malformed tag. Stages,
   in order: static (lint, code hygiene, Hangul ratchet), data (data.js rows, tag taxonomy, homonyms), generation (smoke generation,
-  study-text gaps), language engine, apps and pages, repo tooling. Suites run one at a time and the run stops at the first failing
-  one, so the cheap stages gate the slow ones (no parallel runs: deterministic output and no shared-file races; owner decision
-  2026-12-18, `docs/test_suite_refactor.md`). Then the stamp. Adding a suite needs no edit to `test.js` or `tools/checks.js`: each
+  study-text gaps), language engine, apps and pages, repo tooling. The static stage must pass, then
+  the data stage, then all other suites run together; the run stops at a failure, so the cheap stages gate the slow ones. Then the stamp.
+  **Parallel runs** (`test/suite_runner.js`, owner decision 2026-12-26, replacing "no parallel runs" of 2026-12-18): suites run side by
+  side, by default half the logical processors, at most 6. No threads, no locks: each suite is its own process with its own result
+  files in a temp folder made for the run. The parent reads them back in stage order once all have ended, and is the only writer of
+  shared state (`local/check_state.json`, flags, stamps, `local/suite_times.json`, which puts the longest suites first). Suites that
+  measure time or fail when another process writes in the repo are tagged `@alone` (cli, bench). After a failure running suites finish
+  (killing one could leave temp copies in `data/`), and the failed suite is run once more alone, only to say whether interference is
+  likely: the run fails either way. `--serial` (or `KONGBUHEY_TEST_JOBS=1`, which also reaches `flags.js resolve`) runs one suite at a
+  time in order. Rule for a new suite: temp files get unique names, nothing shared is written, else `@alone`. Not enforced by a check.
+  Enforced: `test/suite_runner_test.js` (no overlap when serial or `@alone`, same report both ways, failures stay failures). Adding a suite needs no edit to `test.js` or `tools/checks.js`: each
   slower check is the suite tagged `@slow <check>`, run with its `@args-full`. New suites use `test/harness.js` (fail-fast checks,
   the "N passed" line, `skip(reason)`).
-  Output (for agents, token-cheap): one line per stage (suites, assertions, time, suites over 5 s), a `PASS:` verdict line with the
+  Output (for agents, token-cheap): one line per stage (suites, assertions, suite times added up, suites over 5 s), a `PASS:` verdict line with the
   build stamp, then due checks, flags written and unfinished work. A failure prints `FAIL <stage>: <suite>`, the suite's output
   (failure lines and the tail when long), the command to rerun it alone, and the stages not run. `-v`: one line per suite.
   `node test.js --full` adds the every-unit sweep, the browser load test, the full simulator, the CLI `--help` check, the tool

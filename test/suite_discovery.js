@@ -13,18 +13,21 @@
  *                         {repo} stands for the real repo (test.js --repo)
  *   @full-only            optional; runs only with --full
  *   @slow <check>         optional; this suite is the tools/checks.js check <check> (run there with @args-full)
+ *   @alone                optional; never overlaps another suite in a parallel run. Needed when the suite measures time or fails if
+ *                         another process writes in the repo. (Two suites that write the same file need this too: better, give
+ *                         each its own temp file)
  *   @echo <heading>       optional; test.js reprints the suite's report lines (two-space indent) under <heading>
  *
- * Gating: test.js runs stages in order and suites one at a time, and stops at the first failing suite, so the cheap static and
- * data stages gate the slow ones. A suite that cannot run here prints "SKIPPED: <reason>" and exits 0 (test/harness.js skip()).
+ * Gating: test.js runs the static stage, then the data stage, then the rest, and stops at a failure, so the cheap static and data
+ * stages gate the slow ones. Within each of those, suites run side by side (test/suite_runner.js; test.js --serial: one at a time). A suite that cannot run here prints "SKIPPED: <reason>" and exits 0 (test/harness.js skip()).
  */
 const fs = require('fs');
 const path = require('path');
 
-/** Stage ids in run order, with the title test.js prints. */
+/** Stage ids in run order, with the title test.js prints. gate: the whole stage must pass before anything after it starts. */
 const STAGES = [
-	{ id: 'static', title: 'static checks' },          // lint, code hygiene, Hangul ratchet: seconds, catch the most common breakage
-	{ id: 'data', title: 'data integrity' },           // data.js rows, tag taxonomy, homonyms
+	{ id: 'static', title: 'static checks', gate: true },          // lint, code hygiene, Hangul ratchet: seconds, catch the most common breakage
+	{ id: 'data', title: 'data integrity', gate: true },           // data.js rows, tag taxonomy, homonyms
 	{ id: 'generation', title: 'generation' },         // smoke generation, study-text gaps
 	{ id: 'engine', title: 'language engine' },        // concord, semantic sets, pronunciation, analyzer, golden sentences
 	{ id: 'apps', title: 'apps and pages' },           // webapp, fc2, flashcards, listen_practice, exam, speech_test, spreadsheet
@@ -32,7 +35,7 @@ const STAGES = [
 ];
 const STAGE_IDS = STAGES.map(s => s.id);
 const VALUE_TAGS = new Set(['stage', 'name', 'order', 'args-default', 'args-full', 'slow', 'echo']);
-const FLAG_TAGS = new Set(['full-only']);
+const FLAG_TAGS = new Set(['full-only', 'alone']);
 const HEADER_WITHIN = 15;   // the header block must start this near the top: a JSDoc further down is not a header
 
 /** { tags, errors } from a suite file's text: the tags of its header block comment. */
@@ -62,7 +65,7 @@ const splitArgs = s => (s ? s.split(/\s+/).filter(Boolean) : []);
 const stageIndex = id => { const i = STAGE_IDS.indexOf(id); return i < 0 ? 99 : i; };
 
 /**
- * Every test/*_test.js under root: { suites: [{ file, path, stage, name, order, argsDefault, argsFull, fullOnly, slow, echo }]
+ * Every test/*_test.js under root: { suites: [{ file, path, stage, name, order, argsDefault, argsFull, fullOnly, alone, slow, echo }]
  * sorted by stage, order, file; errors: ['file: problem'] }. checkNames: the tools/checks.js check names @slow may use (omit to
  * skip that cross-check).
  */
@@ -76,7 +79,7 @@ function discover(root, checkNames) {
 		suites.push({
 			file, path: path.join(dir, file), stage: tags.stage, name: tags.name || file,
 			order: 'order' in tags ? parseInt(tags.order, 10) : 50, argsDefault: splitArgs(tags['args-default']),
-			argsFull: splitArgs(tags['args-full']), fullOnly: !!tags['full-only'], slow: tags.slow || null, echo: tags.echo || null,
+			argsFull: splitArgs(tags['args-full']), fullOnly: !!tags['full-only'], alone: !!tags.alone, slow: tags.slow || null, echo: tags.echo || null,
 		});
 	}
 	if (checkNames) {
