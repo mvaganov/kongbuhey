@@ -420,6 +420,33 @@ test('reverseKnown (default on): an established unit (score 3+) shows English fi
 
 // The sim prints a card's sentences with the highlighted term in [brackets] (flashcards/render.js sentenceMarked, the same
 // token walk as the app's <mark class="hl">). These pin the highlight bugs fixed 2026-12-01.
+test('card and chapter themes: own mark first, then the earliest chapter; owned themes only; kept in backups', () => {
+	const s = sim.createSim({ seed: 5 }), core = s.core;
+	core.newGame();
+	const api = sim.makeRunner(s, null), run = line => sim.runCommand(api, line);
+	const groups = core.studyGroups(), file = require('../data/study_groups.js').STUDY_GROUPS;
+	assert.deepStrictEqual(groups.map(g => g.id).filter(id => file.some(f => f.id === id)), file.map(f => f.id), 'groups are in chapter order ("earliest" relies on it)');
+	const [first, second] = groups, both = [...second.units].find(u => first.units.has(u)), later = [...second.units].find(u => !first.units.has(u));
+	core.g.coins = 5000;
+	assert.match(run('theme group ' + first.id + ' forest'), /cannot/, 'a theme must be owned first');
+	assert.match(run('theme buy forest'), /bought for 300/); assert.match(run('theme buy fire'), /bought for 2000/);
+	assert.strictEqual(core.g.coins, 2700); assert.strictEqual(core.g.cos.theme, 'midnight', 'buying alone does not equip');
+	run(`theme group ${second.id} fire`);
+	assert.deepStrictEqual([core.cardTheme(later).theme, core.cardTheme(later).from], ['fire', 'group']);
+	assert.strictEqual(core.cardTheme(both).theme, null, 'a card from an earlier chapter without a theme does not borrow a later chapter\'s');
+	run(`theme group ${first.id} forest`);
+	assert.strictEqual(core.cardTheme(both).theme, 'forest', 'a card in both chapters takes the earliest one');
+	run(`theme card ${both} fire`);
+	assert.deepStrictEqual([core.cardTheme(both).theme, core.cardTheme(both).from], ['fire', 'card'], 'its own mark wins');
+	const s2 = sim.createSim({ seed: 6 }); s2.core.loadBackup(core.backupJson());
+	assert.strictEqual(s2.core.cardTheme(both).theme, 'fire'); assert.strictEqual(s2.core.cardTheme(later).theme, 'fire', 'a backup carries both kinds');
+	run(`theme card ${both} off`); assert.strictEqual(core.cardTheme(both).theme, 'forest');
+	assert.strictEqual(core.setCardTheme(both, 'sparks'), false, 'a particle style is not a theme'); assert.strictEqual(core.setGroupTheme('nope', 'fire'), false);
+	core.newGame();
+	assert.strictEqual(core.cardTheme(both).theme, null, 'a reset game owns no themes, so nothing shows');
+	core.g.cos.owned.push('forest'); assert.strictEqual(core.cardTheme(both).theme, 'forest', 'and the choice is back once the theme is');
+});
+
 test('highlight: render aligns segments to the sentence, fused grammar ids, one bracket over a multi-word lemma', () => {
 	const R = require('../flashcards/render.js');
 	const item = (ko, ...words) => ({ ko, eojeols: words.map(w => ({ segments: w.map(([t, id, also]) => ({ textKo: t, unitId: id, alsoUnitIds: also })) })) });

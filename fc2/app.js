@@ -26,8 +26,9 @@ const SCORE_HUE = { '-2': 0, '-1': 22, 0: 48, 1: 95, 2: 135 };
 const STARS = ['☆', '★', '★★', '★★★'], RARITY = ['N', 'R', 'SR', 'SSR'];
 const TIER_LABEL = ['Unknown', 'Recognized', 'Definition known', 'Known by definition'];
 const STATUS_LABEL = { new: '✨ New', learning: '🌱 Learning', growing: '🌿 Growing', ripe: '🌾 Ripe', wilted: '🥀 Wilted', dormant: '💤 Dormant' };
-const THEMES = { midnight: ['Midnight', 0], jade: ['Jade', 300], sunset: ['Sunset', 800], neon: ['Neon', 2000] };
-const PARTICLES = { sparks: ['Sparks', 0], stars: ['Stars', 250], petals: ['Petals', 600], hangul: ['Hangul burst', 1200] };
+const SHOP_TABS = { units: ['✨', 'Units'], upgrades: ['⬆', 'Upgrades'], themes: ['🎨', 'Themes'], particles: ['🎆', 'Particles'] };
+// themes.js and theme_view.js are missing when a phone has a stale cached index.html: the game runs in the default colours without them.
+const Themes = window.FC2Themes || null, ThemeView = window.FC2ThemeView || null;
 const SPEAK_MODES = [['none', "Don't speak"], ['front', 'When the front is shown'], ['back', 'When the back is shown'], ['both', 'Front and back']];
 const DEFAULT_OPTS = (window.FC2Controller && window.FC2Controller.DEFAULT_OPTS) || {};   // defined in controller.js (shared with tools/fc2_sim.js)
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -367,7 +368,9 @@ class FC2App {
 	classify() { return this.core.classify(); }
 	counts(st) { return this.core.counts(st); }
 	applyCosmetics() {
-		document.body.dataset.theme = this.g.cos.theme;
+		const theme = this.g.cos.theme, meta = document.querySelector('meta[name="theme-color"]');
+		document.body.dataset.theme = theme;
+		if (meta && Themes && Themes.isTheme(theme)) meta.content = Themes.THEMES[theme].panel;   // the phone's status bar
 		Object.assign(FX.opts, { sound: this.opts.sound, haptics: this.opts.haptics, particle: this.g.cos.particle });
 	}
 	glyphsFor(id) { return this.g.cos.particle === 'hangul' ? Array.from(hangulOf(this.units.get(id)[C.Korean]) || '한') : undefined; }
@@ -493,7 +496,7 @@ class FC2App {
 			if (!owned.has(id)) return `<button type="button" class="tile locked" data-act="tile" data-id="${id}">·</button>`;
 			const u = this.units.get(id), ko = escapeHtml(Array.from(hangulOf(u[C.Korean]) || String(u[C.Korean])).slice(0, 2).join(''));
 			const p = this.unitOf(id), s = st.get(id) || 'retired', fill = s === 'growing' ? Math.round(G.ripeness(p, now) * 100) : (s === 'learning' ? Math.round(100 * Math.max(0, p.score) / T.ESTABLISHED) : 0);
-			return `<button type="button" class="tile s-${s} r${G.rarity(u[C.PriorityScore])}${G.isTrial(p, g.h[id] || 0, s) ? ' trial' : ''}" data-act="tile" data-id="${id}"><i style="height:${fill}%"></i><span>${ko}</span>${p.tier ? `<em>${STARS[p.tier]}</em>` : ''}</button>`;
+			return `<button type="button" class="tile s-${s} r${G.rarity(u[C.PriorityScore])}${G.isTrial(p, g.h[id] || 0, s) ? ' trial' : ''}" data-act="tile" data-id="${id}"${ThemeView ? ThemeView.markAttr(this, id) : ''}><i style="height:${fill}%"></i><span>${ko}</span>${p.tier ? `<em>${STARS[p.tier]}</em>` : ''}</button>`;
 		};
 		const packs = shown.map(p => {
 			const stars = p.ids.reduce((n, id) => n + (owned.has(id) ? this.unitOf(id).tier : 0), 0), max = p.ids.length * 3;
@@ -568,7 +571,8 @@ class FC2App {
 			${row('Harvests to next star', p.tier < 3 && p.score >= T.ESTABLISHED ? `${this.g.h[id] || 0}/${T.HARVESTS_TO_PROMOTE[p.tier]}` : '-')}
 			${row('TimeStampLastCorrect', R.ago(p.lastCorrect))}${row('TimeStampLastSeen', R.ago(p.lastSeen))}${row('Idle income', s === 'growing' ? `${T.IDLE_RATE[p.tier]} 냥/h` : '0')}</table>`}
 			<div class="btn-row"><button type="button" class="btn primary" data-act="review" data-id="${id}">Review now</button>
-				<button type="button" class="btn" data-act="unit-edit" data-id="${id}" data-on="${edit ? 0 : 1}">${edit ? 'Done editing' : '🛠 Edit values'}</button></div>`);
+				<button type="button" class="btn" data-act="unit-edit" data-id="${id}" data-on="${edit ? 0 : 1}">${edit ? 'Done editing' : '🛠 Edit values'}</button>
+				${this.markBtn(id, 'btn')}</div>`);
 	}
 
 	/** Debug editor for one unit: type the score, pick the star level, set the harvest count, stamp "now" on either timestamp. */
@@ -596,6 +600,9 @@ class FC2App {
 		this.saveUnit(id); this.save(); this.flush();
 		this.updateHud(); this.renderScreen(false); this.tileModal(id, true);
 	}
+
+	/** 🎨: mark this unit's card with a theme (fc2/theme_view.js). */
+	markBtn(id, cls) { return ThemeView ? `<button type="button" class="${cls}" data-act="theme-pick" data-kind="card" data-id="${id}" aria-label="Card theme" title="Mark this card with a theme">🎨</button>` : ''; }
 
 	// ---------- play ----------
 	pickCard() {
@@ -857,7 +864,7 @@ class FC2App {
 	cardHtml() {
 		const k = this.card, u = this.units.get(k.id), p = this.unitOf(k.id), rev = this.cardRev(), rar = G.rarity(u[C.PriorityScore]);
 		const head = `<div class="card-tags"><span class="pill r${rar}">${RARITY[rar]}</span><span class="pill">${STARS[p.tier]}</span><span class="pill">${escapeHtml(u[C.Source])}</span>${this.originPill()}</div>`;
-		const regen = '<div class="regen-row"><button type="button" class="btn ghost" data-act="regen">↻ New examples</button><button type="button" class="btn ghost" data-act="slot-pick" aria-label="Slots" title="Put this unit in a slot">🎒</button><button type="button" class="btn ghost" data-act="vq-open" aria-label="Sentence queue" title="Which verified sentences fit this unit, and in what order they come up">☰ Queue</button></div>';
+		const regen = `<div class="regen-row"><button type="button" class="btn ghost" data-act="regen">↻ New examples</button><button type="button" class="btn ghost" data-act="slot-pick" aria-label="Slots" title="Put this unit in a slot">🎒</button>${this.markBtn(k.id, 'btn ghost')}<button type="button" class="btn ghost" data-act="vq-open" aria-label="Sentence queue" title="Which verified sentences fit this unit, and in what order they come up">☰ Queue</button></div>`;
 		if (k.mode === 'trial' && k.side === 'front') return this.trialHtml();
 		const verdict = k.mode !== 'trial' ? '' : k.passed ? `<div class="verdict pass">⚔ Trial passed: ${STARS[p.tier]} ${TIER_LABEL[p.tier]}</div>`
 			: '<div class="verdict fail">⚔ Not yet. Relearn it now; the trial returns the next time it is ripe.</div>';
@@ -950,7 +957,7 @@ class FC2App {
 			: k.mode === 'learn' ? `<span class="mode m-learn">🌱 Learning ${p.score}/${T.ESTABLISHED}</span>` : '<span class="mode m-practice">Practice · nothing ripe</span>';
 		const pips = Array.from({ length: T.ROUND }, (_, i) => `<i class="${i < s.round.n ? 'on' + ((s.round.kinds || [])[i] ? ' study' : '') : ''}"></i>`).join('');
 		return `${this.core.review ? this.reviewBarHtml() : this.studyStripHtml()}<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
-			<article class="card ${k.side} k-${k.mode}" id="card">${this.cardHtml()}</article>`;
+			<article class="card ${k.side} k-${k.mode}" id="card"${ThemeView ? ThemeView.cardAttr(this, k.id) : ''}>${this.cardHtml()}</article>`;
 	}
 
 	flip() {
@@ -1139,7 +1146,7 @@ class FC2App {
 		const pick = '<ul class="study-groups">' + groups.map(g => {
 			const on = sel.has(g.id), p = this.core.studyGroupProgress(g, st), rd = on || p.core + p.review ? this.core.readiness(g) : null;
 			return `<li><label class="row"><input type="checkbox" data-study-id="${escapeHtml(g.id)}" ${on ? 'checked' : ''}> <b>${escapeHtml(g.title)}</b>
-				<small class="muted">${rd ? `New ${prog(p.coreDone, p.core)} · Review ${prog(p.reviewDone, p.review)} · <span class="ready-pct">Ready ${rd.pct}%</span>` : 'not unlocked yet'}</small></label></li>`;
+				<small class="muted">${rd ? `New ${prog(p.coreDone, p.core)} · Review ${prog(p.reviewDone, p.review)} · <span class="ready-pct">Ready ${rd.pct}%</span>` : 'not unlocked yet'}</small></label>${ThemeView ? ThemeView.groupButton(this, g.id) : ''}</li>`;
 		}).join('') + '</ul>';
 		const only = `<label class="row" title="Cards outside the ticked groups (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>
 			<label class="row">Study cards in Play: at least <select data-opt="studyShare" ${this.opts.studyOnly ? 'disabled' : ''}>${[1, 2, 3].map(n => `<option value="${n}" ${this.core.studyShare() === n ? 'selected' : ''}>${n} of every ${T.STUDY_WINDOW}</option>`).join('')}</select></label>`;
@@ -1150,7 +1157,7 @@ class FC2App {
 			return `<div class="lvl wide"><b>${label} ${done} / ${list.length}</b><div class="bar"><i style="width:${pct}%"></i></div></div>`; };
 		const item = r => {
 			const u = this.units.get(r.id);
-			return `<li class="su${r.done ? ' done' : ''}" data-act="study-review" data-id="${r.id}" title="Review this unit next"><b>${escapeHtml(G.shownKo(u[C.Korean]))}</b><small>${escapeHtml(u[C.English])}</small>
+			return `<li class="su${r.done ? ' done' : ''}" data-act="study-review" data-id="${r.id}"${ThemeView ? ThemeView.markAttr(this, r.id) : ''} title="Review this unit next"><b>${escapeHtml(G.shownKo(u[C.Korean]))}</b><small>${escapeHtml(u[C.English])}</small>
 				<span class="pill">${r.done ? '✓ done' : STATUS_LABEL[r.st] || r.st}</span><span class="pill">${STARS[r.tier]} · ${r.score}</span></li>`;
 		};
 		const core = rows.filter(r => r.core), review = rows.filter(r => !r.core);
@@ -1160,7 +1167,17 @@ class FC2App {
 			${review.length ? `<section class="panel"><h2>Review</h2><ul class="study-units">${review.map(item).join('')}</ul></section>` : ''}`;
 	}
 
+	/** The Shop: four sections, one shown at a time (this.shopTab, kept until the page reloads). */
 	shopHtml() {
+		const cur = SHOP_TABS[this.shopTab] ? this.shopTab : 'units';
+		const nav = `<nav class="shop-nav">${Object.entries(SHOP_TABS).map(([k, [icon, label]]) => `<button type="button" class="btn${k === cur ? ' primary' : ''}" data-act="shop-tab" data-k="${k}" aria-pressed="${k === cur}"><span>${icon}</span>${label}</button>`).join('')}</nav>`;
+		if (cur === 'units') return nav + this.shopUnitsHtml();
+		if (cur === 'upgrades') return nav + this.shopUpgradesHtml();
+		if (!ThemeView) return `${nav}<section class="panel"><p class="muted">Themes need a fresh page: reload.</p></section>`;
+		return nav + (cur === 'themes' ? ThemeView.themesHtml(this) : ThemeView.particlesHtml(this));
+	}
+
+	shopUnitsHtml() {
 		const g = this.g, cost = G.pullCost(g), left = this.playableUnits().length - this.ownedPlayable();
 		const { all, next } = this.packsShown();
 		const blocked = !left ? 'Everything is unlocked' : cost > g.coins ? `Need ${fmt(cost - g.coins)} more 냥` : '';
@@ -1168,26 +1185,25 @@ class FC2App {
 			.concat(window.examplesCriticalPath ? [`<option value="${G.EXAMPLES_PACK}" ${this.pullPack === G.EXAMPLES_PACK ? 'selected' : ''}>Examples Critical Path (most new example sentences)</option>`] : [])
 			.concat(all.filter(p => p.owned < p.ids.length).map(p => `<option value="${escapeHtml(p.name)}" ${this.pullPack === p.name ? 'selected' : ''}>${escapeHtml(p.name)} (${p.ids.length - p.owned} left)</option>`)).join('');
 		const nbLv = (g.games || {}).numbers ? 1 : 0;
-		const ups = Object.entries(T.UPGRADES).map(([key, s]) => {
-			const lv = G.upLevel(g, key), max = lv >= s.max, price = G.upCost(g, key);
-			return `<li class="up"><div><b>${s.name}</b> <span class="pill">Lv ${lv}${max ? ' MAX' : ''}</span><small>${s.desc}</small></div>
-				<button type="button" class="btn gold" data-act="upgrade" data-key="${key}" ${max || price > g.coins ? 'disabled' : ''}>${max ? 'MAX' : fmt(price)}</button></li>`;
-		}).join('');
-		const cos = (kind, table, cur) => Object.entries(table).map(([key, [name, price]]) => {
-			const has = g.cos.owned.includes(key), on = cur === key;
-			return `<button type="button" class="btn cos${on ? ' on' : ''}" data-act="cosmetic" data-kind="${kind}" data-key="${key}" ${!has && price > g.coins ? 'disabled' : ''}>${name}<small>${on ? 'equipped' : has ? 'owned' : fmt(price) + ' 냥'}</small></button>`;
-		}).join('');
 		return `<section class="panel pull"><h2>Pull new units</h2>
 				<p class="muted">Reveals ${G.pullSize(g)} units: in course order (easiest first), from one pack, or along the Examples Critical Path (the units that make the most textbook example sentences usable).</p>
 				<label class="row">From <select data-pack>${packOpts}</select></label>
 				<button type="button" class="btn primary wide pull-btn" data-act="pull" ${blocked ? 'disabled' : ''}>✨ Pull ×${G.pullSize(g)} <small>${cost ? fmt(cost) + ' 냥' : 'FREE'}</small></button>
 				${blocked ? `<p class="muted center">${blocked}</p>` : ''}</section>
 			<section class="panel"><h2>Games</h2><ul class="ups"><li class="up"><div><b>Number sound board</b> <span class="pill">Lv ${nbLv}</span><small>Hear 0-12 in native and Sino-Korean, tap the number you heard.</small></div>
-				<button type="button" class="btn gold" data-act="${nbLv ? 'nb-open' : 'nb-buy'}" ${!nbLv && G.NUMBER_COST > g.coins ? 'disabled' : ''}>${nbLv ? 'Open' : fmt(G.NUMBER_COST)}</button></li></ul></section>
-			<section class="panel"><h2>Upgrades</h2><ul class="ups">${ups}</ul></section>${this.unspecHtml()}
+				<button type="button" class="btn gold" data-act="${nbLv ? 'nb-open' : 'nb-buy'}" ${!nbLv && G.NUMBER_COST > g.coins ? 'disabled' : ''}>${nbLv ? 'Open' : fmt(G.NUMBER_COST)}</button></li></ul></section>`;
+	}
+
+	shopUpgradesHtml() {
+		const g = this.g;
+		const ups = Object.entries(T.UPGRADES).map(([key, s]) => {
+			const lv = G.upLevel(g, key), max = lv >= s.max, price = G.upCost(g, key);
+			return `<li class="up"><div><b>${s.name}</b> <span class="pill">Lv ${lv}${max ? ' MAX' : ''}</span><small>${s.desc}</small></div>
+				<button type="button" class="btn gold" data-act="upgrade" data-key="${key}" ${max || price > g.coins ? 'disabled' : ''}>${max ? 'MAX' : fmt(price)}</button></li>`;
+		}).join('');
+		return `<section class="panel"><h2>Upgrades</h2><ul class="ups">${ups}</ul></section>${this.unspecHtml()}
 			<section class="panel"><h2>Ascend</h2><p class="muted">Seals: <b>${g.seals || 0}</b> (+${Math.round((G.sealMult(g) - 1) * 100)}% all coins, permanent). Ascending banks your ${G.sealsAvailable(g, this.prog)} new ★ as seals and resets coins and upgrades. Units, stars, levels and cosmetics stay.</p>
-				<button type="button" class="btn wide${G.sealsAvailable(g, this.prog) >= T.SEAL_MIN ? ' primary' : ''}" data-act="ascend" ${G.sealsAvailable(g, this.prog) >= T.SEAL_MIN ? '' : 'disabled'}>⛩ Ascend${G.sealsAvailable(g, this.prog) >= T.SEAL_MIN ? ` for +${G.sealsAvailable(g, this.prog)} seals` : ` · needs ${T.SEAL_MIN} new ★`}</button></section>
-			<section class="panel"><h2>Themes</h2><div class="cos-row">${cos('theme', THEMES, g.cos.theme)}</div><h2>Particles</h2><div class="cos-row">${cos('particle', PARTICLES, g.cos.particle)}</div></section>`;
+				<button type="button" class="btn wide${G.sealsAvailable(g, this.prog) >= T.SEAL_MIN ? ' primary' : ''}" data-act="ascend" ${G.sealsAvailable(g, this.prog) >= T.SEAL_MIN ? '' : 'disabled'}>⛩ Ascend${G.sealsAvailable(g, this.prog) >= T.SEAL_MIN ? ` for +${G.sealsAvailable(g, this.prog)} seals` : ` · needs ${T.SEAL_MIN} new ★`}</button></section>`;
 	}
 
 	pull() {
@@ -1222,11 +1238,12 @@ class FC2App {
 	}
 
 	cosmetic(kind, key, el) {
-		const res = this.core.cosmetic(kind, key, (kind === 'theme' ? THEMES : PARTICLES)[key][1]);
+		const res = this.core.cosmetic(kind, key, (kind === 'theme' ? Themes.THEMES : Themes.PARTICLES)[key].price);
 		if (!res) { FX.sfx('deny'); return; }
 		if (res.bought) FX.sfx('buy');
 		this.applyCosmetics();
 		FX.burstAt(el, { count: 30, glyphs: kind === 'particle' && key === 'hangul' ? ['공', '부', '해'] : undefined });
+		this.closeModal();   // bought from the theme preview
 		this.updateHud();
 		this.renderScreen(false);
 	}
@@ -1622,6 +1639,7 @@ class FC2App {
 			ls.set(LS + 'opts', this.opts);
 			this.applyCosmetics();
 			if (this.card && (opt === 'count' || opt === 'onlyOwned')) Object.assign(this.card, this.generateFor(this.card.id));
+			if (opt === 'cardThemes') this.renderScreen(false);
 			if (opt === 'studyOnly') { this.card = null; this.renderTabs(); this.renderScreen(false); }   // Play's card set changed: pick again
 		});
 		this.root.addEventListener('input', ev => {
@@ -1636,8 +1654,11 @@ class FC2App {
 	}
 
 	act(name, el) {
+		if (name.startsWith('theme-')) { if (ThemeView) ThemeView.act(this, name, el); return; }
 		switch (name) {
-			case 'tab': this.closeModal(); this.go(el.dataset.tab); break;
+			case 'tab': this.closeModal(); if (el.dataset.tab === 'shop' && !el.closest('#tabs')) this.shopTab = 'units';   // "Open the Shop" buttons mean a pull
+				 this.go(el.dataset.tab); break;
+			case 'shop-tab': this.shopTab = el.dataset.k; FX.sfx('tap'); this.renderScreen(true); break;
 			case 'collect': this.collect(el); break;
 			case 'sent-test': this.sentenceTest(Number(el.dataset.i)); break;
 			case 'study-review': this.core.queueNext(Number(el.dataset.id), true); this.card = null; this.go('play'); break;

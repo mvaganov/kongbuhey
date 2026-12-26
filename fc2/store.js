@@ -126,6 +126,7 @@ const BACKUP_VERSION = 1;
  *   version  1
  *   game     the game state (fc2/game.js blankGame): coins, xp, level, owned (unlocked unit ids, in unlock order),
  *            h (id -> harvests toward the next star), up (upgrade levels), pulls, streak, cos (cosmetics), totals, seals,
+ *            marks (id -> theme) and groupThemes (study group id -> theme): card and chapter themes,
  *            starsBanked, ascensions, quests, vq ("time to use it" queue of verified template ids, front = longest unused)
  *   opts     options (app.js DEFAULT_OPTS): onlyOwned (examples from unlocked units only), count (examples per card), speak,
  *            names ({ off: unit ids switched off, custom: [{ ko, en }] } personal names, Menu > Names),

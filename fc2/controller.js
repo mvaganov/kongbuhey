@@ -18,6 +18,8 @@ const R = isNode ? require('../flashcards/render.js') : window.FlashcardRender;
 const T = G.T;
 // telemetry.js is optional too (a stale cached page may lack it): without it nothing is recorded.
 const Tel = isNode ? require('./telemetry.js') : window.FC2Telemetry;
+// themes.js too: without it no card or chapter theme is shown or set.
+const Themes = isNode ? require('./themes.js') : window.FC2Themes;
 // store.js is optional in the browser (a stale cached page may lack it); backups need it.
 const Store = () => {
 	const S = isNode ? require('./store.js') : window.FC2Store;
@@ -26,7 +28,7 @@ const Store = () => {
 };
 
 /** Options of a new player (Menu > Options). */
-const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, studyShare: T.STUDY_SHARE, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
+const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, studyShare: T.STUDY_SHARE, cardThemes: true, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
 
 const defaultClock = () => {
 	const clock = { sec: () => Math.floor(clock.ms() / 1000), ms: () => Date.now() };
@@ -111,6 +113,8 @@ class FC2Core {
 		if (!keepProgress) { this.prog = new Map(); this.notes = {}; } else if (old) {   // per-unit history stays with the unit progress
 			if (old.tally) this.g.tally = old.tally;
 			if (old.bonus) this.g.bonus = old.bonus;
+			if (old.marks) this.g.marks = old.marks;   // shown again once their themes are bought again
+			if (old.groupThemes) this.g.groupThemes = old.groupThemes;
 		}
 		this.session = this.newSession();
 		this.card = null;
@@ -719,19 +723,53 @@ class FC2Core {
 		return true;
 	}
 
+	/** Buy a theme or particle style without equipping it (a theme may be wanted only for marking cards). Same result as cosmetic(). */
+	buyCosmetic(key, price) {
+		const g = this.g;
+		if (g.cos.owned.includes(key)) return { bought: false };
+		if (price > g.coins) return null;
+		g.coins -= price; g.cos.owned.push(key);
+		this.persist.game();
+		return { bought: true };
+	}
 	/** Equip (buying first if needed, for price coins) a cosmetic. Returns { bought } or null when it cannot be afforded. */
 	cosmetic(kind, key, price) {
-		const g = this.g;
-		let bought = false;
-		if (!g.cos.owned.includes(key)) {
-			if (price > g.coins) return null;
-			g.coins -= price; g.cos.owned.push(key);
-			bought = true;
-		}
-		g.cos[kind] = key;
+		const res = this.buyCosmetic(key, price);
+		if (!res) return null;
+		this.g.cos[kind] = key;
 		this.persist.game();
-		return { bought };
+		return res;
 	}
+
+	// ---------- card and chapter themes (g.marks: unit id -> theme, g.groupThemes: study group id -> theme; only owned themes) ----------
+	ownedThemes() { return Themes ? Object.keys(Themes.THEMES).filter(k => this.g.cos.owned.includes(k)) : []; }
+	/** The earliest study group (chapter order) that holds a unit, as a card's core or review word; null when none does. */
+	homeGroup(id) {
+		if (!this._home) { this._home = new Map(); for (const g of this.studyGroups()) for (const u of g.units) if (!this._home.has(u)) this._home.set(u, g); }
+		return this._home.get(id) || null;
+	}
+	/**
+	 * Theme of a unit's card: { theme, from: 'card' | 'group' | null, group }. Its own mark wins, then the theme of its EARLIEST chapter.
+	 * When that chapter has no theme the card has none, even if a later chapter it appears in has one: the theme says where a card is from.
+	 */
+	cardTheme(id) {
+		const g = this.g, group = this.homeGroup(id), has = k => Boolean(Themes && Themes.isTheme(k) && g.cos.owned.includes(k));
+		const mark = (g.marks || {})[id], chapter = group && (g.groupThemes || {})[group.id];
+		return has(mark) ? { theme: mark, from: 'card', group } : has(chapter) ? { theme: chapter, from: 'group', group } : { theme: null, from: null, group };
+	}
+	setTheme(field, id, key) {
+		if (key && !this.ownedThemes().includes(key)) return false;
+		const next = { ...this.g[field] };
+		if (key) next[id] = key; else delete next[id];
+		this.g[field] = next;
+		this.persist.game();
+		return true;
+	}
+	/** Mark one unit's card with an owned theme; null removes the mark. False when the theme is not owned or the unit is unknown. */
+	setCardTheme(id, key) { return this.units.has(id) && this.setTheme('marks', id, key); }
+	/** Give a study group (chapter) an owned theme; null removes it. */
+	setGroupTheme(gid, key) { return this.studyGroups().some(g => g.id === gid) && this.setTheme('groupThemes', gid, key); }
+	clearMarks() { const n = Object.keys(this.g.marks || {}).length; this.g.marks = {}; this.persist.game(); return n; }
 
 	/** Claim daily quest i (-1 = the chest); returns the coins paid (0 = nothing to claim). */
 	claim(i) {

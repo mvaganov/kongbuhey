@@ -712,6 +712,39 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(total > 0 && preferred > 0, 'preferred units show up in generated sentences when they fit a slot');
 	});
 
+	await step('themes: shop, preview, card marks, chapter themes', () => quiet(async () => {
+		const Th = w.FC2Themes, first = app.core.studyGroups()[0];
+		app.closeModal(); app.g.cos = { owned: ['midnight', 'sparks'], theme: 'midnight', particle: 'sparks' }; app.g.marks = {}; app.g.groupThemes = {}; app.g.coins = 1100;
+		app.go('shop'); click('[data-act="shop-tab"][data-k="themes"]');
+		assert(d.querySelectorAll('.th-grid .th').length === Object.keys(Th.THEMES).length && !d.querySelector('[data-act="pull"]'), 'the Themes section lists every theme on its own');
+		click('[data-act="theme-preview"][data-key="wood"]');
+		assert(app.g.coins === 1100 && d.querySelector('#modal .th-sample[data-theme="wood"]'), 'tapping a theme you do not own shows it without buying');
+		click('#modal [data-act="cosmetic"]');
+		assert(app.g.coins === 800 && d.body.dataset.theme === 'wood' && d.querySelector('#modal').classList.contains('hidden'), 'Buy and use pays its price and changes the app');
+		click('[data-act="theme-preview"][data-key="ice"]'); click('#modal [data-act="theme-buy"]');
+		assert(app.g.coins === 0 && app.g.cos.owned.includes('ice') && d.body.dataset.theme === 'wood', 'Buy for cards only does not change the app');
+		click('[data-act="theme-filter"][data-f="owned"]');
+		assert(d.querySelectorAll('.th-grid .th').length === 3, 'the Owned filter lists owned themes');
+		click('[data-act="theme-filter"][data-f="all"]'); click('[data-act="cosmetic"][data-key="midnight"]');
+		assert(d.body.dataset.theme === 'midnight', 'one tap switches to an owned theme');
+		click('[data-act="shop-tab"][data-k="particles"]');
+		assert(d.querySelectorAll('.pt-list [data-act="theme-try"]').length === Object.keys(Th.PARTICLES).length && d.querySelector('[data-kind="particle"][data-key="stars"]').disabled, 'the Particles section lists every style; one you cannot afford is disabled');
+		app.go('study'); click(`.study-groups [data-act="theme-pick"][data-id="${first.id}"]`);
+		assert(d.querySelectorAll('#modal .th').length === 3, 'a chapter picks from the owned themes');
+		click('#modal [data-act="theme-set"][data-key="ice"]');
+		assert(app.g.groupThemes[first.id] === 'ice' && /Ice/.test(d.querySelector(`.study-groups [data-id="${first.id}"]`).textContent), 'the Study tab sets a chapter\'s theme');
+		const id = [...first.units].find(u => app.g.owned.includes(u) && !app.core.nameIds().has(u));
+		app.core.queueNext(id, true); app.card = null; app.go('play');
+		assert(app.card.id === id && d.querySelector('#card').dataset.theme === 'ice', 'its cards show that theme');
+		click('#card [data-act="theme-pick"]'); click('#modal [data-act="theme-set"][data-key="wood"]');
+		assert(d.querySelector('#card').dataset.theme === 'wood' && app.g.marks[id] === 'wood', '🎨 on a card marks that card');
+		app.go('map');
+		assert((d.querySelector(`.tile[data-id="${id}"]`).getAttribute('style') || '').includes(Th.THEMES.wood.accent), 'the Map shows the mark on its tile');
+		app.opts.cardThemes = false; app.go('play');
+		assert(!d.querySelector('#card').dataset.theme, 'card and chapter themes can be hidden');
+		app.opts.cardThemes = true; app.g.marks = {}; app.g.groupThemes = {}; app.shopTab = 'units';
+	}));
+
 	await step('inventory slots', () => quiet(async () => {
 		app.closeModal();
 		const lv = app.g.level; app.g.level = Math.max(lv, 5);
@@ -726,7 +759,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		d.querySelector('[data-slot-text="2"]').value = '<b class="yay">Done!</b>';
 		click('[data-act="slot-text"][data-i="2"]'); click('[data-act="slot-preview"][data-i="2"]');
 		assert(d.querySelector('#modal .victory b.yay'), 'a victory card shows the player\'s own HTML');
-		app.closeModal(); app.go('shop');
+		app.closeModal(); app.go('shop'); click('[data-act="shop-tab"][data-k="upgrades"]');
 		assert(d.querySelector('[data-act="unspec"]'), 'the Shop offers Unspecialize once a slot has a job');
 		app.go('play'); if (!app.card) app.pickCard(); app.renderScreen(false);
 		const id = app.card.id;

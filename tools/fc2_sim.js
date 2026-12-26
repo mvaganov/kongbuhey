@@ -24,6 +24,8 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                      review [<id>[,<id>...] | off] (line review from listen_practice/: only these units until each had a right
  *                      answer, then no card; no argument: how many are done)
  *                      tally [<id> | clear <id>] (right/wrong per unit) | bonus (Bonus Points) | tel [n] (last telemetry records)
+ *                      theme [<key> | buy <key> | card <id> <key>|off | group <group id> <key>|off] (no argument: owned, chapter and marked
+ *                      card themes) | particle <key> (Shop prices apply; a card's theme shows in card)
  *            also: path [n] (next n units of the Examples Critical Path)
  *   script   --script file.js (exports next(view) -> command string or null) or file.txt (one command per line)
  *   critical-path [--n 30]  the Examples Critical Path from the loaded state: units in order, usable verified templates after each
@@ -49,6 +51,7 @@ const data = require('../data/data.js');
 const D = data.DATA_SCHEMA;
 const G = require('../fc2/game.js');
 const T = G.T;
+const Themes = require('../fc2/themes.js');
 const { FC2Core, DEFAULT_OPTS } = require('../fc2/controller.js');
 const korean = require('../korean/index.js');
 const { generateSentencesForUnit } = require('../shared/sentence_adapter.js');
@@ -186,7 +189,7 @@ function cardView(core) {
 	const k = core.card;
 	if (!k) return null;
 	const u = core.units.get(k.id), p = core.unitOf(k.id);
-	return { id: k.id, ko: u[D.Korean], en: u[D.English], pos: u[D.PartofSpeech], mode: k.mode, status: k.st, side: k.side, rev: Boolean(k.rev), score: p.score, tier: p.tier,
+	return { id: k.id, ko: u[D.Korean], en: u[D.English], pos: u[D.PartofSpeech], mode: k.mode, status: k.st, side: k.side, rev: Boolean(k.rev), theme: core.cardTheme(k.id).theme, score: p.score, tier: p.tier,
 		trial: k.trial && { type: k.trial.type, choices: k.trial.choices.map(c => c.label) }, sentences: (k.sentences || []).map(s => ({ src: srcOf(s), ko: marked(s, k.id), en: s.enNatural || s.en, template: s.verifiedTemplateId || null })) };
 }
 
@@ -373,6 +376,25 @@ function makeRunner(sim, logPath) {
 			return rows.length;
 		},
 		collect() { const n = core.collect(); afterAction('collect'); return n ? `collected ${n} idle coins` : 'nothing to collect'; },
+		theme(what, id, key) {
+			const show = o => Object.entries(o || {}).map(([k, v]) => `${k}=${v}`).join(' ') || '-';
+			if (what === undefined) return `app theme ${core.g.cos.theme}; owned ${core.ownedThemes().join(' ')}; chapters ${show(core.g.groupThemes)}; cards ${show(core.g.marks)}`;
+			if (what === 'card' || what === 'group') {
+				const ok = what === 'card' ? core.setCardTheme(Number(id), key === 'off' ? null : key) : core.setGroupTheme(id, key === 'off' ? null : key);
+				return ok ? `${what} ${id}: theme ${key}` : `cannot set ${what} ${id} to ${key} (is the theme owned?)`;
+			}
+			const buyOnly = what === 'buy', name = buyOnly ? id : what;
+			if (!Themes.isTheme(name)) return `no theme ${name}`;
+			const res = buyOnly ? core.buyCosmetic(name, Themes.THEMES[name].price) : core.cosmetic('theme', name, Themes.THEMES[name].price);
+			afterAction(`theme ${name}`);
+			return res ? `theme ${name}${res.bought ? ` bought for ${Themes.THEMES[name].price}` : ''}` : `theme ${name} costs ${Themes.THEMES[name].price}`;
+		},
+		particle(key) {
+			if (!Themes.isParticle(key)) return `no particle style ${key}`;
+			const res = core.cosmetic('particle', key, Themes.PARTICLES[key].price);
+			afterAction(`particle ${key}`);
+			return res ? `particle ${key}${res.bought ? ` bought for ${Themes.PARTICLES[key].price}` : ''}` : `particle ${key} costs ${Themes.PARTICLES[key].price}`;
+		},
 		upgrade(key) { return core.upgrade(key) ? `upgraded ${key} to ${G.upLevel(core.g, key)}` : `cannot upgrade ${key}`; },
 		claim(i) { const n = core.claim(Number(i)); return n ? `claimed ${n}` : 'nothing to claim'; },
 		ascend() { const n = core.ascend(); return n ? `ascended for ${n} seals` : `needs ${T.SEAL_MIN} new stars`; },

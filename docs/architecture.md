@@ -319,6 +319,18 @@ Rules that keep them exact:
   waiting counts, a gold notice when no study card is ready), a Study / Other tag on each card, and coloured round pips. Sim:
   `study-share [1|2|3]`, `study`. Enforced: `fc2_game_test` (any 4 in a row, every share), `fc2_sim_test` (progress, and a synthetic
   big backlog: every share holds, the badge comes down), scenes `study-progress`, `study-away`.
+- **Themes and particles** (2026-12-26): `fc2/themes.js` is one table (27 themes, 28 particle styles). It writes one CSS rule per theme,
+  `[data-theme="key"]`, that sets every variable `fc2.css` reads (colours, corners, borders, shadows, font, textures), so the same rule
+  themes the app (`<body>`) or one element inside another theme (a card, a shop preview). A new hard-coded colour in `fc2.css` breaks the
+  light themes: use a variable. Textures are CSS gradients and small inline SVG tiles, particles are canvas paths or glyphs: no image
+  files. Fonts are system fonts, so they vary by phone. Theme and particle keys share `g.cos.owned`: never reuse a key.
+  Shop sections, preview and picker: `fc2/theme_view.js`.
+- **Card and chapter themes** (2026-12-26): `g.marks` (unit id -> theme) and `g.groupThemes` (study group id -> theme), owned themes only.
+  `FC2Core.cardTheme(id)`: the card's own mark, else the theme of the EARLIEST study group (chapter order) that holds the unit, core or
+  review. If that chapter has no theme the card has none, even when a later chapter has one: the theme says where the card is from.
+  The Map and Study rows show it as a corner mark. `opts.cardThemes` hides all of it. Sim: `theme`, `particle`. Enforced:
+  `fc2_game_test` (keys, prices, text contrast in every theme), `fc2_sim_test` (rules, backup), `fc2_ui_test`, scenes `shop-themes`,
+  `shop-particles`, `theme-preview`, `theme-pick`, `card-theme`.
 - **People's names** (2026-12-01): `G.isNameRow` units (course and custom names) are never pulled or practised (`playableUnits`,
   `classify` via `nameIds`); old saves that own some keep them owned but unshown. They still appear in example sentences (Menu > Names).
 - **Sense labels** (2026-12-05): homonym units carry an English label in the Korean column (`에 (location)`, `-겠다 (intention)`;

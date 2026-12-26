@@ -9,7 +9,20 @@
 const reduce = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : null;
 const opts = { sound: true, haptics: true, particle: 'sparks' };
-const GLYPHS = { sparks: null, stars: ['★', '✦', '✧'], petals: ['❀', '✿', '❁'] };
+/** The player's particle style, or the one named: a row of FC2Themes.PARTICLES ({} = the original sparks; also when themes.js is missing). */
+const styleOf = key => ((window.FC2Themes && window.FC2Themes.PARTICLES) || {})[key || opts.particle] || {};
+const TAU = 6.2832;
+/** Shapes a style can name, drawn around 0,0 with radius s. Paths only: no images and nothing kept in memory. */
+const SHAPES = {
+	dot: s => { ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fill(); },
+	ring: s => { ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.stroke(); },
+	box: s => ctx.fillRect(-s, -s * 0.6, s * 2, s * 1.2),
+	line: s => { ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-s * 3, 0); ctx.lineTo(s * 3, 0); ctx.stroke(); },
+	shard: s => { ctx.beginPath(); ctx.moveTo(-s, s * 0.7); ctx.lineTo(-s * 0.3, -s); ctx.lineTo(s, -s * 0.2); ctx.lineTo(s * 0.5, s); ctx.fill(); },
+	leaf: s => { ctx.beginPath(); ctx.moveTo(-s * 1.6, 0); ctx.quadraticCurveTo(0, -s * 1.5, s * 1.6, 0); ctx.quadraticCurveTo(0, s * 1.5, -s * 1.6, 0); ctx.fill(); },
+	heart: s => { ctx.beginPath(); ctx.moveTo(0, s * 1.2); ctx.bezierCurveTo(-s * 2, -s * 0.2, -s, -s * 1.5, 0, -s * 0.5); ctx.bezierCurveTo(s, -s * 1.5, s * 2, -s * 0.2, 0, s * 1.2); ctx.fill(); },
+	coin: (s, p) => { ctx.beginPath(); ctx.ellipse(0, 0, s * Math.max(0.15, Math.abs(Math.cos(p.life / 5))), s, 0, 0, TAU); ctx.fill(); }
+};
 let canvas = null, ctx = null, parts = [], running = false, audio = null;
 
 function ensureCanvas() {
@@ -45,29 +58,36 @@ function tick() {
 	wipe();
 	parts = parts.filter(p => p.life > 0);
 	for (const p of parts) {
-		p.vy += p.g; p.x += p.vx; p.y += p.vy; p.vx *= 0.985; p.life -= 1; p.rot += p.spin;
+		p.vy += p.g; if (p.sway) p.vx += Math.sin(p.life / 7 + p.phase) * p.sway;
+		p.x += p.vx; p.y += p.vy; p.vx *= p.drag; if (p.drag < 0.985) p.vy *= p.drag; p.life -= 1; p.rot += p.spin;
 		ctx.globalAlpha = Math.min(1, p.life / 18);
 		ctx.fillStyle = p.color;
 		if (p.glyph) {
 			ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
 			ctx.font = `${p.size * 3}px system-ui, "Noto Sans KR", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 			ctx.fillText(p.glyph, 0, 0); ctx.restore();
-		} else { ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 6.2832); ctx.fill(); }
+		} else {
+			ctx.strokeStyle = p.color;
+			ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.shape === SHAPES.line ? Math.atan2(p.vy, p.vx) : p.rot);   // a streak points where it flies
+			p.shape(p.size, p); ctx.restore();
+		}
 	}
 	ctx.globalAlpha = 1;
 	if (parts.length) raf(tick); else running = false;
 }
 
-/** Burst of particles at a point. o: { count, colors, glyphs (overrides the cosmetic style), power, gravity } */
+/** Burst of particles at a point. o: { count, colors, glyphs (overrides the cosmetic style), power, gravity, style (a PARTICLES key: shop preview) } */
 function burst(x, y, o = {}) {
 	if (reduce() || !raf || !ensureCanvas()) return;
-	const colors = o.colors || ['#ffd166', '#fff3c4', '#ff9f1c'];
-	const glyphs = o.glyphs || GLYPHS[opts.particle] || null;
+	const st = styleOf(o.style), or = (v, d) => (v === undefined ? d : v);
+	const colors = o.colors || st.colors || ['#ffd166', '#fff3c4', '#ff9f1c'];
+	const glyphs = o.glyphs || st.glyphs || null, shape = SHAPES[st.shape] || SHAPES.dot;
 	const n = Math.min(o.count || 18, 400 - parts.length);
 	for (let i = 0; i < n; i++) {
-		const a = Math.random() * 6.2832, sp = (o.power || 6) * (0.35 + Math.random() * 0.65);
-		parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, g: o.gravity == null ? 0.22 : o.gravity, life: 34 + Math.random() * 26,
-			size: 2 + Math.random() * 3, color: colors[i % colors.length], glyph: glyphs ? glyphs[i % glyphs.length] : null, rot: Math.random() * 6, spin: (Math.random() - 0.5) * 0.3 });
+		const a = Math.random() * TAU, sp = (o.power || 6) * or(st.power, 1) * (0.35 + Math.random() * 0.65);
+		parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, g: o.gravity == null ? or(st.g, 0.22) : o.gravity, life: (34 + Math.random() * 26) * or(st.life, 1),
+			size: (2 + Math.random() * 3) * or(st.size, 1), color: colors[i % colors.length], glyph: glyphs ? glyphs[i % glyphs.length] : null, shape, drag: or(st.drag, 0.985), sway: st.sway || 0, phase: Math.random() * 6,
+			rot: st.spin === 0 ? 0 : Math.random() * 6 * or(st.spin, 1), spin: (Math.random() - 0.5) * 0.3 * or(st.spin, 1) });
 	}
 	if (!running) { running = true; raf(tick); }
 }

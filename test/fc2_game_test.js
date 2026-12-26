@@ -44,6 +44,24 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	r = G.answer(est(1, 30 * HOUR), 1, 0, NOW, 'ripe');
 	assert(r.ev.lapsed && r.unit.score === T.ESTABLISHED - 1 && r.h === 0 && r.unit.tier === 1 && r.unit.lastCorrect !== NOW, 'a 0 on a ripe card lapses to learning, keeps the tier');
 }
+{ // themes and particle styles (fc2/themes.js): what the Shop sells, and readable text in every theme
+	const { THEMES, PARTICLES, GROUPS, vars, css } = require('../fc2/themes.js'), all = Object.entries(THEMES);
+	const shared = Object.keys(THEMES).filter(k => k in PARTICLES);
+	assert(!shared.length, `themes and particles have different keys (one owned list in the save)${shared.map(k => ' ' + k)}`);
+	assert(all.every(([k, t]) => (k === 'midnight' ? t.price === 0 : [300, 800, 2000].includes(t.price)) && t.group in GROUPS && t.match in PARTICLES), 'every theme has a price of the original themes, a shop group and matching particles');
+	assert(Object.entries(PARTICLES).every(([k, p]) => (k === 'sparks' ? p.price === 0 : [250, 600, 1200].includes(p.price)) && p.icon && p.name), 'every particle style has a price of the original styles');
+	const names = Object.keys(vars('midnight')).join();
+	assert(all.every(([k]) => Object.keys(vars(k)).join() === names && Object.values(vars(k)).every(v => v && !/undefined|NaN/.test(v))), 'every theme sets every variable, so a card in one theme takes nothing from the theme around it');
+	const root = fs.readFileSync(path.join(__dirname, '..', 'fc2', 'fc2.css'), 'utf8').split('}')[0];
+	assert(names.split(',').every(v => root.includes(`--${v}:`)), 'fc2.css has a default for each of them (a page without themes.js)');
+	assert(!/https?:(?!\/\/www\.w3\.org\/2000\/svg)/.test(decodeURIComponent(css().replace(/%(?![0-9A-F]{2})/g, '%25'))) && css().length < 40000, `textures are code: nothing to download, ${Math.round(css().length / 1024)} KB of CSS`);
+	const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(x => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+	const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+	const PAIRS = [['text', 'bg', 7], ['text', 'panel', 7], ['text', 'panel2', 7], ['muted', 'bg', 4.5], ['muted', 'panel', 4.5], ['muted', 'panel2', 4], ['accent', 'panel', 4.5], ['accent2', 'bg', 4.5], ['on', 'accent', 4.5], ['on', 'accent2', 4.5],
+		['gold', 'panel', 4.5], ['ongold', 'gold', 4.5], ['hl', 'panel', 4.5], ['hl', 'panel2', 4.5], ['good', 'panel', 4], ['bad', 'panel', 4], ['badt', 'panel', 4.5], ['warn', 'panel2', 4.5], ['r1', 'panel2', 4.5], ['r2', 'panel2', 4.5]];
+	const low = all.flatMap(([k]) => { const v = vars(k); return PAIRS.filter(([a, b, min]) => contrast(v[a], v[b]) < min).map(([a, b, min]) => `${k}: ${a} on ${b} ${contrast(v[a], v[b]).toFixed(1)} < ${min}`); });
+	assert(!low.length, `text is readable in every theme${low.map(l => '\n    ' + l).join('')}`);
+}
 { // wilt, recovery, dormancy
 	let r = G.answer(est(2, 72 * HOUR * 4), 0, -1, NOW, 'wilted');
 	assert(r.ev.demoted && r.unit.tier === 1, 'missing a wilted card costs a tier');

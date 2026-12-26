@@ -14,7 +14,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 function reset(app, coins = 500) {
 	app.g = G.blankGame(now()); app.g.coins = coins;
-	app.prog = new Map(); app.session = app.newSession(); app.card = null; app.stest = null; app.nb = null; app.core.review = null;
+	app.prog = new Map(); app.session = app.newSession(); app.card = null; app.stest = null; app.nb = null; app.core.review = null; app.shopTab = 'units'; app.themeFilter = 'all'; app.chaptersOpen = false;
 	app.opts = { ...app.opts, reverse: false };
 	app.closeModal(); app.applyCosmetics();
 }
@@ -50,6 +50,13 @@ function testableCard(app, rev) {
 	app.card = null;
 	return false;
 }
+/** Every other theme owned, and each chapter given one, in order. */
+function themed(app) {
+	reset(app, 3000); own(app, 12);
+	const keys = Object.keys(window.FC2Themes.THEMES).filter((k, i) => i % 2 === 0);
+	app.g.cos.owned = [...new Set([...app.g.cos.owned, ...keys])];
+	app.core.studyGroups().forEach((g, i) => app.core.setGroupTheme(g.id, keys[(i + 1) % keys.length]));
+}
 const trial = tier => app => {
 	reset(app); const [id] = own(app, 6);
 	setUnit(app, id, tier, T.HARVESTS_TO_PROMOTE[tier] - 1);
@@ -83,8 +90,13 @@ const scenes = {
 	'sentence-test-reverse': { desc: 'Reverse sentence test: English enlarged, 4 Korean choices', expect: '.sent-test .choices.ko', setup: sentence(true, true) },
 	'numbers': { desc: 'Number sound board, unlocked', expect: '[data-act="nb-pick"]', setup(app) { reset(app, 100); app.g.games = { numbers: 1 }; show(app, 'shop'); app.nbOpen(); } },
 	'error-box': { desc: 'The copyable error panel, with a sample error', expect: '#errbox textarea', setup(app) { reset(app); show(app, 'map'); window.fc2ReportError('Debug sample (not a real error)', new Error('Sample error text to copy and paste')); } },
-	'shop': { desc: '3000 냥 and 30 units: the full shop', expect: '[data-act="upgrade"]', setup(app) { reset(app, 3000); own(app, 30); show(app, 'shop'); } },
-	'ascend': { desc: 'Enough stars banked to ascend', expect: '[data-act="ascend"]:not([disabled])', setup(app) { reset(app); own(app, 12).forEach(id => setUnit(app, id, 1, 0, 1)); show(app, 'shop'); } },
+	'shop': { desc: '3000 냥 and 30 units: the full shop (Upgrades section)', expect: '[data-act="upgrade"]', setup(app) { reset(app, 3000); own(app, 30); app.shopTab = 'upgrades'; show(app, 'shop'); } },
+	'shop-themes': { desc: 'Shop > Themes: some owned, chapter themes open', expect: '.th-grid .th[data-act="theme-preview"]', setup(app) { themed(app); app.shopTab = 'themes'; app.chaptersOpen = true; show(app, 'shop'); } },
+	'shop-particles': { desc: 'Shop > Particles: try, buy, use', expect: '.pt-list [data-act="theme-try"]', setup(app) { reset(app, 3000); app.shopTab = 'particles'; show(app, 'shop'); } },
+	'theme-preview': { desc: 'Try a theme before buying it (Las Vegas)', expect: '#modal .th-sample .card', setup(app) { reset(app, 3000); app.shopTab = 'themes'; show(app, 'shop'); window.FC2ThemeView.preview(app, 'vegas'); } },
+	'card-theme': { desc: 'A card in its chapter\'s theme; the Map and Study lists show corner marks', expect: '#card[data-theme]', setup(app) { themed(app); show(app, 'play'); } },
+	'theme-pick': { desc: 'The picker behind 🎨 on a card', expect: '#modal [data-act="theme-set"]', setup(app) { themed(app); show(app, 'play'); window.FC2ThemeView.pick(app, 'card', app.card.id); } },
+	'ascend': { desc: 'Enough stars banked to ascend', expect: '[data-act="ascend"]:not([disabled])', setup(app) { reset(app); app.shopTab = 'upgrades'; own(app, 12).forEach(id => setUnit(app, id, 1, 0, 1)); show(app, 'shop'); } },
 	'levelup': { desc: 'One answer away from a level up', expect: '.k-learn', setup(app) { reset(app); own(app, 6); app.g.xp = G.xpToNext(1) - 1; show(app, 'play'); } },
 	'study': { desc: 'Study tab: the newest study group unlocked, a few new and review units done', expect: '.study-units .su', setup(app) {
 		reset(app); own(app, 6); app.core.setStudy(''); const rows = app.core.studyStatus() || [];
