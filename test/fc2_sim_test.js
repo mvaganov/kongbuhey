@@ -194,7 +194,7 @@ test('next-due countdown: play and study are separate, and the count goes up whe
 	assert.match(sim.runCommand(sim.makeRunner(s, null), 'status'), /next due: play -, study -/);
 });
 
-test('study progress: solid units, today\'s gain, and the guaranteed share through the controller', () => {
+test('study progress: solid units, today\'s gain, and the guaranteed share, also under a big backlog', () => {
 	const T = require('../fc2/game.js').T, s = sim.createSim({ seed: 6 }), core = s.core;
 	s.addCustomNames(); core.newGame(false);
 	const api = sim.makeRunner(s, null), f = core.studyInfo(), p0 = core.studyProgress();
@@ -211,6 +211,34 @@ test('study progress: solid units, today\'s gain, and the guaranteed share throu
 	core.opts.studyShare = 9; assert.strictEqual(core.studyShare(), 3, 'never all four: overdue cards keep a place');
 	core.setStudy('off');
 	assert.strictEqual(core.studyProgress(), null, 'no group ticked: no progress');
+
+	// A big backlog, shaped like the owner's save of 2026-12-26 (Study badge stuck at 20): hundreds of faded study units, many units being
+	// relearned inside and outside the groups, and a few open ripe study units that the badge counts. No sentences: only the card order matters.
+	const H = 3600, now = core.clock.sec(), at = (score, tier, hours) => ({ score, tier, lastCorrect: now - hours * H, lastSeen: now - hours * H });
+	core.setStudy('');
+	const names = core.nameIds(), group = [...f.units].filter(x => core.units.has(x) && !names.has(x));
+	const outside = core.pullCandidates().filter(c => !f.units.has(c.id)).slice(0, 90).map(c => c.id), open = [...f.core].filter(x => group.includes(x)).slice(0, 19);
+	core.g.owned = [...new Set([...core.g.owned, ...outside])].filter(x => f.units.has(x) || outside.includes(x));
+	const inside = group.filter(x => !open.includes(x)), saved = new Map();
+	open.forEach(x => saved.set(x, at(4, 1, 25)));                                                            // ripe, not done: the badge
+	inside.forEach((x, i) => saved.set(x, f.core.has(x) ? at(5, 2, 100) : i % 6 === 0 ? at(-5, 1, 2) : i % 2 ? at(3, 1, 300) : at(5, 2, 100)));   // ripe, relearning, faded: all "done"
+	outside.forEach((x, i) => saved.set(x, i < 20 ? at(-1, 0, 2) : at(3, 1, 400)));                           // relearning, long overdue
+	core.generateFor = () => ({ sentences: [] });
+	for (const share of [1, 2, 3]) {
+		core.prog = new Map(saved); core.g.h = {}; core.session = core.newSession(); core.opts.studyShare = share; s.ms = now * 1000;
+		assert.strictEqual(core.studyCounts().due, open.length, 'the badge counts the open units only');
+		const seq = [], overdue = new Set();
+		for (let i = 0; i < 80; i++) {
+			const k = core.pickCard(), st = k.st;
+			seq.push(f.units.has(k.id) ? 1 : 0);
+			if (!f.units.has(k.id) && st !== 'learning') overdue.add(k.id);
+			if (k.mode === 'trial') core.answerTrial(k.trial.choices.findIndex(c => c.id === k.id)); else { core.flip(); core.answerSelf(2); }
+			s.ms += 10000;
+		}
+		assert.ok(seq.every((_, i) => i + 4 > seq.length || seq.slice(i, i + 4).reduce((a, b) => a + b) >= share), `backlog: at least ${share} of any 4 cards in a row are study cards (${seq.join('')})`);
+		assert.ok(core.studyCounts().due <= 2, `backlog, share ${share}: the badge comes down from ${open.length} within 80 cards (now ${core.studyCounts().due})`);
+		assert.ok(overdue.size >= 5, `backlog, share ${share}: overdue units outside the groups keep coming (${overdue.size})`);
+	}
 });
 
 test('several study groups at once (exam review): units of every ticked group unlocked, merged order, toggling one off', () => {

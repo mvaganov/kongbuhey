@@ -317,7 +317,8 @@ Rules that keep them exact:
   (`G.noteStudyMix`, called by `settle`). The other cards stay for overdue and relearned units; with share 3 reviews take every second
   of them. Play shows it: the strip (`FC2Core.studyProgress`: solid = established and not faded, today's net gain in `g.studyDay`,
   waiting counts, a gold notice when no study card is ready), a Study / Other tag on each card, and coloured round pips. Sim:
-  `study-share [1|2|3]`, `study`. Enforced: `fc2_game_test` (any 4 in a row, every share), `fc2_sim_test`, scenes `study-progress`, `study-away`.
+  `study-share [1|2|3]`, `study`. Enforced: `fc2_game_test` (any 4 in a row, every share), `fc2_sim_test` (progress, and a synthetic
+  big backlog: every share holds, the badge comes down), scenes `study-progress`, `study-away`.
 - **People's names** (2026-12-01): `G.isNameRow` units (course and custom names) are never pulled or practised (`playableUnits`,
   `classify` via `nameIds`); old saves that own some keep them owned but unshown. They still appear in example sentences (Menu > Names).
 - **Sense labels** (2026-12-05): homonym units carry an English label in the Korean column (`에 (location)`, `-겠다 (intention)`;
