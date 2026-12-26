@@ -404,8 +404,14 @@ Rules that keep them exact:
   measure time or fail when another process writes in the repo are tagged `@alone` (cli, bench). After a failure running suites finish
   (killing one could leave temp copies in `data/`), and the failed suite is run once more alone, only to say whether interference is
   likely: the run fails either way. `--serial` (or `KONGBUHEY_TEST_JOBS=1`, which also reaches `flags.js resolve`) runs one suite at a
-  time in order. Rule for a new suite: temp files get unique names, nothing shared is written, else `@alone`. Not enforced by a check.
-  Enforced: `test/suite_runner_test.js` (no overlap when serial or `@alone`, same report both ways, failures stay failures). Adding a suite needs no edit to `test.js` or `tools/checks.js`: each
+  time in order. Rule for a new suite: temp files get unique names, nothing shared is written, else `@alone`.
+  Enforced: `test/suite_runner_test.js` (no overlap when serial or `@alone`, same report both ways, failures stay failures).
+  **File manifest** (`test/file_manifest.js`, owner decision 2026-12-26): every file the test workflow writes in the project folder, with
+  its writers, whether it stays, and what it is for. `--full` (only that: experiments must not set it off) watches the folder while the
+  suites run (`test/file_watch.js`) and fails on an unlisted file created, edited or deleted, a listed file written by another suite, or
+  a temporary file left behind. The system does not say who wrote a file, so a parallel run names every suite running then;
+  `--full --serial` names the one. A change event counts only if the file's time or size changed: Windows also sends one when a file is
+  read. Not seen: the OS temp folder. Enforced: `test/file_manifest_test.js` (also: no two suites that can overlap write one file). Adding a suite needs no edit to `test.js` or `tools/checks.js`: each
   slower check is the suite tagged `@slow <check>`, run with its `@args-full`. New suites use `test/harness.js` (fail-fast checks,
   the "N passed" line, `skip(reason)`).
   Output (for agents, token-cheap): one line per stage (suites, assertions, suite times added up, suites over 5 s), a `PASS:` verdict line with the

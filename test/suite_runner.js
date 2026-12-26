@@ -73,10 +73,11 @@ function runOne(suite, base, { cwd, env }) {
 /**
  * Runs suites ({ file, path, args, alone }) and returns { results, notRun, dir } in the listed order; each result is
  * { suite, ok, ms, count, skipped, problem, out, err }. jobs: how many at most side by side. stopOnFail: start nothing new after a
- * failure (notRun lists what never started). timesDir: the checkout whose local/ keeps suite times. The run's folder is deleted
+ * failure (notRun lists what never started). onStart(suite) and onResult(suite, ok) are called around each suite; a promise from
+ * onResult is waited for before anything else starts. timesDir: the checkout whose local/ keeps suite times. The run's folder is deleted
  * when everything passed; after a failure it stays (dir) with the full output.
  */
-async function runSuites(suites, { jobs = 1, cwd, env = process.env, stopOnFail = true, timesDir = null, onResult = null } = {}) {
+async function runSuites(suites, { jobs = 1, cwd, env = process.env, stopOnFail = true, timesDir = null, onStart = null, onResult = null } = {}) {
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-tests-'));
 	const base = i => path.join(dir, `${String(i).padStart(2, '0')}_${suites[i].file.replace(/\.js$/, '')}`);
 	let order = suites.map((_, i) => i);
@@ -93,10 +94,11 @@ async function runSuites(suites, { jobs = 1, cwd, env = process.env, stopOnFail 
 			while (order.length && running < jobs && !aloneRunning && !(suites[order[0]].alone && running)) {
 				const i = order.shift();
 				running++; started.add(i); aloneRunning = !!suites[i].alone;
-				runOne(suites[i], base(i), { cwd, env }).then(ok => {
+				if (onStart) onStart(suites[i]);
+				runOne(suites[i], base(i), { cwd, env }).then(async ok => {
+					if (onResult) await onResult(suites[i], ok);
 					running--; if (suites[i].alone) aloneRunning = false;
 					if (!ok) failed = true;
-					if (onResult) onResult(suites[i], ok);
 					next();
 				}).catch(reject);
 			}

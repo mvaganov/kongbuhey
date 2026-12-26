@@ -26,7 +26,7 @@ process.on('exit', () => {
  *
  * Usage:
  *   node test.js                 # Fast default (about a minute)
- *   node test.js --full          # Also every slower check: every-unit generation, browser jsdom load, simulator, CLI --help, bench
+ *   node test.js --full          # Also a watch for files written that test/file_manifest.js does not list, and every slower check: every-unit generation, browser jsdom load, simulator, CLI --help, bench
  *   node test.js <source>        # Scope generation and study-text checks to one source (e.g. node test.js studytext21)
  *   node test.js -v, --verbose   # One line per suite instead of per stage
  *   node test.js --only a,b      # Only these slower checks (sweep, browser, bench, cli, select, datatools, bugtools, sim; tools/checks.js), nothing else
@@ -69,7 +69,8 @@ it, and the stages not run. The last lines: the verdict, the slower checks due, 
 OPTIONS:
   <source>             Scope generation and study-text checks to one source (e.g. studytext21, class2012)
   -v, --verbose        One line per suite (name, assertions, time)
-  --full               Everything, including every slower check (tools/checks.js); clears ]test_full.txt when it passes
+  --full               Everything, including every slower check (tools/checks.js); clears ]test_full.txt when it passes. Also fails
+                       when a file not listed in test/file_manifest.js is written in the project folder during the run
   --only a,b           Run only these slower checks (sweep, browser, bench, cli, select, datatools, bugtools, sim); what node tools/flags.js resolve uses
   --serial             One suite at a time, in order; use it when a parallel failure looks like interference between suites
   --jobs N             At most N suites side by side (1 = --serial). Default from KONGBUHEY_TEST_JOBS, else ${defaultJobs()} here
@@ -138,10 +139,11 @@ const rerunOf = s => `node ${relOf(s)}${s.args.length ? ' ' + s.args.map(a => (/
  * Stops the run on failed suites. In a parallel run each is first run again, alone: that never turns the failure into a pass, it only
  * says whether the suite itself is broken or something running beside it disturbed it.
  */
-async function failSuites(run, { jobs, env, notRun }) {
+async function failSuites(run, { jobs, env, notRun, watcher }) {
 	const bad = run.results.filter(r => !r.ok), first = bad[0];
 	const where = r => `${r.suite.stage}: ${relOf(r.suite)} (${r.suite.name})`;
 	const notes = [];
+	if (watcher) for (const p of (await watcher.stop()).problems) notes.push(`unexpected file write: ${p}`);   // may explain the failure
 	if (jobs > 1) {
 		const again = await runSuites(bad.map(r => r.suite), { jobs: 1, cwd: __dirname, env, stopOnFail: false });
 		again.results.forEach((r, i) => notes.push(r.ok
@@ -185,10 +187,13 @@ async function runTests(options = {}) {
 		const last = groups[groups.length - 1];
 		if (jobs > 1 && last && !p.stage.gate && !last[0].stage.gate) last.push(p); else groups.push([p]);
 	}
+	// --full: notice files the suites write that test/file_manifest.js does not list
+	const watcher = full ? require('./test/file_watch.js').watch(__dirname, require('./test/file_manifest.js'), { serial: jobs === 1 }) : null;
+	const watching = watcher ? { onStart: s => watcher.start(s), onResult: s => watcher.end(s) } : {};
 	for (const [g, group] of groups.entries()) {
-		const run = await runSuites(group.flatMap(p => p.suites), { jobs, cwd: __dirname, env, timesDir: repoDir });
+		const run = await runSuites(group.flatMap(p => p.suites), { jobs, cwd: __dirname, env, timesDir: repoDir, ...watching });
 		if (run.results.some(r => !r.ok)) {
-			await failSuites(run, { jobs, env, notRun: [...run.notRun.map(s => short(s.file)), ...groups.slice(g + 1).flat().map(p => p.stage.title)] });
+			await failSuites(run, { jobs, env, watcher, notRun: [...run.notRun.map(s => short(s.file)), ...groups.slice(g + 1).flat().map(p => p.stage.title)] });
 		}
 		for (const { stage } of group) {
 			const all = run.results.filter(r => r.suite.stage === stage.id), done = all.filter(r => !r.skipped), skipped = all.filter(r => r.skipped);
@@ -208,6 +213,18 @@ async function runTests(options = {}) {
 	}
 	for (const s of skippedAll) console.log(`skipped ${s}`);
 	for (const e of echoed) { console.log(e.heading); for (const l of e.lines) console.log(l); }
+
+	if (watcher) {
+		const { problems, lost } = await watcher.stop();
+		if (lost) console.log(`>>> file watch: ${lost}; only lasting changes were checked`);
+		if (problems.length) {
+			fail(`file manifest: ${problems.length} unexpected file write(s) in the project folder (every suite passed)`, `${problems.map(p => `  ${p}`).join('\n')}
+`
+				+ 'If you, an editor or another agent changed the file during the run: run it again. Otherwise make the suite use the OS temp folder, or list the file with its purpose in test/file_manifest.js.'
+				+ (jobs > 1 ? '\nTo see exactly which suite wrote it: node test.js --full --serial' : ''));
+		}
+		console.log('files written by the suites: all listed in test/file_manifest.js');
+	}
 
 	// The stamp of approval: only a fully green run stamps the phone pages' builds (fc2, listen_practice, exam, speech_test: hash of everything the page loads, ?v= cache busting, version.js).
 	let stampNote;
