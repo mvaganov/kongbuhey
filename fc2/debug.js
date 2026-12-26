@@ -91,6 +91,21 @@ const scenes = {
 		rows.filter(r => r.core).slice(0, 3).forEach(r => setUnit(app, r.id, 2)); rows.filter(r => !r.core).slice(0, 4).forEach(r => setUnit(app, r.id, 0, 0, 1, 3));
 		show(app, 'study');
 	} },
+	'study-progress': { desc: 'Play with study progress: some solid units, today\'s gain, a negative learning score, a round of mixed cards', expect: '#study-strip .bar', setup(app) {
+		reset(app); own(app, 6); app.core.setStudy(''); const rows = app.core.studyStatus() || [];
+		rows.slice(0, 12).forEach(r => setUnit(app, r.id, 1, 0, 1));
+		if (rows[12]) { setUnit(app, rows[12].id, 0, 0, 1, -5); app.session.front.push(rows[12].id); }
+		app.g.studyDay = { day: app.clock.day(), cards: 14, solid: 5 };
+		Object.assign(app.session.round, { n: 5, kinds: [1, 1, 0, 1, 0] });
+		show(app, 'play');
+	} },
+	'study-away': { desc: 'Play when no study card is due: the study strip says so and the card is tagged Other', expect: '#study-strip.away', setup(app) {
+		reset(app); app.core.setStudy(''); const f = app.core.studyInfo();
+		if (f) for (const id of app.g.owned) if (f.units.has(id)) setUnit(app, id, 1, 0, 1);
+		const out = app.pullCandidates().slice(0, 3).map(c => c.id); app.g.owned.push(...out);
+		out.forEach(id => setUnit(app, id, 1, 0, 70));
+		show(app, 'play');
+	} },
 	'card-tally': { desc: 'Back of a card: right vs wrong count, Bonus Points and Clear', expect: '#tally [data-act="tally-clear"]', setup(app) {
 		reset(app); own(app, 6); show(app, 'play');
 		const id = app.card.id;

@@ -856,7 +856,7 @@ class FC2App {
 
 	cardHtml() {
 		const k = this.card, u = this.units.get(k.id), p = this.unitOf(k.id), rev = this.cardRev(), rar = G.rarity(u[C.PriorityScore]);
-		const head = `<div class="card-tags"><span class="pill r${rar}">${RARITY[rar]}</span><span class="pill">${STARS[p.tier]}</span><span class="pill">${escapeHtml(u[C.Source])}</span></div>`;
+		const head = `<div class="card-tags"><span class="pill r${rar}">${RARITY[rar]}</span><span class="pill">${STARS[p.tier]}</span><span class="pill">${escapeHtml(u[C.Source])}</span>${this.originPill()}</div>`;
 		const regen = '<div class="regen-row"><button type="button" class="btn ghost" data-act="regen">↻ New examples</button><button type="button" class="btn ghost" data-act="slot-pick" aria-label="Slots" title="Put this unit in a slot">🎒</button><button type="button" class="btn ghost" data-act="vq-open" aria-label="Sentence queue" title="Which verified sentences fit this unit, and in what order they come up">☰ Queue</button></div>';
 		if (k.mode === 'trial' && k.side === 'front') return this.trialHtml();
 		const verdict = k.mode !== 'trial' ? '' : k.passed ? `<div class="verdict pass">⚔ Trial passed: ${STARS[p.tier]} ${TIER_LABEL[p.tier]}</div>`
@@ -920,15 +920,36 @@ class FC2App {
 		return `<nav class="scorebar">${SCORES.map(([v, label]) => `<button type="button" class="score" data-act="score" data-v="${v}" style="--h:${SCORE_HUE[v]}"><b>${v > 0 ? '+' : ''}${v}</b>${label}</button>`).join('')}</nav>`;
 	}
 
+	/** Card tag: does this card count toward the ticked study groups, and if not, why is it here? '' without a study group. */
+	originPill() {
+		const f = this.core.studyInfo(), k = this.card;
+		if (!f || !k) return '';
+		if (f.units.has(k.id)) return '<span class="pill origin study">📖 Study</span>';
+		const why = { wilted: 'overdue', dormant: 'overdue', ripe: 'due', learning: 'relearning', new: 'new', growing: 'practice' }[k.st] || k.st;
+		return `<span class="pill origin">Other · ${why}</span>`;
+	}
+	/** Top of Play: progress of the ticked study groups, what today added, and how study cards share Play with the rest. Opens the Study tab. */
+	studyStripHtml() {
+		const p = this.core.studyProgress();
+		if (!p) return '';
+		const pct = p.n ? 100 * p.solid / p.n : 0, today = p.cards ? `today ${fmt(p.cards)} card${p.cards === 1 ? '' : 's'}${p.gained ? `, <b>${p.gained > 0 ? '+' : '−'}${Math.abs(p.gained)}</b>` : ''}` : '';
+		const mix = this.opts.studyOnly ? `Study cards only · ${fmt(p.waiting)} waiting`
+			: p.ready ? `At least ${p.share} of every ${T.STUDY_WINDOW} cards are study · waiting: ${fmt(p.waiting)} study, ${fmt(p.others)} other`
+			: p.waiting ? `Study cards return in a few cards · showing ${fmt(p.others)} other waiting`
+			: `No study card is due now${p.others ? ` · showing ${fmt(p.others)} other waiting` : ''}`;
+		return `<button type="button" class="study-strip${p.ready || this.opts.studyOnly ? '' : ' away'}" id="study-strip" data-act="tab" data-tab="study" title="Solid: score ${T.ESTABLISHED} or more and not faded by waiting">
+			<span class="ss-top"><span>📖 <b>${fmt(p.solid)}</b> / ${fmt(p.n)} solid</span><span>${today}</span></span><span class="bar"><i style="width:${pct.toFixed(1)}%"></i></span><small>${mix}</small></button>`;
+	}
+
 	playHtml() {
 		const s = this.session, k = this.card;
 		if (this.core.review && !k && this.core.reviewComplete()) return this.reviewDoneHtml();
 		if (!k) return '<div class="empty"><h2>Nothing to study yet</h2><p class="muted">Pull your first units in the Shop. The first pull is free.</p><button type="button" class="btn primary wide" data-act="tab" data-tab="shop">🛒 Open the Shop</button></div>';
 		const p = this.unitOf(k.id), cap = G.comboCap(this.g), combo = Math.min(s.combo, cap);
 		const mode = k.mode === 'trial' ? '<span class="mode m-trial">⚔ Trial</span>' : k.mode === 'harvest' ? `<span class="mode m-harvest">${STATUS_LABEL[k.st]} · ${T.HARVEST_PAY[p.tier]} 냥</span>`
-			: k.mode === 'learn' ? `<span class="mode m-learn">🌱 Learning ${Math.max(0, p.score)}/${T.ESTABLISHED}</span>` : '<span class="mode m-practice">Practice · nothing ripe</span>';
-		const pips = Array.from({ length: T.ROUND }, (_, i) => `<i class="${i < s.round.n ? 'on' : ''}"></i>`).join('');
-		return `${this.core.review ? this.reviewBarHtml() : ''}<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
+			: k.mode === 'learn' ? `<span class="mode m-learn">🌱 Learning ${p.score}/${T.ESTABLISHED}</span>` : '<span class="mode m-practice">Practice · nothing ripe</span>';
+		const pips = Array.from({ length: T.ROUND }, (_, i) => `<i class="${i < s.round.n ? 'on' + ((s.round.kinds || [])[i] ? ' study' : '') : ''}"></i>`).join('');
+		return `${this.core.review ? this.reviewBarHtml() : this.studyStripHtml()}<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
 			<article class="card ${k.side} k-${k.mode}" id="card">${this.cardHtml()}</article>`;
 	}
 
@@ -1013,7 +1034,7 @@ class FC2App {
 		const prompt = t.type === 'listen' ? '<button type="button" class="listen" data-act="speak-unit" aria-label="Play again">🔊</button><p class="ask">Listen, then pick the meaning</p>'
 			: t.type === 'recall' ? `<h1 class="unit-main english">${escapeHtml(u[C.English])}</h1>${u[C.Disambiguation] ? `<div class="gloss">${escapeHtml(u[C.Disambiguation])}</div>` : ''}<p class="ask">Which Korean is this?</p>`
 			: `<div class="unit-row"><h1 class="unit-main">${escapeHtml(G.shownKo(u[C.Korean]))}</h1>${this.speakBtn('speak-unit')}</div><p class="ask">What does it mean?</p>`;
-		return `<div class="card-tags"><span class="pill trial">⚔ Trial</span><span class="pill">${STARS[t.tier]} → ${STARS[t.tier + 1]}</span><span class="pill">+${fmt(T.PROMOTE_PAY[t.tier])} 냥</span></div>${prompt}
+		return `<div class="card-tags"><span class="pill trial">⚔ Trial</span><span class="pill">${STARS[t.tier]} → ${STARS[t.tier + 1]}</span><span class="pill">+${fmt(T.PROMOTE_PAY[t.tier])} 냥</span>${this.originPill()}</div>${prompt}
 			<div class="choices${t.type === 'recall' ? ' ko' : ''}">${t.choices.map((c, i) => `<button type="button" class="choice${c.id === k.id && sp.has(c.id) ? ' sparkle' : ''}" data-act="choose" data-i="${i}">${escapeHtml(c.label)}</button>`).join('')}</div>`;
 	}
 
@@ -1120,8 +1141,9 @@ class FC2App {
 			return `<li><label class="row"><input type="checkbox" data-study-id="${escapeHtml(g.id)}" ${on ? 'checked' : ''}> <b>${escapeHtml(g.title)}</b>
 				<small class="muted">${rd ? `New ${prog(p.coreDone, p.core)} · Review ${prog(p.reviewDone, p.review)} · <span class="ready-pct">Ready ${rd.pct}%</span>` : 'not unlocked yet'}</small></label></li>`;
 		}).join('') + '</ul>';
-		const only = `<label class="row" title="Cards outside the ticked groups (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>`;
-		const rules = `<p class="muted">Tick one or more groups (several chapters before an exam). Their units are unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the groups use that you should know already) until they are established (score ${T.ESTABLISHED}). Every ${T.REVIEW_EVERY} cards a due review of anything else comes up too, unless Study cards only is on.</p>`;
+		const only = `<label class="row" title="Cards outside the ticked groups (even ripe ones) stay away from Play until you turn this off"><input type="checkbox" data-opt="studyOnly" ${this.opts.studyOnly ? 'checked' : ''}> Study cards only (no other cards in Play)</label>
+			<label class="row">Study cards in Play: at least <select data-opt="studyShare" ${this.opts.studyOnly ? 'disabled' : ''}>${[1, 2, 3].map(n => `<option value="${n}" ${this.core.studyShare() === n ? 'selected' : ''}>${n} of every ${T.STUDY_WINDOW}</option>`).join('')}</select></label>`;
+		const rules = `<p class="muted">Tick one or more groups (several chapters before an exam). Their units are unlocked right away (no pull needed). <b>New</b> units come first in Play until ★★ or score ${T.STUDY_DONE_SCORE}; then <b>review</b> units (words the groups use that you should know already) until they are established (score ${T.ESTABLISHED}). Play guarantees the share of study cards you choose while one is ready; overdue and relearned cards from elsewhere fill the rest, unless Study cards only is on. A unit is <b>solid</b> at score ${T.ESTABLISHED} or more, until waiting too long wears it down.</p>`;
 		if (!f) return `<section class="panel"><h2>📖 Study</h2>${pick}${only}${rules}<p class="muted">Nothing ticked: Play goes by the usual order.</p></section>`;
 		const rows = this.core.studyStatus(st), fc = this.core.studyCounts(st);
 		const bar = (label, list) => { const done = list.filter(r => r.done).length, pct = list.length ? Math.round(100 * done / list.length) : 0;
@@ -1323,7 +1345,7 @@ class FC2App {
 		shown.forEach((r, i) => {
 			setTimeout(() => {
 				const learning = r.before.score < T.ESTABLISHED;
-				const state = r.promoted ? `★ promoted` : r.established ? '✨ established' : learning ? `🌱 ${Math.max(0, r.before.score)}/${T.ESTABLISHED} → ${Math.min(T.ESTABLISHED, r.after.score)}/${T.ESTABLISHED}` : r.harvested ? '🌾 harvested' : '🌿 practiced';
+				const state = r.promoted ? `★ promoted` : r.established ? '✨ established' : learning ? `🌱 ${r.before.score}/${T.ESTABLISHED} → ${Math.min(T.ESTABLISHED, r.after.score)}/${T.ESTABLISHED}` : r.harvested ? '🌾 harvested' : '🌿 practiced';
 				const chip = document.createElement('div');
 				chip.className = 'bchip' + (r.own ? ' own' : '');
 				chip.innerHTML = `<b>${escapeHtml(ko(r.id))}</b><span>${r.own ? '🎯 ' : ''}${state}</span><em>+${fmt(r.coins)} 냥 · +${r.xp} XP</em>`;
@@ -1596,11 +1618,11 @@ class FC2App {
 			if (t.dataset && t.dataset.nameId) { this.nameToggle(Number(t.dataset.nameId), t.checked); return; }
 			const opt = t.dataset && t.dataset.opt;
 			if (!opt) return;
-			this.opts[opt] = t.type === 'checkbox' ? t.checked : (opt === 'count' ? parseInt(t.value, 10) : t.value);
+			this.opts[opt] = t.type === 'checkbox' ? t.checked : (opt === 'count' || opt === 'studyShare' ? parseInt(t.value, 10) : t.value);
 			ls.set(LS + 'opts', this.opts);
 			this.applyCosmetics();
 			if (this.card && (opt === 'count' || opt === 'onlyOwned')) Object.assign(this.card, this.generateFor(this.card.id));
-			if (opt === 'studyOnly') { this.card = null; this.renderTabs(); }   // Play's card set changed: pick again
+			if (opt === 'studyOnly') { this.card = null; this.renderTabs(); this.renderScreen(false); }   // Play's card set changed: pick again
 		});
 		this.root.addEventListener('input', ev => {
 			const t = ev.target;

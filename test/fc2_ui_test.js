@@ -133,6 +133,8 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(only && !only.checked && app.opts.studyOnly === false, 'the Study tab has "Study cards only", off by default');
 		only.checked = true; only.dispatchEvent(new w.Event('change', { bubbles: true }));
 		assert(app.opts.studyOnly === true && [...app.core.playSet().keys()].every(u => f.units.has(u)), 'turning it on limits Play to the group');
+		const share = d.querySelector('select[data-opt="studyShare"]');
+		assert(share && share.disabled, 'the study share has no effect with Study cards only, so it is disabled');
 		const only2 = d.querySelector('input[data-opt="studyOnly"]') || only;
 		only2.checked = false; only2.dispatchEvent(new w.Event('change', { bubbles: true }));
 		assert(app.opts.studyOnly === false, 'and off again');
@@ -140,6 +142,8 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(f.core.has(id), 'new units are listed first');
 		click(`.study-units .su[data-id="${id}"]`);
 		assert(app.tab === 'play' && app.card && app.card.id === id, 'tapping a unit reviews it next');
+		assert(/solid/.test(d.querySelector('#study-strip').textContent) && /of every 4/.test(d.querySelector('#study-strip small').textContent) && d.querySelector('#card .origin.study'),
+			'Play shows study progress and the guaranteed share, and tags the card as a study card');
 		app.go('study');
 		tick(newest, false);
 		assert(Array.isArray(app.opts.study) && !app.opts.study.length && app.core.studyUnits() === null && !d.querySelector('.study-units'), 'unticking the last group turns study off');
@@ -171,6 +175,10 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 	await step('learn a card', async () => {
 		app.go('play');
 		assert(app.card && app.card.mode !== 'trial', 'Play shows a learning card');
+		const keep = app.unitOf(app.card.id);
+		app.prog.set(app.card.id, { ...keep, score: -5, lastSeen: 1 }); app.renderScreen(false);
+		assert(/Learning -5\/3/.test(d.querySelector('.playbar .mode').textContent), 'a negative learning score is shown as it is');
+		app.prog.set(app.card.id, keep); app.renderScreen(false);
 		assert(!d.querySelector('.scorebar') && d.querySelector('#tabs [data-due="play"]'), 'the front has no score buttons; a countdown sits under Play');
 		app.flip();
 		assert(d.querySelectorAll('#actionbar .score').length === 5 && !d.querySelector('#screen .score') && d.querySelector('#screen').nextElementSibling.id === 'actionbar',

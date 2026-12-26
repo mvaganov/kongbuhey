@@ -124,17 +124,34 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	st.set(3, 'growing');
 	assert(G.nextCard(g, units, st, s(), study).id === 6, 'a core unit at ★★ is done, and so is an established review unit; then new review units, still before the wilted unit outside the group');
 	st.set(6, 'growing');
-	assert(G.nextCard(g, units, st, s(), study).id === 1, 'everything done or waiting: the usual order');
-	// interleave: every T.REVIEW_EVERY cards a due review comes up even while a learning card waits (study units first)
-	const gi = G.blankGame(NOW); gi.owned = [1, 7, 8, 9];
-	const ui = new Map([[1, est(0, 20 * HOUR)], [7, unit({ score: 1, lastSeen: NOW })], [8, unit({ score: 1, lastSeen: NOW })], [9, est(0, 5 * HOUR)]]);
-	const sti = G.classify(ui, gi.owned, NOW), si = { n: 0, due: new Map([[7, 0], [8, 0]]), last: null, front: [] }, seen = [];
-	for (let i = 0; i < 10; i++) { const p = G.nextCard(gi, ui, sti, si, { core: new Set([9]), units: new Set([9]) }); seen.push(p.id + (p.interleaved ? '*' : '')); if (p.interleaved) sti.set(p.id, 'growing'); si.last = p.id; si.n++; si.due.set(7, si.n); si.due.set(8, si.n); }
-	assert(seen[4] === '9*' && seen[8] === '1*' && seen.filter(x => x.endsWith('*')).length === 2, `a due review every ${T.REVIEW_EVERY} cards, study unit first, while learning cards are always due (${seen.join(' ')})`);
-	// the interleaved review goes to an open study unit before done ones, even when those are wilted (a save's badge stuck at 20, 2026-12-26)
-	const uo = new Map([[1, est(0, 20 * HOUR)], [7, unit({ score: 1, lastSeen: NOW })], [8, est(1, 70 * HOUR)], [9, est(0, 5 * HOUR)]]);
-	const po = G.nextCard(gi, uo, G.classify(uo, gi.owned, NOW), { n: T.REVIEW_EVERY, due: new Map(), last: null, front: [] }, { core: new Set([9]), units: new Set([8, 9]) });
-	assert(po.id === 9 && po.interleaved, 'interleaved review: an open study unit (ripe) before a done one (wilted)');
+	assert(G.nextCard(g, units, st, s(), study).id === 4, 'every open unit done or waiting: done study units that are due still get the study share');
+	assert(G.nextCard(g, units, st, { ...s(), mix: [0, 1, 1] }, study).id === 1, 'once the share is met: the usual order (wilted, outside the group)');
+	// The guarantee: at least `share` of any T.STUDY_WINDOW cards in a row are study units while one is ready, learning and due ones taking
+	// turns, and open units before done ones even when those are wilted (a save's badge stuck at 20, 2026-12-26).
+	const play = (owned, u, sg, share, n) => {
+		const gi = G.blankGame(NOW); gi.owned = owned;
+		const sti = G.classify(u, owned, NOW), si = { n: 0, due: new Map(), last: null, front: [] }, seen = [];
+		for (let i = 0; i < n; i++) {
+			const id = G.nextCard(gi, u, sti, si, sg, share).id, was = sti.get(id);
+			seen.push(id); G.noteStudyMix(si, Boolean(sg && sg.units.has(id)), was);
+			if (was !== 'learning') sti.set(id, 'growing');   // answered right: a due unit is out of the way, a learning one stays due
+			si.last = id; si.n++;
+		}
+		return seen;
+	};
+	const many = (from, n) => Array.from({ length: n }, (_, i) => from + i), learn = () => unit({ score: 1, lastSeen: NOW });
+	const out = many(100, 30), sLearn = many(200, 3), sDone = many(300, 20), sOpen = many(400, 4);
+	const crowd = new Map([...out.map((id, i) => [id, i % 2 ? learn() : est(0, 20 * HOUR)]), ...sLearn.map(id => [id, learn()]), ...sDone.map(id => [id, est(1, 70 * HOUR)]), ...sOpen.map(id => [id, est(0, 5 * HOUR)])]);
+	const sg = { core: new Set(sOpen), units: new Set([...sLearn, ...sDone, ...sOpen]) }, all = [...out, ...sLearn, ...sDone, ...sOpen];
+	for (const share of [1, 2, 3]) {
+		const seen = play(all, crowd, sg, share, 40), inS = seen.map(id => (sg.units.has(id) ? 1 : 0));
+		assert(inS.every((_, i) => i + 4 > inS.length || inS.slice(i, i + 4).reduce((x, y) => x + y) >= share), `study guarantee: at least ${share} of any 4 cards in a row`);
+		assert(seen.some(id => out.includes(id) && crowd.get(id).score >= T.ESTABLISHED), `share ${share}: overdue units outside the group still come up`);
+		const due = seen.filter(id => id >= 300);
+		assert(due.slice(0, 4).every(id => sOpen.includes(id)) && seen.indexOf(due[3]) < 36 / share, `share ${share}: the open study units come first among the due ones, and soon, while learning cards are always due`);
+	}
+	assert(play([1, 7, 8], new Map([[1, est(0, 20 * HOUR)], [7, learn()], [8, learn()]]), null, 2, 9)[4] === 1, `no study group: a due review every ${T.REVIEW_EVERY} cards while learning cards are always due`);
+	assert(play([1, 9], new Map([[1, est(0, 20 * HOUR)], [9, est(0, 1 * HOUR)]]), { core: new Set([9]), units: new Set([9]) }, 3, 1)[0] === 1, 'no study unit ready: other cards fill in');
 	assert(G.ripeAt(est(0, 0)) === NOW + T.INTERVAL[0] && G.status(est(0, 0), G.ripeAt(est(0, 0))) === 'ripe', 'ripeAt: the second a growing unit turns ripe');
 	assert(G.studyDone({ tier: 0, score: T.STUDY_DONE_SCORE }) && !G.studyDone({ tier: 1, score: 4 }) && G.studyDone({ tier: 2, score: 0 }) && !G.studyDone(undefined),
 		`core done: ★★ or score ${T.STUDY_DONE_SCORE}`);

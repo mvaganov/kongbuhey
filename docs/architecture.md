@@ -262,7 +262,7 @@ Rules that keep them exact:
   units come first until `G.studyDone` (★★ or score `T.STUDY_DONE_SCORE` = 5), then review units until established or ★, each due
   reviews before new ones. The Study tab badge counts study cards waiting; a done unit is never counted, even when it has wilted or
   is being relearned. The interleaved review takes counted (open) units first: until 2026-12-26 done wilted ones, refilled from dormant,
-  went first and the badge never moved. The tiny countdown under Play / Study is `FC2Core.nextDue` (sim: `status`). Runtime ingestion of a text (claude/runtime-curriculum-plan.md
+  went first and the badge never moved (the guarantee below replaced that order the same day). The tiny countdown under Play / Study is `FC2Core.nextDue` (sim: `status`). Runtime ingestion of a text (claude/runtime-curriculum-plan.md
   in the claude.ai project) should create study groups here. Simulator: `study [newest|off|<id>[,<id>...]]`. Enforced: `fc2_game_test` (rules,
   merge, migration), `fc2_sim_test` (controller), `fc2_ui_test` (Study tab, scene `study`).
 - **Exam readiness** (2026-12-09): the Study tab shows one percentage for the ticked groups (and one per group), what it is made
@@ -306,10 +306,18 @@ Rules that keep them exact:
   `tools/fc2_telemetry.js saves` lists slots (never keys), `save <id|name>` writes one to `local/fc2_saves/<id>.json`.
   Enforced: `fc2_game_test` (id, key, payload, PUT with a fake fetch), scene `cloud-save`, `fc2_telemetry_test` (saves, save).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
-  So reviews cannot starve: `nextCard` interleaves a due review (open study units first, then done study units, then the rest; wilted, then ripe) every `T.REVIEW_EVERY` (4)
+  So reviews cannot starve: `nextCard` interleaves a due review (units outside the study groups first; wilted, ripe, dormant) every `T.REVIEW_EVERY` (4)
   cards, ahead of waiting learning cards (sim, 600 cards: 0 -> 58 harvests, 74 -> 0 dormant). Study tab option `opts.studyOnly`
   ("Study cards only", default off) limits Play to the study group (`FC2Core.playSet`), blocking other units even when ripe.
   Sim: `study-only on|off`.
+- **Study guarantee** (2026-12-26): at least `opts.studyShare` (1-3, default `T.STUDY_SHARE` = 2; Study tab) of any `T.STUDY_WINDOW` (4)
+  cards in a row are study units while one is ready (`G.studyPick`, before spotlight and the usual order; only cards the player queued
+  go ahead of it). Ready = due, new, or learning with its `LEARN_GAP` over. Learning and due/new units take turns, and units not done
+  (`studyDone`) go before done ones, so no pile starves another. `session.mix` / `studyKind` remember the last answers
+  (`G.noteStudyMix`, called by `settle`). The other cards stay for overdue and relearned units; with share 3 reviews take every second
+  of them. Play shows it: the strip (`FC2Core.studyProgress`: solid = established and not faded, today's net gain in `g.studyDay`,
+  waiting counts, a gold notice when no study card is ready), a Study / Other tag on each card, and coloured round pips. Sim:
+  `study-share [1|2|3]`, `study`. Enforced: `fc2_game_test` (any 4 in a row, every share), `fc2_sim_test`, scenes `study-progress`, `study-away`.
 - **People's names** (2026-12-01): `G.isNameRow` units (course and custom names) are never pulled or practised (`playableUnits`,
   `classify` via `nameIds`); old saves that own some keep them owned but unshown. They still appear in example sentences (Menu > Names).
 - **Sense labels** (2026-12-05): homonym units carry an English label in the Korean column (`에 (location)`, `-겠다 (intention)`;

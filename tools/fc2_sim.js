@@ -20,6 +20,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                      slot [<i> <kind> | <i> unit <id> | <i> text <text> | <i> reset] | retire <id> | unretire <id>
  *                      study [newest|off|<id>[,<id>...]] (no argument: the selected groups' units, their state and exam readiness; setting unlocks them)
  *                      study-only on|off (Study tab "Study cards only": Play shows the group's units and nothing else)
+ *                      study-share [1|2|3] (study cards guaranteed in every 4 cards of Play while one is ready)
  *                      review [<id>[,<id>...] | off] (line review from listen_practice/: only these units until each had a right
  *                      answer, then no card; no argument: how many are done)
  *                      tally [<id> | clear <id>] (right/wrong per unit) | bonus (Bonus Points) | tel [n] (last telemetry records)
@@ -316,6 +317,7 @@ function makeRunner(sim, logPath) {
 				const rd = core.readiness();
 				return `study ${core.studyInfo().id}: core ${d(n)}/${n.length} done, review ${d(rows) - d(n)}/${rows.length - n.length} done\n`
 					+ `readiness ${rd.pct}%: ${rd.established}/${rd.n} established, ${rd.tested} passed a trial, ${rd.unseen} not started; weakest ${rd.weakest.map(ko).join(' ') || '-'}\n`
+					+ (p => `progress ${p.solid}/${p.n} solid; today ${p.cards} study cards, ${p.gained} net made solid; waiting ${p.waiting} study (${p.ready} ready), ${p.others} other\n`)(core.studyProgress())
 					+ rows.map(r => `  ${r.done ? '✓' : ' '} ${r.core ? 'core  ' : 'review'} ${ko(r.id)} ${r.st} score ${r.score} tier ${r.tier}`).join('\n');
 			}
 			const r = core.setStudy(v === 'newest' ? '' : v === 'off' ? 'off' : v.split(','));
@@ -339,6 +341,10 @@ function makeRunner(sim, logPath) {
 			core.opts.studyOnly = v === 'on';
 			core.card = null;
 			return `study cards only: ${core.opts.studyOnly ? 'on' : 'off'}`;
+		},
+		'study-share'(n) {
+			if (n !== undefined) core.opts.studyShare = Number(n);
+			return `study cards: at least ${core.studyShare()} of every ${T.STUDY_WINDOW}`;
 		},
 		retire(id) { const ok = core.retire(Number(id)); if (ok) afterAction(`retire ${id}`); return ok ? `retired ${ko(Number(id))}` : 'cannot retire (needs a retired shelf slot and ★★)'; },
 		unretire(id) { return core.unretire(Number(id)) ? `returned ${ko(Number(id))}` : 'not on the shelf'; },

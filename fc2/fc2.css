@@ -95,11 +95,15 @@ h2 { font-size: 15px; margin: 0 0 8px; letter-spacing: .04em; text-transform: up
 .legend { font-size: 11px; color: var(--muted); text-align: center; margin: 4px 0; }
 
 /* play */
+.study-strip { flex: none; display: flex; flex-direction: column; gap: 4px; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 7px 10px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.study-strip .ss-top { display: flex; justify-content: space-between; gap: 8px; } .study-strip .ss-top > :last-child { color: var(--muted); } .study-strip .ss-top > :last-child b { color: var(--good); }
+.study-strip .bar { flex: none; height: 6px; } .study-strip small { color: var(--muted); font-size: 11px; line-height: 1.25; } .study-strip.away { border-color: var(--gold); } .study-strip.away small { color: var(--gold); }
+.pill.origin.study { color: var(--accent); }
 .playbar { display: flex; align-items: center; gap: 10px; }
 .mode { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: var(--panel2); white-space: nowrap; }
 .m-harvest { background: linear-gradient(135deg, #ffe08a, #f5a623); color: #1a1300; } .m-learn { color: #ffb37a; } .m-practice { color: var(--muted); }
 .pips { flex: 1; display: flex; gap: 3px; } .pips i { flex: 1; height: 6px; border-radius: 99px; background: var(--panel2); transition: background .3s, box-shadow .3s; }
-.pips i.on { background: var(--accent); box-shadow: 0 0 8px var(--glow); }
+.pips i.on { background: var(--muted); } .pips i.on.study { background: var(--accent); box-shadow: 0 0 8px var(--glow); }
 .combo { font-weight: 800; font-size: 18px; color: var(--accent2); display: flex; flex-direction: column; align-items: flex-end; line-height: 1; font-variant-numeric: tabular-nums; }
 .combo small { font-size: 10px; color: var(--muted); font-weight: 600; } .combo.max { color: var(--gold); text-shadow: 0 0 10px rgba(255, 209, 102, .6); }
 .card { flex: 1 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 240px; transform-origin: center; }

@@ -26,7 +26,7 @@ const Store = () => {
 };
 
 /** Options of a new player (Menu > Options). */
-const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
+const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, studyShare: T.STUDY_SHARE, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
 
 const defaultClock = () => {
 	const clock = { sec: () => Math.floor(clock.ms() / 1000), ms: () => Date.now() };
@@ -251,6 +251,34 @@ class FC2Core {
 		if (f) for (const id of [...st.keys()]) if (!f.units.has(id)) st.delete(id);
 		return st;
 	}
+	/** Study cards guaranteed in every T.STUDY_WINDOW cards of Play (opts.studyShare, Study tab), while one is ready. */
+	studyShare() { return Math.max(1, Math.min(T.STUDY_WINDOW - 1, Number(this.opts && this.opts.studyShare) || T.STUDY_SHARE)); }
+	/** "Solid": established and not faded by waiting (or on the retired shelf). The unit of study progress. */
+	isSolid(id) { return G.unitReadiness(this.prog.get(id), this.clock.sec(), G.retiredIds(this.g).has(id)) >= T.READY_BASE; }
+	/** Count an answer toward today's study progress (g.studyDay = { day, cards, solid: net units made solid }). was: isSolid before it. */
+	studyMark(id, was, card) {
+		const f = this.studyInfo();
+		if (!f || !f.units.has(id)) return;
+		const t = this.studyToday();
+		this.g.studyDay = { day: this.clock.day(), cards: t.cards + (card ? 1 : 0), solid: t.solid + (this.isSolid(id) ? 1 : 0) - (was ? 1 : 0) };
+	}
+	studyToday() { const t = this.g.studyDay; return t && t.day === this.clock.day() ? t : { cards: 0, solid: 0 }; }
+	/**
+	 * What the Play screen says about the study goal, or null without a study group: { solid, n (its practisable units), cards and gained
+	 * (today), waiting and others (cards waiting inside and outside the groups), ready (study cards that can come up right now), share }.
+	 */
+	studyProgress(st = this.playSet()) {
+		const f = this.studyInfo();
+		if (!f) return null;
+		const rd = this.readiness(f), today = this.studyToday(), r = { solid: rd.established, n: rd.n, cards: today.cards, gained: today.solid, waiting: 0, others: 0, ready: 0, share: this.studyShare() };
+		for (const [id, s] of st) {
+			if (s === 'growing') continue;
+			if (!f.units.has(id)) { r.others++; continue; }
+			r.waiting++;
+			if (G.studyReady(id, st, this.session)) r.ready++;
+		}
+		return r;
+	}
 	/** Study units waiting as cards now (due, new or learning) and not done yet (G.studyDone), and units not unlocked yet. */
 	studyCounts(st = this.classify()) {
 		const f = this.studyInfo();
@@ -470,7 +498,7 @@ class FC2Core {
 			const all = this.classify(), left = this.reviewLeft(all);
 			st = new Map(left.map(id => [id, all.get(id)]));
 			pick = G.nextCard(this.g, this.prog, st, this.session, null) || (left.length ? { id: left[0], mode: G.modeOf(st.get(left[0])) } : null);
-		} else pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo());
+		} else pick = G.nextCard(this.g, this.prog, st, this.session, this.studyInfo(), this.studyShare());
 		if (!pick) { this.card = null; return null; }
 		const s = st.get(pick.id), u = this.unitOf(pick.id), trial = G.isTrial(u, this.g.h[pick.id] || 0, s);
 		this.card = { id: pick.id, mode: trial ? 'trial' : pick.mode, st: s, side: 'front', shownAt: this.clock.ms(), trial: trial ? this.buildTrial(pick.id, u.tier) : null, ...this.generateFor(pick.id) };
@@ -507,8 +535,10 @@ class FC2Core {
 	 * effects: { id, ev, coins, xp, ups, crit, swift, passed, streak, combo, unit }.
 	 */
 	settle(res, v, tierBefore) {
-		const k = this.card, g = this.g, s = this.session, id = k.id, ev = res.ev, passed = ev.kind === 'trial' && ev.promoted;
+		const k = this.card, g = this.g, s = this.session, id = k.id, ev = res.ev, passed = ev.kind === 'trial' && ev.promoted, wasSolid = this.isSolid(id), f = this.studyInfo(), inStudy = Boolean(f && f.units.has(id));
 		this.prog.set(id, res.unit);
+		this.studyMark(id, wasSolid, true);
+		G.noteStudyMix(s, inStudy, k.st);
 		if (res.h) g.h[id] = res.h; else delete g.h[id];
 		G.tallyAdd(g, id, v);
 		if (v > 0) this.reviewMark(id);
@@ -524,6 +554,7 @@ class FC2Core {
 		if (res.unit.score < T.ESTABLISHED) s.due.set(id, s.n + 1 + T.LEARN_GAP[v]); else s.due.delete(id);
 		s.n++; s.last = id;
 		const r = s.round;
+		r.kinds = [...(r.kinds || Array(r.n).fill(0)), inStudy ? 1 : 0];   // the round's pips: study card or not
 		r.n++; r.coins += coins; r.xp += xp; r.est += ev.established ? 1 : 0; r.promo += ev.promoted ? 1 : 0; r.harvest += ev.harvested ? 1 : 0; r.lapsed += ev.lapsed ? 1 : 0; r.trials += passed ? 1 : 0;
 		this.ensureQuests();
 		G.questEvent(g, { answers: 1, established: ev.established ? 1 : 0, harvests: ev.harvested ? 1 : 0, trials: passed ? 1 : 0, combo: s.combo });
@@ -737,8 +768,9 @@ class FC2Core {
 	/** One right answer for a unit that is not the card being settled: everything an answer pays, without per-answer effects. */
 	creditAnswer(id, st) {
 		const g = this.g, ss = this.session, now = this.clock.sec(), u = this.unitOf(id), h = g.h[id] || 0;
-		const res = G.answer(u, h, 1, now, st), ev = res.ev;
+		const res = G.answer(u, h, 1, now, st), ev = res.ev, wasSolid = this.isSolid(id);
 		this.prog.set(id, res.unit);
+		this.studyMark(id, wasSolid, false);
 		if (res.h) g.h[id] = res.h; else delete g.h[id];
 		this.reviewMark(id);
 		this.persist.unit(id);

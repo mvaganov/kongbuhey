@@ -194,6 +194,25 @@ test('next-due countdown: play and study are separate, and the count goes up whe
 	assert.match(sim.runCommand(sim.makeRunner(s, null), 'status'), /next due: play -, study -/);
 });
 
+test('study progress: solid units, today\'s gain, and the guaranteed share through the controller', () => {
+	const T = require('../fc2/game.js').T, s = sim.createSim({ seed: 6 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	const api = sim.makeRunner(s, null), f = core.studyInfo(), p0 = core.studyProgress();
+	assert.ok(p0.solid === 0 && p0.cards === 0 && p0.gained === 0 && p0.ready > 0 && p0.share === T.STUDY_SHARE, JSON.stringify(p0));
+	const id = core.pickCard().id;
+	core.prog.set(id, { score: 2, tier: 0, lastCorrect: 0, lastSeen: core.clock.sec() });
+	core.card.st = 'learning'; core.flip(); core.answerSelf(1);
+	assert.ok(f.units.has(id) && core.studyProgress().solid === 1 && core.studyProgress().gained === 1 && core.studyProgress().cards === 1, 'reaching score 3 makes the unit solid');
+	assert.deepStrictEqual(core.session.round.kinds, [1], 'the round remembers which cards were study cards');
+	s.ms += 24 * 3600e3;
+	assert.deepStrictEqual([core.studyProgress().solid, core.studyProgress().gained, core.studyProgress().cards], [0, 0, 0], 'a day later: today starts over, and the unit has faded');
+	assert.strictEqual(sim.runCommand(api, 'study-share 3'), 'study cards: at least 3 of every 4');
+	assert.strictEqual(core.studyProgress().share, 3);
+	core.opts.studyShare = 9; assert.strictEqual(core.studyShare(), 3, 'never all four: overdue cards keep a place');
+	core.setStudy('off');
+	assert.strictEqual(core.studyProgress(), null, 'no group ticked: no progress');
+});
+
 test('several study groups at once (exam review): units of every ticked group unlocked, merged order, toggling one off', () => {
 	const s = sim.createSim({ seed: 9, opts: { study: 'off' } }), core = s.core;
 	s.addCustomNames(); core.newGame(false);

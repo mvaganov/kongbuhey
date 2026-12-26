@@ -73,7 +73,7 @@ const T = {
 	// "Weakest" chips also weigh the unit's right/wrong tally (g.tally): rank = readiness + TALLY_WEIGHT * (accuracy - 0.5), where
 	// accuracy = (right + 1) / (right + wrong + 2), so a unit with no answers yet is neutral and a few misses pull it up the list.
 	TALLY_WEIGHT: 0.5,
-	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, REVIEW_EVERY: 4, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
+	RETIRE_TIER: 2, STUDY_DONE_SCORE: 5, SPOTLIGHT_EVERY: 6, REVIEW_EVERY: 4, STUDY_WINDOW: 4, STUDY_SHARE: 2, FREEZE_RECHARGE_DAYS: 7, ADDRESS_CHANCE: 0.35, UNSPEC_BASE: 150, UNSPEC_GROWTH: 1.6, SLOT_TEXT_MAX: 2000
 };
 
 const clamp = (n, lo = T.MIN_SCORE, hi = T.MAX_SCORE) => Math.max(lo, Math.min(hi, n));
@@ -568,13 +568,39 @@ function readiness(ids, core, units, now, retired = new Set(), tally = null) {
 	return r;
 }
 
+/** Book an answered card for the study guarantee: s.mix = which of the last cards were study units, s.studyKind = what the last one was. */
+function noteStudyMix(s, inStudy, st) {
+	s.mix = [...(s.mix || []), inStudy ? 1 : 0].slice(1 - T.STUDY_WINDOW);
+	if (inStudy) s.studyKind = st === 'learning' ? 'learning' : 'review';
+}
+/** Is this study unit ready to be shown now? (A learning unit rests for its LEARN_GAP cards; a growing one is not due.) */
+const studyReady = (id, st, s) => st.has(id) && st.get(id) !== 'growing' && (st.get(id) !== 'learning' || (s.due.get(id) || 0) <= s.n);
+/**
+ * The study guarantee: the study unit to show now if the last cards held too few of them, else null (also when none is ready).
+ * At least `share` of any T.STUDY_WINDOW cards in a row are study units while one is ready. Learning and review/new cards take turns,
+ * so neither pile can starve the other; within each, units not done yet go first (core, then review), then done ones that need work.
+ */
+function studyPick(g, units, st, s, study, share, not) {
+	const mix = s.mix || [];
+	if (!study || mix.reduce((n, x) => n + x, 0) >= share) return null;
+	const rank = id => studyDone(units.get(id), study.core.has(id)) ? 2 : study.core.has(id) ? 0 : 1;
+	const ORDER = { wilted: 0, ripe: 1, dormant: 2, new: 3 }, when = id => st.get(id) === 'learning' ? s.due.get(id) || 0 : (units.get(id) || {}).lastCorrect || 0;
+	const ready = g.owned.filter(id => study.units.has(id) && not(id) && studyReady(id, st, s));
+	const best = learning => ready.filter(id => (st.get(id) === 'learning') === learning)
+		.sort((a, b) => rank(a) - rank(b) || (ORDER[st.get(a)] || 0) - (ORDER[st.get(b)] || 0) || when(a) - when(b))[0];
+	const learningNext = s.studyKind !== 'learning', id = best(learningNext) ?? best(!learningNext);
+	return id === undefined ? null : { id, mode: modeOf(st.get(id)), book: true };
+}
+
 /**
  * Next card for the session. st: Map id -> status (classify). s = { n: cards answered, due: Map id -> n at which a learning
  * card returns, last: id just shown, front: [ids queued by the player] }. Returns { id, mode } or null.
  */
-function nextCard(g, units, st, s, study = null) {
+function nextCard(g, units, st, s, study = null, share = T.STUDY_SHARE) {
 	const not = id => id !== s.last || g.owned.length === 1;
 	while (s.front && s.front.length) { const id = s.front.shift(); if (st.has(id)) return { id, mode: modeOf(st.get(id)) }; }
+	const guaranteed = studyPick(g, units, st, s, study, share, not);
+	if (guaranteed) return guaranteed;
 	// Spotlight slots: a spotlighted unit comes up about every T.SPOTLIGHT_EVERY cards (the least recently seen one first).
 	const spot = slotUnits(g, 'spotlight').filter(id => st.has(id) && not(id));
 	if (spot.length && s.n - (s.spotAt === undefined ? -T.SPOTLIGHT_EVERY : s.spotAt) >= T.SPOTLIGHT_EVERY) {
@@ -584,18 +610,19 @@ function nextCard(g, units, st, s, study = null) {
 	}
 	const by = (want, key, only = null) => g.owned.filter(id => want.includes(st.get(id)) && not(id) && (!only || only.has(id))).sort((a, b) => key(a) - key(b));
 	const dueAt = id => s.due.has(id) ? s.due.get(id) : 0, lc = id => (units.get(id) || {}).lastCorrect || 0, ls = id => (units.get(id) || {}).lastSeen || 0;
-	// Interleave: every T.REVIEW_EVERY cards a due review comes up even while learning cards wait: first the open study units (the ones the
-	// Study badge counts: core, then review), then other study units, then the rest; within each wilted, then ripe. Done study units must
-	// not go first: their wilted backlog refills from the dormant ones, so open ones would never come up (2026-12-26, badge stuck at 20).
-	// Without it, many units in learning (no cap since 2026-12-01) keep a learning card always due and learned units wilt.
-	// The first one comes after T.REVIEW_EVERY cards, so a session still opens with the study order.
-	if (s.n - (s.reviewAt || 0) >= T.REVIEW_EVERY) {
-		const rank = id => !study || !study.units.has(id) ? 3 : studyDone(units.get(id), study.core.has(id)) ? 2 : study.core.has(id) ? 0 : 1;
-		const due = [...by(['wilted'], lc), ...by(['ripe'], lc), ...by(['dormant'], lc).filter(id => rank(id) < 2)].sort((a, b) => rank(a) - rank(b));
+	// Interleave: every T.REVIEW_EVERY cards a due review comes up even while learning cards wait. Without it, many units in learning (no
+	// cap since 2026-12-01) keep a learning card always due and learned units wilt. Units outside the study groups go first: the study ones
+	// have their own guarantee above. With a big study share few cards are left over, so reviews take every second one of those.
+	// Dormant ones count too: older study units can fill all T.WILT_CAP wilted places.
+	if (s.n - (s.reviewAt || 0) >= T.REVIEW_EVERY * (study && share >= T.STUDY_WINDOW - 1 ? 2 : 1)) {
+		const inS = id => (study && study.units.has(id) ? 1 : 0), due = [...by(['wilted'], lc), ...by(['ripe'], lc), ...by(['dormant'], lc)].sort((a, b) => inS(a) - inS(b));
 		if (due.length) { s.reviewAt = s.n; return { id: due[0], mode: 'harvest', interleaved: true }; }
 	}
 	const learning = by(['learning'], dueAt);
-	if (learning.length && dueAt(learning[0]) <= s.n) return { id: learning[0], mode: 'learn' };
+	if (learning.length && dueAt(learning[0]) <= s.n) {
+		// A study unit's turn: the same turn-taking as in the guarantee, or relearned study units would fill every slot and the due ones wait.
+		return (study && study.units.has(learning[0]) && studyPick(g, units, st, s, study, Infinity, not)) || { id: learning[0], mode: 'learn' };
+	}
 	// Study group (Study tab): core units, then review units, each due reviews first and then new ones, come before every other due
 	// unit until studyDone. study = { core: Set, units: Set } (G.studyGroups) or null.
 	const tiers = study ? [[...study.core].filter(id => !studyDone(units.get(id), true)), [...study.units].filter(id => !study.core.has(id) && !studyDone(units.get(id), false))] : [];
@@ -699,7 +726,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, ripeAt, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { noteStudyMix, studyReady, shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, ripeAt, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

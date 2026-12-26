@@ -107,12 +107,12 @@ function addSnapshot(snaps, packed, now, { minGapSec = 1800, keep = 6 } = {}) {
 
 /** Session snapshot: combo, round progress and the learning queue. */
 function packSession(s, now) {
-	return { n: s.n, combo: s.combo, round: s.round, due: [...s.due], last: s.last, savedAt: now };
+	return { n: s.n, combo: s.combo, round: s.round, due: [...s.due], last: s.last, mix: s.mix, studyKind: s.studyKind, reviewAt: s.reviewAt, savedAt: now };
 }
 /** Returns the fields to restore, or null when there is no snapshot or it is older than maxAge seconds. */
 function unpackSession(raw, now, maxAge) {
 	if (!raw || typeof raw !== 'object' || !raw.savedAt || now - raw.savedAt > maxAge) return null;
-	return { n: Number(raw.n) || 0, combo: Number(raw.combo) || 0, round: raw.round || undefined, due: new Map(Array.isArray(raw.due) ? raw.due : []), last: raw.last ?? null };
+	return { n: Number(raw.n) || 0, combo: Number(raw.combo) || 0, round: raw.round || undefined, due: new Map(Array.isArray(raw.due) ? raw.due : []), last: raw.last ?? null, mix: Array.isArray(raw.mix) ? raw.mix : [], studyKind: raw.studyKind, reviewAt: Number(raw.reviewAt) || 0 };
 }
 
 // ---------- Backup file (Menu > Backup / restore) ----------
