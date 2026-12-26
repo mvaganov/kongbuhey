@@ -58,7 +58,7 @@ const FILES = [
 		purpose: 'Flag: slower checks are due; blocks commits. Written and removed by tools/checks.js, never by hand.' },
 	{ path: 'unfinished_work.txt', by: ['test.js'], kind: 'kept',
 		purpose: 'List of non-blocking work (tools/expeditor.js), refreshed at the end of every run. Never committed, never gitignored.' },
-	{ path: '{fc2,listen_practice,exam,speech_test}/{version.js,index.html}', by: ['test.js'], kind: 'kept',
+	{ path: '{fc2,listen_practice,exam,speech_test,listen_import}/{version.js,index.html}', by: ['test.js'], kind: 'kept',
 		purpose: 'Build stamp of the phone pages (tools/stamp.js): version.js and the ?v= values in index.html, so phones load fresh files. Written after a passed run; commit them.' },
 	{ path: 'local/agent_log/*.tsv', by: ['anyone'], kind: 'kept',
 		purpose: 'Log of agent events (test runs, flags, tool failures), one file a month, lines only added. Hooks of any open Claude session write it at any time. Read with tools/agent_log.js.' },

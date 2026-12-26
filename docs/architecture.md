@@ -367,6 +367,11 @@ Rules that keep them exact:
   that gets no further is "stuck": the next words are shown and, by default, spoken with the mic paused. ★ = no help (no hint, no 🔊 Hear).
   Per-line best % in `kb.speech.res.<key>`. Transcript text never enters the address or the published folder. Enforced:
   `speech_test_test` (jsdom, fake recognizer), `listen_practice_test` (the button).
+- **My recordings** (2026-12-27): `listen_import/` makes a private practice set from an mp3 and a script, on the phone. The set (audio
+  bytes, lines, units per line from `korean/analyzer` run in the browser) lives in IndexedDB `KongbuheyMySets` (`listen_import/sets.js`,
+  `KBSets`), only in that browser: nothing is uploaded or published, and there is no sync between devices. listen_practice/ lists sets
+  first (track url `my:<id>`, progress key `my|<id>`); 📚 Review language and 🎤 Speak work as for book tracks, except that the set's
+  name stays out of the review address. Deleting a set also deletes its answers and scores. Enforced: `listen_import_test`.
 - **Parity rule:** a new gameplay feature goes into `FC2Core` (not `app.js`), gets a simulator command or batch behaviour, and a
   `test/fc2_sim_test.js` case. Exempt from full parity: speech, sound, haptics, animation, layout. Stub them instead (e.g. `canSpeak`
   decides whether listening trials exist; the simulator answers them like reading trials).

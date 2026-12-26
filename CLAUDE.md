@@ -68,6 +68,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/merge_units.js`: merge duplicate language units.
 - `exam/`: mock exam page (paper replay of the class handouts, private data imported from `local/exam_sets.js`); design in docs/exam_design.md.
 - `tools/listen_build.js`: `listen_practice/` data: `index` scrapes the publisher's mp3 list, `transcripts` builds the private dictation answers in `local/` (run it from the test copy with `--repo "$R"`: ~1 s vs minutes on the mount).
+- `listen_import/`: phone page that turns an mp3 and a script into a private practice set for `listen_practice/` and `speech_test/` (stored in that browser only). `local/make_mp3.py` (private) makes the mp3 from a script.
 - `tools/expeditor.js`: refreshes `unfinished_work.txt` (`--lint` fresh warning count, `--print` writes nothing).
 - `local/how_to_*.md` (private, untracked): step-by-step guides for this project's untracked workflows (e.g. ingesting a book chapter); check there first.
 - `tools/new_unit_samples.js`: 3 sample sentences per new unit; printed by `select.js` INSERT and `test.js` (units not in HEAD), off with `--no-samples`.

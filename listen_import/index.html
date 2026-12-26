@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<title>My recordings</title>
+<!-- The listen_practice stylesheet first: this page belongs to it and looks the same. -->
+<link rel="stylesheet" href="../listen_practice/style.css?v=ae7b504c">
+<link rel="stylesheet" href="style.css?v=ae7b504c">
+</head>
+<body>
+<header class="bar-top">
+	<a class="btn small backlink" href="../listen_practice/index.html">← Listening</a>
+	<h1>My recordings</h1>
+</header>
+
+<main class="lines">
+	<h2>My practice sets</h2>
+	<div id="sets"></div>
+
+	<h2>Make a new one</h2>
+	<div class="line form">
+		<label>Recording (mp3)<input type="file" id="mp3" accept="audio/*,.mp3,.m4a"></label>
+		<label>Script file, or paste it below<input type="file" id="script" accept=".txt,text/plain"></label>
+		<textarea id="text" lang="ko" aria-label="Script" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="한 줄에 한 문장씩 쓰세요"></textarea>
+		<label class="check"><input type="checkbox" id="split" checked> One line per sentence</label>
+		<label>Name<input type="text" id="title" autocomplete="off"></label>
+		<button id="make" class="btn make">Make practice set</button>
+		<p id="status" role="status"></p>
+		<p class="note">The recording and script stay in this browser on this device. Nothing is uploaded, and clearing the browser's site data deletes them, so keep your files.</p>
+		<p class="note">Optional: start a line with "name: " for the speaker, and put its English on the next line.</p>
+	</div>
+	<p id="count" class="note"></p>
+	<ol id="preview"></ol>
+</main>
+
+<footer class="foot"><p id="build" class="build"></p></footer>
+
+<script src="version.js?v=ae7b504c"></script>
+<!-- What korean/analyzer needs, in dependency order (the same order as fc2/index.html). -->
+<script src="../data/constants.js?v=ae7b504c"></script>
+<script src="../data/hangul_constants.js?v=ae7b504c"></script>
+<script src="../data/data.js?v=ae7b504c"></script>
+<script src="../korean/core/primitives.js?v=ae7b504c"></script>
+<script src="../korean/core/stem_engine.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/indexer.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/particles.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/syntax_frame.js?v=ae7b504c"></script>
+<script src="../data/verb_suffix_rules.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/verb_morphology.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/token_analyzer.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/sentence_analyzer.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/passage_analyzer.js?v=ae7b504c"></script>
+<script src="../korean/analyzer/index.js?v=ae7b504c"></script>
+<script src="sets.js?v=ae7b504c"></script>
+<script src="app.js?v=ae7b504c"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@ working toward this semester's exams. Both are in use: changes to them need the 
   The Study tab can tick several chapters at once (exam review). Not built: a free-play sound board, undo, a Units picker.
 - **listen_practice/** (2026-12-09): mp3 player for the listening book with a per-line dictation check. Data from
   `tools/listen_build.js` (`--help`); the transcripts are textbook text and stay in `local/` (imported on the phone).
+- **listen_import/** (2026-12-27): the owner's own mp3 + script as a private practice set, stored in the phone's browser only.
 - **flashcards/**: the first prototype, kept for comparison. **webapp/**: desktop admin and test tool (its Practice tab is legacy).
 - **Content:** chapters 5-10 ingested (study groups y2u5-y2u10; chapter 10 is the last with book data). 2,682 verified templates,
   all with English frames; 547 tuned in batches 1-21 (2026-11-20/24). Book templates are locked (`staticStudy`) until a tuning batch

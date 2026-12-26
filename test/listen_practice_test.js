@@ -167,6 +167,14 @@ async function main() {
 		assert.match(p.seen.alerts[0] || '', /listen_build\.js transcripts/);
 		p.w.close();
 	});
+
+	await t('a line in which no unit was found: Review language says so, and stays', async () => {
+		p = await open(new Map([['kb.listen.transcripts', JSON.stringify({ sections: { [KEY]: LINES.map(l => ({ ...l, units: [] })) } })]]));
+		click(p.d.querySelector('.line .review'));
+		assert.strictEqual(p.seen.went.length, 0);
+		assert.match(p.seen.alerts[0] || '', /No flashcards/);
+		p.w.close();
+	});
 }
 
 main().catch(err => { console.error(`  [FAIL] listen_practice page\n${err.stack}`); process.exitCode = 1; }).then(() => {

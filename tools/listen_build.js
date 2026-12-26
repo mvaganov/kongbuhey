@@ -163,8 +163,7 @@ function parseCh1(file) {
 /** Unit ids (data.js) in one line of Korean, vocabulary then grammar, each once, as korean/analyzer finds them. */
 function lineUnits(ko, analyzer = require('../korean/analyzer/index.js')) {
 	const { DATA_SCHEMA } = require('../data/data.js');
-	const r = analyzer.analyzePassage(ko, 'line');
-	return [...new Set([...r.knownVocab, ...r.knownGrammar].map(x => x.unit[DATA_SCHEMA.Id]))];
+	return require('../listen_import/sets.js').unitsOf(ko, analyzer, DATA_SCHEMA.Id);   // shared with the phone's own import page
 }
 
 function buildTranscripts(print) {

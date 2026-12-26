@@ -12,6 +12,8 @@
  * review of that line's units (ids from tools/listen_build.js transcripts) that ends with a card leading back here.
  * "🎤 Speak these lines" (below the last line) opens ../speech_test/ with this track's lines (localStorage kb.speech.assignment)
  * and a way back here (#t=<track url>).
+ * The user's own recordings (../listen_import/, kept in this browser's IndexedDB by KBSets) come first in the track list: url
+ * "my:<id>", key "my|<id>", lines on the track itself instead of in the transcripts.
  */
 (function () {
 	'use strict';
@@ -27,7 +29,8 @@
 	const MIN_RATE = 0.3, MAX_RATE = 2;
 	const audio = $('audio');
 	const index = Array.isArray(window.LISTEN_INDEX) ? window.LISTEN_INDEX : [];
-	const tracks = [];   // flat: { page, track, key }
+	const tracks = [];   // flat: { page, track, key, lines? } (lines: the user's own recordings only)
+	const Sets = window.KBSets;
 
 	// ---------------------------------------------------------------- transcripts
 	let transcripts = null, transcriptSource = '';
@@ -65,19 +68,23 @@
 		store.del('transcripts'); loadTranscripts(); labelOptions(); renderLines();
 	});
 
+	/** A track's transcript lines, or null. */
+	const linesOf = t => t.lines || (transcripts && transcripts[t.key]) || null;
+
 	// ---------------------------------------------------------------- track list
-	function buildSelect() {
+	function buildSelect(mySets) {
 		const sel = $('track');
 		sel.innerHTML = '';
-		index.forEach(page => {
+		const mine = { title: 'My recordings', tracks: mySets.map(s => ({ label: s.title, url: Sets.urlOf(s.id), set: s })) };
+		(mySets.length ? [mine, ...index] : index).forEach(page => {
 			const group = document.createElement('optgroup');
 			group.label = page.title;
 			page.tracks.forEach(track => {
-				const key = `${page.lesson}|${track.section}`;
+				const key = track.set ? Sets.keyOf(track.set.id) : `${page.lesson}|${track.section}`;
 				const opt = document.createElement('option');
 				opt.value = String(tracks.length);
 				group.appendChild(opt);
-				tracks.push({ page, track, key });
+				tracks.push({ page, track, key, lines: track.set && track.set.lines });
 			});
 			sel.appendChild(group);
 		});
@@ -95,7 +102,7 @@
 	}
 	/** 'done' (every line's latest Check all green), 'started' (something written or checked), 'open' (a transcript, untouched), '' (none). */
 	function trackState(t) {
-		const lines = transcripts && transcripts[t.key];
+		const lines = linesOf(t);
 		if (!lines) return '';
 		const chk = store.get('chk.' + t.key, {}), ans = store.get('ans.' + t.key, {});
 		if (lines.length && lines.every((_, i) => chk[i] && chk[i].done)) return 'done';
@@ -112,14 +119,31 @@
 	const current = () => tracks[Number($('track').value)] || null;
 	let scrollToLine = null;
 
+	/** Point the player at the track: its web address, or the user's own recording read from storage. */
+	let blobUrl = '';
+	function setSource(t) {
+		if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = ''; }
+		if (!t.track.set) { audio.src = t.track.url; return; }
+		audio.removeAttribute('src');   // the previous track must not play on while this one is read
+		audio.load();
+		Sets.audio(t.track.set.id).then(blob => {
+			if (current() !== t) return;
+			if (!blob) throw new Error('it is gone');
+			blobUrl = URL.createObjectURL(blob);
+			audio.src = blobUrl;
+			audio.playbackRate = rate;
+		}).catch(err => { if (current() === t) setStatus('cannot open this recording: ' + err.message); });
+	}
+
 	function selectTrack(autoplay) {
 		const t = current();
 		if (!t) return;
 		store.set('track', t.track.url);
-		audio.src = t.track.url;
+		setSource(t);
 		audio.playbackRate = rate;
 		const resumeAt = store.get('pos.' + t.track.url, 0);
 		audio.addEventListener('loadedmetadata', () => {
+			if (current() !== t) return;   // another track was picked before this one loaded
 			if (resumeAt > 0 && resumeAt < audio.duration - 1) audio.currentTime = resumeAt;
 			audio.playbackRate = rate;   // some browsers reset the rate on a new source
 			if (autoplay) play();
@@ -219,7 +243,7 @@
 		const t = current();
 		box.innerHTML = '';
 		if (!t) return;
-		const lines = transcripts && transcripts[t.key];
+		const lines = linesOf(t);
 		if (!lines) {
 			const why = !transcripts ? 'No transcripts loaded (see the bottom of the page).' :
 				t.track.section === 'repeat' ? 'Repeat-after-me track: no transcript.' : 'No transcript for this track yet.';
@@ -256,10 +280,11 @@
 	/** Leave for a flashcard review of this line's units (fc2/); the answers are already saved, the audio position is saved now. */
 	function reviewLanguage(t, i, line) {
 		if (!line.units) { alert('These transcripts have no unit lists yet. On the computer run "node tools/listen_build.js transcripts", then import local/listen_transcripts.json again.'); return; }
+		if (!line.units.length) { alert('No flashcards match the words in this line.'); return; }
 		audio.pause();
 		store.set('pos.' + t.track.url, Math.floor(audio.currentTime || 0));
 		const back = location.href.split('#')[0] + '#' + new URLSearchParams({ t: t.track.url, line: String(i) });
-		const q = new URLSearchParams({ review: line.units.join(','), back, title: `${t.page.title} · ${t.track.label} · Line ${i + 1}` });
+		const q = new URLSearchParams({ review: line.units.join(','), back, title: `${t.track.set ? t.page.title : t.page.title + ' · ' + t.track.label} · Line ${i + 1}` });   // the name of an own recording is private: not in an address
 		window.ListenPractice.go('../fc2/index.html?' + q);
 	}
 
@@ -345,5 +370,7 @@
 	window.ListenPractice = { go: url => { location.href = url; } };
 	loadTranscripts();
 	setRate(rate);
-	buildSelect();
+	if (Sets && Sets.supported()) {
+		Sets.list().catch(err => { $('tstatus').textContent += ' Your own recordings could not be read: ' + err.message; return []; }).then(buildSelect);
+	} else buildSelect([]);
 })();

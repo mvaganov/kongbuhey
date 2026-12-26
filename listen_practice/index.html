@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14161c">
 <title>Listen practice</title>
-<link rel="stylesheet" href="style.css?v=63ba472b">
+<link rel="stylesheet" href="style.css?v=9ed6fa88">
 </head>
 <body>
 <header class="top">
@@ -34,17 +34,20 @@
 <footer class="foot">
 	<p id="tstatus"></p>
 	<p id="build" class="build"></p>
+	<a class="btn small addown" href="../listen_import/index.html">➕ My recordings</a>
 	<label class="btn small file">Import transcripts<input type="file" id="import" accept=".json,.js,application/json"></label>
 	<button id="forget" class="btn small" hidden>Forget imported transcripts</button>
 </footer>
 
 <audio id="audio" preload="metadata"></audio>
 
-<script src="version.js?v=63ba472b"></script>
-<script src="audio_index.js?v=63ba472b"></script>
+<script src="version.js?v=9ed6fa88"></script>
+<script src="audio_index.js?v=9ed6fa88"></script>
 <!-- Private transcripts (gitignored): present only when the page is opened from the repo on this computer. -->
-<script src="../local/listen_transcripts.js?v=63ba472b"></script>
-<script src="compare.js?v=63ba472b"></script>
-<script src="app.js?v=63ba472b"></script>
+<script src="../local/listen_transcripts.js?v=9ed6fa88"></script>
+<script src="compare.js?v=9ed6fa88"></script>
+<!-- The user's own recordings, kept in this browser (made in ../listen_import/). -->
+<script src="../listen_import/sets.js?v=9ed6fa88"></script>
+<script src="app.js?v=9ed6fa88"></script>
 </body>
 </html>

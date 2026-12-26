@@ -1,0 +1,22 @@
+/* listen_import/style.css - additions to ../listen_practice/style.css (loaded first: same colours, buttons and cards). */
+
+.bar-top { display: flex; align-items: center; gap: 10px; padding: 10px 12px 0; }
+.bar-top h1 { font-size: 18px; margin: 0; }
+.backlink, a.go { color: var(--text); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+h2 { font-size: 16px; margin: 18px 2px 4px; }
+.line h3 { gap: 10px; flex-wrap: wrap; }
+.line h3 .name { color: var(--text); font-size: 17px; overflow-wrap: anywhere; }
+.line .row .del { flex: 0 0 auto; }
+
+.form label { display: block; margin: 10px 0; color: var(--dim); font-size: 15px; }
+.form input[type=file], .form input[type=text] { display: block; width: 100%; margin-top: 4px; padding: 10px; background: var(--bg); color: var(--text); border: 1px solid #333846; border-radius: 8px; }
+.form textarea { min-height: 140px; }
+.form .check { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.form .check input { width: 22px; height: 22px; }
+.make { width: 100%; font-weight: 600; background: var(--accent); border-color: var(--accent); color: #fff; }
+.make:disabled { opacity: .5; }
+#status:empty, #count:empty { display: none; }
+#preview { padding-left: 34px; margin-top: 0; word-break: keep-all; }
+#preview li { padding: 5px 0; }
+#preview b { color: var(--accent); }
+#preview .en { color: var(--dim); font-size: 15px; }
