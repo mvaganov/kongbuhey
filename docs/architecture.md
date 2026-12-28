@@ -289,10 +289,9 @@ Rules that keep them exact:
   id, units credited, Bonus Points), `tc` tally cleared, `rs` score raised for coins, `ro` round end, `pu` pull, `tb` tab shown; `FC2Telemetry.CODES` is the single
   source. Ids and codes only, never sentence text (textbook). The app keeps them in localStorage (`<ns>tel`, newest 10000 (~700 KB), written with
   the game save) and Menu > Data > Submit telemetry POSTs them to the owner's Firebase Realtime Database by REST (no SDK; `fc2/` from a
-  real page, `fc2_dbg/` from a ?debug page), then drops them; on failure it offers a .tsv download (header line + records). The database
-  was created in test mode on 2026-12-10 (anyone can read and write for ~30 days; then writes fail with 401 until rules are set).
-  Owner's rules (2026-12-11): anyone may add a new entry under `fc2/` or `fc2_dbg/` (shape and size validated), nobody may read or
-  change one. `tools/fc2_telemetry.js` reads them back with owner credentials that bypass the rules (a service account key, signed
+  real page, `fc2_dbg/` from a ?debug page), then drops them; on failure it offers a .tsv download (header line + records). The database's
+  access rules (the owner's, since 2026-12-11; checked live 2026-12-29, no expiry; a refused write answers 401):
+  anyone may add a new entry under `fc2/` or `fc2_dbg/` (shape and size validated), nobody may read or change one. `tools/fc2_telemetry.js` reads them back with owner credentials that bypass the rules (a service account key, signed
   with node:crypto, or a legacy database secret, both in `local/`) into `local/fc2_telemetry/records.tsv` (+ `dv=<device>`),
   incrementally by push key, skipping duplicates; `import` takes a saved file, `summary` reports per device.
   Enforced: `fc2_game_test` (format, submit with a fake fetch), `fc2_sim_test` (records per answer, no Hangul), scene `telemetry`,

@@ -52,7 +52,10 @@ function fileText(lines, meta = {}) {
 	return `# fc2 telemetry v1\tdevice=${meta.d || '-'}\tbuild=${meta.b || '-'}\tsaved=${new Date(meta.at || Date.now()).toISOString()}\n${lines.join('\n')}\n`;
 }
 
-/** Firebase Realtime Database (owner's project kbh-telemetry; test-mode rules: anyone can read and write until about 2027-01-09). */
+/**
+ * Firebase Realtime Database (owner's project kbh-telemetry). Its access rules do not expire: nobody can read without the owner's
+ * credentials, and a page may only add new entries here (never change or delete one). Cloud saves: see fc2/cloudsave.js.
+ */
 const DB_URL = 'https://kbh-telemetry-default-rtdb.asia-southeast1.firebasedatabase.app';
 /** The POST body: one database node per submission ({ v, d device, b build, at, n, dbg, tsv }); POST gives it a push id. */
 function payload(lines, meta = {}) {
@@ -67,7 +70,7 @@ async function submit(fetchFn, lines, meta = {}, { url = DB_URL, path = 'fc2' } 
 	if (!lines.length) return { ok: false, error: 'nothing to send' };
 	try {
 		const res = await fetchFn(`${url}/${path}.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload(lines, meta)) });
-		if (!res || !res.ok) return { ok: false, error: `the database answered ${res ? res.status : 'nothing'}${res && res.status === 401 ? ' (permission denied: test mode may have ended)' : ''}` };
+		if (!res || !res.ok) return { ok: false, error: `the database answered ${res ? res.status : 'nothing'}${res && res.status === 401 ? ' (permission denied by the database rules)' : ''}` };
 		let key = null;
 		try { key = (await res.json()).name || null; } catch (_) { /* the push id is only for display */ }
 		return { ok: true, n: lines.length, key };
