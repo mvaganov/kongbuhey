@@ -343,7 +343,7 @@ Rules that keep them exact:
   for +1, up to 0 (`FC2Core.raiseScore`). It is not an answer: tally, XP, streak, quests, combo, timestamps and card order stay as they
   are. A dialog (`fc2/raise_view.js`) asks first; "Do not show this again" clears `opts.raiseAsk` (Menu > Options turns it back on). Telemetry `rs`; sim
   `raise`. Enforced: `fc2_sim_test`, `fc2_ui_test` (scene `raise-score`).
-- **Themes and particles** (2026-12-26): `fc2/themes.js` is one table (27 themes, 28 particle styles). It writes one CSS rule per theme,
+- **Themes and particles** (2026-12-26): `fc2/themes.js` is one table (30 themes, 28 particle styles). It writes one CSS rule per theme,
   `[data-theme="key"]`, that sets every variable `fc2.css` reads (colours, corners, borders, shadows, font, textures), so the same rule
   themes the app (`<body>`) or one element inside another theme (a card, a shop preview). A new hard-coded colour in `fc2.css` breaks the
   light themes: use a variable. Textures are CSS gradients and small inline SVG tiles, particles are canvas paths or glyphs: no image

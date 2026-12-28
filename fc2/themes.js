@@ -40,7 +40,22 @@ const BAT = "<path fill='#ffffff0b' d='M2 14C10 6 18 8 22 12L24 6 27 10H31L34 6 
 const PETAL = "<path fill='#ffb7d51f' d='M10 4C16 8 16 16 10 20 4 16 4 8 10 4ZM40 30C48 30 52 38 48 44 40 44 37 36 40 30Z'/>";
 const LEAF = "<path fill='#8fd06a17' d='M6 26C6 12 16 6 28 6 28 20 20 28 6 26ZM44 50C34 48 30 40 32 32 42 34 47 40 44 50Z'/>";
 
-const GROUPS = { classic: 'Classics', nature: 'Nature', material: 'Materials', place: 'Places', hero: 'Heroes and stories', desk: 'Desk and screen' };
+/** One flower: n round petals (the dots of a dotted circle) around a centre. */
+const flower = (x, y, r, n, petal, centre) => { const c = r * 0.56, step = 2 * Math.PI * c / n; return `<g transform='translate(${x} ${y})'><circle r='${c.toFixed(1)}' fill='${petal}' stroke='${petal}' stroke-width='${(step * 0.98).toFixed(1)}' stroke-linecap='round' stroke-dasharray='0 ${step.toFixed(2)}'/><circle r='${(r * 0.27).toFixed(1)}' fill='${centre}'/></g>`; };
+const SPRIG = "<path d='M58 74q8-12 20-12q-3 13-20 12zM20 104q-3-11 5-18q8 9-5 18z' fill='#5f9a4e'/>";
+const BOUQUET = flower(24, 26, 19, 5, '#e87fa6', '#f7d774') + flower(84, 40, 15, 9, '#ffffff', '#f0b429') + flower(94, 96, 18, 5, '#9a86dc', '#ffe9a3') + flower(42, 84, 13, 8, '#f39a5c', '#8a4a20') + SPRIG;
+/** Rice bowl with chopsticks, chilli, fried egg, spring onion rings. */
+const FOOD = "<path d='M12 34h36a18 16 0 0 1-12 16v3H24v-3a18 16 0 0 1-12-16z' fill='#3f6f9f'/><path d='M14 33q2-9 9-8q3-6 9-2q7-3 9 3q5 1 5 7z' fill='#fff' stroke='#d8cdb8'/><path d='M38 27l18-17M42 29l17-14' stroke='#9a6236' stroke-width='2.4' stroke-linecap='round'/>"
+	+ "<path d='M86 18q18 3 19 25q-20-3-23-19z' fill='#d1301f'/><path d='M85 21q-1-6-7-8' stroke='#3f8a35' stroke-width='3.4' fill='none' stroke-linecap='round'/>"
+	+ "<path d='M22 78q10-8 20 0q12 1 9 12q3 12-10 12q-10 8-18-1q-11-2-8-12q-2-9 7-11z' fill='#fff' stroke='#e5d9bf'/><circle cx='34' cy='91' r='7.5' fill='#f6ae2d'/>"
+	+ "<g fill='none' stroke='#5f9e3f' stroke-width='3'><circle cx='84' cy='80' r='6'/><circle cx='99' cy='91' r='5'/><circle cx='83' cy='99' r='4.5'/></g>";
+/** Subway lines (Seoul's line colours) on a 160 x 160 tile: each leaves one edge where it enters the other, so the network goes on. */
+const SUBWAY = "<g fill='none' stroke-width='6' stroke-linejoin='round'><path d='M-4 36H44L72 64H100L128 36H164' stroke='#00a84d'/><path d='M36-4V64L64 92V120L36 148V164' stroke='#ef7c1c'/><path d='M-4 120H164' stroke='#0052a4'/><path d='M128-4V164' stroke='#996cac'/></g>"
+	+ "<g fill='#fff' stroke='#5b6670' stroke-width='2'><circle cx='14' cy='36' r='4'/><circle cx='86' cy='64' r='4'/><circle cx='50' cy='78' r='4'/><circle cx='14' cy='120' r='4'/><circle cx='96' cy='120' r='4'/><circle cx='128' cy='78' r='4'/></g>"
+	+ "<g fill='#fff' stroke='#1f2a33' stroke-width='2.6'><circle cx='36' cy='36' r='6.5'/><circle cx='128' cy='36' r='6.5'/><circle cx='64' cy='120' r='6.5'/><circle cx='128' cy='120' r='6.5'/></g>";
+const faded = (opacity, body) => `<g opacity='${opacity}'>${body}</g>`;
+
+const GROUPS = { classic: 'Classics', nature: 'Nature and food', material: 'Materials', place: 'Places', hero: 'Heroes and stories', desk: 'Desk and screen' };
 
 const THEMES = {
 	midnight: { name: 'Midnight', price: 0, group: 'classic', match: 'sparks', bg: '#101218', panel: '#1a1d26', panel2: '#252a36', line: '#323848', accent: '#6cb6ff', accent2: '#b48cff' },
@@ -54,6 +69,11 @@ const THEMES = {
 		r: 1.7, bb: '1px solid #2b7291', bs: 'inset 0 8px 10px -8px #bff0ff66', ps: 'inset 0 12px 18px -14px #9fe8ff66', tex: waves('#58cdf51c'), ptex: waves('#58cdf512') },
 	blossom: { name: 'Cherry blossom', price: 300, group: 'nature', match: 'petals', bg: '#1b1019', panel: '#2a1926', panel2: '#3d2437', line: '#6b3f5e', accent: '#ff9ec7', accent2: '#ffd0b8', muted: '#bf9fb3',
 		r: 1.4, rb: '18px 4px 18px 18px', bb: '1px solid #6b3f5e', tex: svg(60, 56, PETAL), ptex: svg(60, 56, PETAL, '25px 12px') },
+	flowers: { name: 'Flowers', price: 800, group: 'nature', match: 'petals', light: 1, bg: '#fdf2cf', panel: '#fffdf5', panel2: '#fbe1e6', line: '#e0a0b2', accent: '#a02666', accent2: '#5a48ae', muted: '#6b5a5e',
+		font: `"Palatino Linotype", Palatino, Georgia, serif, ${KO}`, r: 1.3, rb: '20px 20px 20px 5px', bb: '1px solid #e0a0b2', pb: '2px solid #e0a0b2', ps: 'inset 0 0 0 3px #fffdf5, inset 0 0 0 4px #b7d3a0', tex: svg(116, 116, faded(0.38, BOUQUET)), ptex: svg(116, 116, faded(0.13, BOUQUET), '40px 30px') },
+	food: { name: 'Food', price: 800, group: 'nature', match: 'bubbles', light: 1, bg: '#fbeee0', panel: '#fffaf0', panel2: '#f7dfc0', line: '#d9a36c', accent: '#b3281a', accent2: '#3c7029', text: '#33201a', muted: '#6f5344',
+		font: `"Trebuchet MS", ${SANS}, ${KO}`, r: 1.5, bb: '1px solid #d9a36c', pb: '2px solid #c9793f', bs: 'inset 0 -3px 0 #c9793f40', ps: 'inset 0 0 0 4px #fffaf0, inset 0 0 0 5px #b3281a40',
+		tex: 'linear-gradient(90deg, #d13a2826 50%, #0000 50%) 0 0/36px 36px, linear-gradient(#d13a2826 50%, #0000 50%) 0 0/36px 36px', ptex: svg(116, 116, faded(0.17, FOOD), '30px 20px') },
 	solarpunk: { name: 'Solarpunk', price: 800, group: 'nature', match: 'sunbeams', light: 1, bg: '#e9f2d6', panel: '#fafdf0', panel2: '#dfecc6', line: '#94b86c', accent: '#2c7431', accent2: '#8a5a00',
 		font: `"Avenir Next", "Trebuchet MS", ${SANS}, ${KO}`, rb: '18px 18px 18px 4px', rp: '24px 24px 24px 6px', bb: '1px solid #94b86c', pb: '2px solid #94b86c', ps: 'inset 0 4px 0 #f2c14e',
 		tex: 'repeating-conic-gradient(from 0deg at 50% -8%, #f2c14e38 0 6deg, #0000 6deg 12deg)', ptex: svg(60, 60, LEAF.replace('#8fd06a17', '#4f9a3a14')) },
@@ -77,6 +97,8 @@ const THEMES = {
 		font: `Rockwell, "Roboto Slab", Georgia, serif, ${KO}`, r: 0.5, bb: '1px solid #ffffff73', pb: '2px solid #d9e2f5', ps: 'inset 0 0 0 2px #b22234', tex: 'repeating-linear-gradient(180deg, #b2223440 0 22px, #ffffff14 22px 44px)', ptex: glyphs(44, 44, [[4, 16, 14, '#ffffff14', '★'], [26, 38, 14, '#ffffff14', '★']]) },
 	korea: { name: 'Korea', price: 800, group: 'place', match: 'trigrams', light: 1, bg: '#efe8d8', panel: '#fffdf6', panel2: '#ece4d1', line: '#b9a77f', accent: '#b8202f', accent2: '#1c4a9c',
 		font: `"Nanum Myeongjo", ${KO_SERIF}`, r: 0.3, bb: '1px solid #1c4a9c', pb: '3px double #1c4a9c', ps: 'inset 0 3px 0 #b8202f', tex: grid('#8a6a3a33', 34), ptex: glyphs(96, 96, [[6, 28, 26, '#1d23300f', '☰'], [54, 28, 26, '#1d23300f', '☵'], [6, 76, 26, '#1d23300f', '☲'], [54, 76, 26, '#1d23300f', '☷']]) },
+	maps: { name: 'Maps', price: 800, group: 'place', match: 'drafting', light: 1, bg: '#eef2ee', panel: '#ffffff', panel2: '#e3ecf5', line: '#9fb2c4', accent: '#0052a4', accent2: '#0b7040',
+		font: `Frutiger, "Segoe UI", Calibri, ${SANS}, ${KO}`, r: 1.4, bb: '2px solid #0052a4', pb: '2px solid #4d5a66', ps: 'inset 0 5px 0 #00a84d', tex: svg(160, 160, faded(0.3, SUBWAY)), ptex: svg(160, 160, faded(0.09, SUBWAY), '50px 70px') },
 	vegas: { name: 'Las Vegas', price: 2000, group: 'place', match: 'suits', bg: '#14060f', panel: '#0b3627', panel2: '#6a1127', line: '#c99a2e', accent: '#ffcf4a', accent2: '#ff8cc0', muted: '#a9c4b5',
 		font: `Rockwell, "Roboto Slab", Georgia, serif, ${KO}`, r: 1.2, bb: '2px dotted #ffcf4a', pb: '4px dotted #ffcf4a', ps: '0 0 16px #ff4fa033', tex: 'radial-gradient(70% 45% at 15% 0, #ff2d8a33, #0000), radial-gradient(70% 45% at 90% 100%, #ffb02e33, #0000)', ptex: glyphs(80, 80, [[6, 26, 22, '#ffffff0f', '♠'], [48, 26, 22, '#ff6b6b1f', '♥'], [6, 68, 22, '#ff6b6b1f', '♦'], [48, 68, 22, '#ffffff0f', '♣']]) },
 	space: { name: 'Deep space', price: 2000, group: 'place', match: 'cosmos', bg: '#05060f', panel: '#10132a', panel2: '#1c2145', line: '#3b4384', accent: '#a5b8ff', accent2: '#ff9de2', muted: '#9ea6cc',
