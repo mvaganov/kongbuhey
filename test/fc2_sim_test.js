@@ -148,7 +148,7 @@ test('study group (Study tab): the newest by default, unlocked without a pull, n
 	core.newGame(false);
 	const groups = core.studyGroups(), file = require('../data/study_groups.js').STUDY_GROUPS;
 	assert.ok(groups.length >= 1, 'at least one study group');
-	const f = core.studyInfo(), names = core.nameIds(), owned = new Set(core.g.owned);
+	const f = core.studyInfo(), names = core.hiddenIds(), owned = new Set(core.g.owned);
 	assert.strictEqual(f.id, groups[groups.length - 1].id, "opts.study '' = the newest group");
 	const def = file.find(d => d.id === f.id);
 	if (def) assert.deepStrictEqual([...f.core].sort((a, b) => a - b), def.core.slice().sort((a, b) => a - b), 'core comes from data/study_groups.js, not from Source');
@@ -216,7 +216,7 @@ test('study progress: solid units, today\'s gain, and the guaranteed share, also
 	// relearned inside and outside the groups, and a few open ripe study units that the badge counts. No sentences: only the card order matters.
 	const H = 3600, now = core.clock.sec(), at = (score, tier, hours) => ({ score, tier, lastCorrect: now - hours * H, lastSeen: now - hours * H });
 	core.setStudy('');
-	const names = core.nameIds(), group = [...f.units].filter(x => core.units.has(x) && !names.has(x));
+	const names = core.hiddenIds(), group = [...f.units].filter(x => core.units.has(x) && !names.has(x));
 	const outside = core.pullCandidates().filter(c => !f.units.has(c.id)).slice(0, 90).map(c => c.id), open = [...f.core].filter(x => group.includes(x)).slice(0, 19);
 	core.g.owned = [...new Set([...core.g.owned, ...outside])].filter(x => f.units.has(x) || outside.includes(x));
 	const inside = group.filter(x => !open.includes(x)), saved = new Map();
@@ -239,6 +239,18 @@ test('study progress: solid units, today\'s gain, and the guaranteed share, also
 		assert.ok(core.studyCounts().due <= 2, `backlog, share ${share}: the badge comes down from ${open.length} within 80 cards (now ${core.studyCounts().due})`);
 		assert.ok(overdue.size >= 5, `backlog, share ${share}: overdue units outside the groups keep coming (${overdue.size})`);
 	}
+});
+
+test('placeholder units (표현) never come up: not pulled, shown, studied, reviewed or offered in trials, even when an old save owns them', () => {
+	const G = require('../fc2/game.js'), s = sim.createSim({ seed: 9 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	const ph = [...core.units.values()].filter(u => G.isPlaceholderRow(u, core.C)).map(u => u[core.C.Id]), id = ph[0], n = core.g.owned.length;
+	assert.ok(ph.length && ph.every(x => !core.playableUnits().some(u => u[core.C.Id] === x) && !core.pullCandidates().some(c => c.id === x)));
+	core.g.owned.push(...ph); core.prog.set(id, { score: 3, tier: 1, lastCorrect: 1, lastSeen: 1 });
+	core.session.front.push(id);
+	assert.ok(ph.every(x => !core.classify().has(x)) && core.pickCard().id !== id, 'owned by an old save: never a card, even when queued');
+	assert.deepStrictEqual(core.startReview([id]).ids, [], 'not in a line review');
+	assert.strictEqual(core.g.owned.length, n + ph.length, 'the save keeps them');
 });
 
 test('raise a negative score for coins: only the score and the coins change, up to 0, never after the answer', () => {
@@ -269,7 +281,7 @@ test('several study groups at once (exam review): units of every ticked group un
 	s.addCustomNames(); core.newGame(false);
 	const groups = core.studyGroups();
 	if (groups.length < 2) return;
-	const [a, b] = groups, names = core.nameIds(), api = sim.makeRunner(s, null);
+	const [a, b] = groups, names = core.hiddenIds(), api = sim.makeRunner(s, null);
 	const out = sim.runCommand(api, `study ${a.id},${b.id}`);
 	assert.match(out, new RegExp(`^study ${a.id}\\+${b.id}: \\d+ units unlocked`), out);
 	assert.deepStrictEqual(core.studySelectedIds(), [a.id, b.id]);
@@ -412,7 +424,7 @@ test('inventory slots in the controller: name address, audio card, victory card,
 
 test("people's names are never pulled or practised, even when an old save owns them", () => {
 	const s = sim.createSim({ seed: 4 }); s.addCustomNames(); s.core.newGame(false);
-	const core = s.core, names = core.nameIds();
+	const core = s.core, names = core.hiddenIds();
 	assert.ok(names.size > 0, 'the course has name rows');
 	assert.ok(!core.pullCandidates().some(c => names.has(c.id)), 'a name is a pull candidate');
 	const nameId = [...names][0];

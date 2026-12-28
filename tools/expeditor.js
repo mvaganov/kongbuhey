@@ -50,6 +50,14 @@ const SOURCES = [
 		how: 'node tools/triage_flags.js (judge each, then promote; CLAUDE.md "Flag-review loop")',
 	},
 	{
+		// Owner request 2026-12-29. Counts fetched reports only: this file never goes online.
+		id: 'user_reports',
+		what: 'open User Reports from fc2 (local/user_reports.json, as of the last pull)',
+		exact: true,
+		count: ({ repo }) => require('./user_reports.js').openCount(repo),
+		how: 'node tools/user_reports.js pull, then show <id>; fix, then resolve <id> (steps: --help)',
+	},
+	{
 		id: 'open_fixtures',
 		what: 'golden fixtures with status "open": known generator bugs (test/golden_sentences.json)',
 		count: ({ repo }) => (readJson(path.join(repo, 'test', 'golden_sentences.json'), { fixtures: [] }).fixtures || []).filter(f => f.status === 'open').length,

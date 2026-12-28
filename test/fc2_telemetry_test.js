@@ -88,6 +88,24 @@ function fakeServer(db) {
 	assert(got.save.id === 'mj0aaaaa01' && fs.readFileSync(got.file, 'utf8') === '{"save":"A"}' && /fc2_saves/.test(got.file), 'save <name>: a case-insensitive name match writes that backup text to local/fc2_saves/<id>.json');
 	let amb = null; try { await T.fetchSave('m', { repo, fetchFn: srv.fetchFn, env: {} }); } catch (e) { amb = e; }
 	assert(amb && /matches 2 saves/.test(amb.message), 'save <name> matching two slots asks for the id');
+	// User Reports share the inbox: pull hands them to tools/user_reports.js.
+	const U = require('../tools/user_reports.js'), R = require('../fc2/report.js');
+	const rep = R.make({ ms: at, salt: 'abc', text: 'Odd \u001b[31mword', about: 'ex1', place: 'play/back', ctx: { lv: 3 }, card: { u: 26, mode: 'learn', ex: [{ vt: 'vs_368', units: '26' }] } });
+	db.data.fc2['-N3'] = R.payload(rep, { d: 'devA', b: 'b1' }); db.data.fc2['-N4'] = R.payload(rep, { d: 'devA', b: 'b1' });
+	const recs = lines().length; r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
+	assert(r.submissions === 2 && r.added === 0 && r.reports === 1 && lines().length === recs && U.openCount(repo) === 1, 'a report in the inbox: kept once even when sent twice, no telemetry records added');
+	const text = U.showText(U.load(repo), U.find(U.load(repo), rep.id.slice(-4)));
+	assert(/Play · card back/.test(text) && /26 아니요/.test(text) && /vs_368.*<== reported/.test(text) && /build b1, device devA, level 3/.test(text) && !text.includes('\u001b'), 'show: place, unit, the reported example, app version; no terminal codes');
+	assert(require('../tools/expeditor.js').run({ repo, print: true }).items.some(i => i.id === 'user_reports' && i.n === 1), 'open reports are listed as unfinished work');
+	let noNote = null; try { U.resolve(repo, rep.id, 'fixed', ''); } catch (e) { noNote = e; }
+	U.resolve(repo, rep.id, 'fixed', 'reworded');
+	assert(noNote && U.openCount(repo) === 0 && /fixed/.test(U.listText(U.load(repo), true)) && U.listText(U.load(repo)) === 'no open reports', 'resolve needs a note and closes the report');
+	U.reopen(repo, rep.id); U.add(repo, 'from chat', 26);
+	assert(U.openCount(repo) === 2, 'reopen, and add for a report made in chat');
+	fs.writeFileSync(path.join(repo, 'local', 'user_reports.json'), '{broken');
+	let broken = null; try { U.add(repo, 'x'); } catch (e) { broken = e; }
+	assert(broken && fs.readFileSync(path.join(repo, 'local', 'user_reports.json'), 'utf8') === '{broken', 'an unreadable store is an error, never overwritten');
+
 	fs.rmSync(repo, { recursive: true, force: true });
 	console.log(`\nfc2 telemetry tool: ${passed} passed, ${failed} failed`);
 	process.exit(failed ? 1 : 0);

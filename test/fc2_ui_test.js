@@ -122,7 +122,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 			assert(d.querySelector(`input[data-study-id="${groups[0].id}"]`).checked, 'the tab redraws with both ticked');
 			tick(groups[0].id, false);
 		}
-		const f = app.core.studyInfo(), names = app.core.nameIds();
+		const f = app.core.studyInfo(), names = app.core.hiddenIds();
 		assert(f && [...f.units].filter(id => app.units.has(id) && !names.has(id)).every(id => app.g.owned.includes(id)), 'a ticked group has all its units unlocked (no pull)');
 		const lists = d.querySelectorAll('.study-units'), rows = d.querySelectorAll('.study-units .su');
 		assert(lists.length === 2 && rows.length === app.core.studyStatus().length, 'the tab lists the new units and the review units');
@@ -170,6 +170,39 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		const cell = d.querySelector('#ex-usable');
 		const want = app.core.examplesUsable();
 		assert(cell && cell.textContent.replace(/,/g, '') === `${want.usable} / ${want.total}`, `Menu > Progress shows the verified example sentences ready (${cell ? cell.textContent : 'missing'})`);
+	});
+
+	await step('user reports', async () => {
+		const sent = [], keepFetch = w.fetch, modal = () => !d.querySelector('#modal').classList.contains('hidden');
+		let up = false;
+		w.fetch = async (url, init) => { if (!up) throw new Error('offline'); sent.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 200, json: async () => ({ name: '-N1' }) }; };
+		for (const tab of ['map', 'shop', 'slots', 'menu']) { app.go(tab); assert(d.querySelectorAll('#screen [data-act="report-open"] svg.rp-icon').length === 1, `the report button is on the ${tab}`); }
+		assert(!d.querySelector('#hud [data-act="report-open"], #tabs [data-act="report-open"]'), 'it is not in the top bar or the tabs');
+		app.go('shop'); app.shopTab = 'themes'; app.renderScreen(false); click('#screen [data-act="report-open"]');
+		assert(modal() && /Shop · themes/.test(d.querySelector('#report-place').textContent) && !d.querySelector('#report-about'), 'the form says where it was opened');
+		click('[data-act="report-send"]');
+		assert(modal() && /few words/.test(d.querySelector('#report-msg').textContent), 'an empty report is not sent');
+		const type = t => { const b = d.querySelector('#report-text'); b.value = t; b.dispatchEvent(new w.Event('input', { bubbles: true })); };
+		type('more themes'); app.closeModal(); click('#screen [data-act="report-open"]');
+		assert(d.querySelector('#report-text').value === 'more themes', 'closing the form keeps the text');
+		click('[data-act="report-send"]');
+		await until(() => /Saved on this phone/.test((d.querySelector('#toast') || {}).textContent || ''));
+		assert(!modal() && app.local.get('reports', []).length === 1 && !sent.length, 'offline: the report waits on the phone');
+		app.shopTab = 'units'; app.go('play'); if (app.card.mode === 'trial') app.card = null, app.pickCard();
+		app.flip();
+		assert(d.querySelector('#card .notes').nextElementSibling.matches('[data-act="report-open"]'), 'on a card it sits right below the notes');
+		up = true; click('#card [data-act="report-open"]');
+		const about = d.querySelector('#report-about'), id = app.card.id;
+		assert(about.value === 'card' && about.options.length === app.card.sentences.length + 2, 'a card report can name the card, one example or the app');
+		if (app.card.sentences.length) about.value = 'ex1';
+		type('strange example'); click('[data-act="report-send"]');
+		await until(() => sent.length === 2 && !app.local.get('reports', []).length);
+		const [a, b] = sent.map(x => x.body.report);
+		assert(a.text === 'more themes' && a.place === 'shop/themes' && a.about === 'app' && !a.card, 'back online: the waiting report goes first');
+		assert(b.place === 'play/back' && b.card.u === id && b.card.mode === app.card.mode && b.ctx.lv === app.g.level && a.id !== b.id, 'a card report carries the place, the unit and the card state');
+		assert(sent.every(x => /\/fc2_dbg\.json$/.test(x.url) && ['v', 'd', 'b', 'at', 'n', 'tsv'].every(k => k in x.body) && x.body.kind === 'report'), 'sent in the shape the database rules accept (a ?debug page to fc2_dbg)');
+		assert(!modal() && app.local.get('reports', []).length === 0 && /Thank you/.test(d.querySelector('#toast').textContent), 'sent reports leave the phone');
+		w.fetch = keepFetch; app.card = null; app.pickCard();
 	});
 
 	await step('learn a card', async () => {
@@ -747,7 +780,7 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(d.querySelectorAll('#modal .th').length === 3, 'a chapter picks from the owned themes');
 		click('#modal [data-act="theme-set"][data-key="ice"]');
 		assert(app.g.groupThemes[first.id] === 'ice' && /Ice/.test(d.querySelector(`.study-groups [data-id="${first.id}"]`).textContent), 'the Study tab sets a chapter\'s theme');
-		const id = [...first.units].find(u => app.g.owned.includes(u) && !app.core.nameIds().has(u));
+		const id = [...first.units].find(u => app.g.owned.includes(u) && !app.core.hiddenIds().has(u));
 		app.core.queueNext(id, true); app.card = null; app.go('play');
 		assert(app.card.id === id && d.querySelector('#card').dataset.theme === 'ice', 'its cards show that theme');
 		click('#card [data-act="theme-pick"]'); click('#modal [data-act="theme-set"][data-key="wood"]');

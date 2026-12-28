@@ -364,6 +364,12 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	const row = G.customNameRow({ ko: '민지', en: 'Minji' }, DS);
 	data.addLearningUnit(row);
 	const customId = row[DS.Id];
+	const ph = UNITS.filter(u => G.isPlaceholderRow(u, DS)), row0 = (ko, pos) => { const u = []; u[DS.Korean] = ko; u[DS.PartofSpeech] = pos; return u; };
+	assert(ph.length >= 7 && UNITS.every(u => !u || !String(u[DS.Korean]).includes('표현') || ph.includes(u)), `every course unit containing 표현 is a placeholder (${ph.length})`);
+	assert(!G.isPlaceholderRow(row0('표현하다', 'Verb'), DS) && G.isPlaceholderRow(row0('장소 표현', 'Grammar'), DS), 'a real word such as 표현하다 would stay a unit');
+	const Rp = require('../fc2/report.js');
+	assert(JSON.stringify(Rp.exampleOf({ ko: '비밀', enNatural: 'secret', verifiedTemplateId: 'vs_1', isVerifiedStructure: true, eojeols: [{ segments: [{ unitId: 5 }, { unitId: null }, { unitId: 5 }] }] })) === '{"vt":"vs_1","units":"5"}'
+		&& Rp.exampleOf({ ko: '가요', en: 'go', eojeols: [] }).ko === '가요', 'reports: a textbook example is sent as ids only, a generated one as text');
 	assert(customId === UNITS.length - 1 && G.isNameRow(row, DS) && row[DS.Source] === G.CUSTOM_NAME_SOURCE, 'a custom name becomes a runtime unit tagged name + person');
 	const nameRows = UNITS.filter(u => G.isNameRow(u, DS));
 	const lesson = UNITS.filter(u => u && u[DS.Source] === 'SUOBI01' && !G.isNameRow(u, DS)).map(u => u[DS.Id]);   // verbs etc. to build with

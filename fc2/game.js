@@ -680,6 +680,11 @@ function sentenceOptions({ owned, opts, unitOf, now, queue, idOf, random = Math.
 const CUSTOM_NAME_SOURCE = 'custom_name';
 const tagSetHas = (t, x) => (t instanceof Set ? t.has(x) : Array.isArray(t) && t.includes(x));
 function isNameRow(u, C) { return Boolean(u) && tagSetHas(u[C.SemanticTags], 'name') && tagSetHas(u[C.SemanticTags], 'person'); }
+/**
+ * Placeholder rows ("시간 표현", "횟수 표현", ...): headings for a grammar rule, not something to learn, so never pulled, shown or practised.
+ * Only the course's Grammar rows: a real word such as 표현하다 "to express" stays a unit.
+ */
+function isPlaceholderRow(u, C) { return Boolean(u) && u[C.PartofSpeech] === 'Grammar' && String(u[C.Korean]).includes('표현'); }
 /** opts.names -> { off: [ids], custom: [{ ko, en }] }, cleaned: trimmed, non-empty, short, no duplicate Korean. */
 function normalizeNames(n) {
 	const off = [...new Set(((n && n.off) || []).map(Number).filter(Number.isInteger))];
@@ -727,7 +732,7 @@ function ensureUnlocked(g, ids) {
 	return add.length > 0;
 }
 
-const api = { noteStudyMix, studyReady, shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, ripeAt, classify, answer, payout, xpFor, addXp, xpToNext,
+const api = { noteStudyMix, studyReady, shuffle, slotsOf, specialize, setSlotUnit, setSlotText, retire, unretire, retiredIds, canRetire, slotUnits, slotTexts, unspecCost, unspecialize, addressable, addressSentence, dayDiff, freezeReady, sentenceOptions, EXAMPLES_PACK, BOOK_PACK, bookSources, shownKo, textKey, studyGroups, studySelected, studySource, migrateOpts, studyDone, unitReadiness, readiness, tallyOf, tallyAdd, tallyAcc, bonusOf, bonusTotal, CUSTOM_NAME_SOURCE, isNameRow, isPlaceholderRow, normalizeNames, customNameRow, nameUse, RECENT_KEEP, pushRecent, contentUnitIds, ensureUnlocked, NUMBER_COST, NUMBER_WORDS, numberWord, numberQuestion, T, HOUR, clamp, tierIndex, blankUnit, blankGame, status, decay, effectiveScore, ripeness, ripeAt, classify, answer, payout, xpFor, addXp, xpToNext,
 	idleEarned, idleRate, touchStreak, isTrial, answerTrial, sealMult, totalStars, sealsAvailable, ascend, ensureQuests, questEvent, claimQuest, packRank, rarity, pickPull, nextCard, modeOf, upLevel, upCost, comboCap, critChance, pullSize, pullCost,
 	offlineCapH, streakMult };
 if (typeof window !== 'undefined') window.FC2Game = api;

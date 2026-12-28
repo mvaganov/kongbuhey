@@ -4,7 +4,8 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  * tools/fc2_telemetry.js - bring fc2 player telemetry (fc2/telemetry.js format) into local/fc2_telemetry/ and summarize it.
  *
  *   node tools/fc2_telemetry.js pull [--dbg]     download new submissions from the Firebase Realtime Database (--dbg: the ?debug
- *                                                page's fc2_dbg/ instead of fc2/); prints what was added
+ *                                                page's fc2_dbg/ instead of fc2/); prints what was added.
+ *                                                User Reports in the same inbox go to tools/user_reports.js
  *   node tools/fc2_telemetry.js import <file.tsv> a file saved by Menu > Data > "Save as a file instead"
  *   node tools/fc2_telemetry.js summary [--dbg]  per device: days, sessions, cards, right %, think time, quizzes passed
  *   node tools/fc2_telemetry.js saves [--dbg]    cloud saves (Menu > Data > Cloud save, fc2/cloudsave.js): id, upload time, level,
@@ -84,7 +85,8 @@ async function authParam(repo, fetchFn, env = process.env) {
 }
 
 // ---------------------------------------------------------------- pull / import
-/** Download submissions newer than the last pulled key into records(.dbg).tsv. Returns { submissions, added, lastKey }. */
+/** Download submissions newer than the last pulled key into records(.dbg).tsv. User Reports among them go to
+ * tools/user_reports.js. Returns { submissions, added, reports, lastKey }. */
 async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL } = {}) {
 	const node = dbg ? 'fc2_dbg' : 'fc2', stateFile = path.join(dirOf(repo), 'state.json'), state = readJson(stateFile, {});
 	const q = new URLSearchParams(await authParam(repo, fetchFn, env));
@@ -96,11 +98,12 @@ async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env 
 	const keys = Object.keys(data).filter(k => k !== last).sort();
 	let added = 0;
 	for (const k of keys) added += appendNew(repo, dbg, toStored(data[k] && data[k].tsv, data[k] && data[k].d));
+	const reports = require('./user_reports.js').addSubmissions(repo, keys.map(k => data[k]));   // User Reports share the inbox (fc2/report.js)
 	if (keys.length) {
 		fs.mkdirSync(dirOf(repo), { recursive: true });
 		fs.writeFileSync(stateFile, JSON.stringify({ ...state, lastKey: { ...(state.lastKey || {}), [node]: keys[keys.length - 1] } }, null, 1));
 	}
-	return { submissions: keys.length, added, lastKey: keys.length ? keys[keys.length - 1] : last || null };
+	return { submissions: keys.length, added, reports, lastKey: keys.length ? keys[keys.length - 1] : last || null };
 }
 /** A saved .tsv (header "# fc2 telemetry v1\tdevice=..."): its records into records.tsv. Returns { records, added }. */
 function importFile(file, { repo = ROOT, dbg = false } = {}) {
@@ -164,7 +167,7 @@ async function main(argv) {
 	const [cmd, ...rest] = argv, dbg = rest.includes('--dbg'), args = rest.filter(a => !a.startsWith('--'));
 	if (cmd === 'pull') {
 		const r = await pull({ dbg });
-		console.log(`${r.submissions} new submission(s), ${r.added} new record(s) -> ${path.relative(ROOT, recordsFile(ROOT, dbg))}`);
+		console.log(`${r.submissions} new submission(s), ${r.added} new record(s) -> ${path.relative(ROOT, recordsFile(ROOT, dbg))}${r.reports ? `; ${r.reports} new user report(s): node tools/user_reports.js` : ''}`);
 	} else if (cmd === 'import') {
 		if (!args[0]) throw new Error('import needs a file: node tools/fc2_telemetry.js import <file.tsv>');
 		const r = importFile(args[0], { dbg });

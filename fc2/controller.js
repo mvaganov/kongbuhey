@@ -179,14 +179,20 @@ class FC2Core {
 	unitOf(id) { return this.prog.get(id) || G.blankUnit(); }
 	/** Status of every owned unit except those on the retired shelf (they never come up as cards). */
 	classify() {
-		const off = G.retiredIds(this.g), names = this.nameIds();
+		const off = G.retiredIds(this.g), names = this.hiddenIds();
 		return G.classify(this.prog, this.g.owned.filter(id => !off.has(id) && !names.has(id)), this.clock.sec());
 	}
-	/** People's names (G.isNameRow): used in example sentences, never practised (old saves may own some: they stay owned, unshown). */
-	nameIds() { return new Set((this.nameRows || []).map(u => u[this.C.Id])); }
+	/**
+	 * Units that are never cards: people's names (G.isNameRow; used in example sentences) and grammar placeholders (G.isPlaceholderRow).
+	 * Old saves may own some: they stay owned, unshown.
+	 */
+	hiddenIds() {
+		if (!this._placeholders) this._placeholders = [...this.units.values()].filter(u => G.isPlaceholderRow(u, this.C)).map(u => u[this.C.Id]);
+		return new Set([...(this.nameRows || []).map(u => u[this.C.Id]), ...this._placeholders]);
+	}
 	counts(st = this.classify()) { const c = { new: 0, learning: 0, growing: 0, ripe: 0, wilted: 0, dormant: 0 }; for (const s of st.values()) c[s]++; return c; }
-	/** Units that can be pulled, owned and shown: everything except people's names (course and custom). */
-	playableUnits() { return [...this.units.values()].filter(u => !G.isNameRow(u, this.C)); }
+	/** Units that can be pulled, owned and shown: everything except people's names (course and custom) and placeholders. */
+	playableUnits() { return [...this.units.values()].filter(u => !G.isNameRow(u, this.C) && !G.isPlaceholderRow(u, this.C)); }
 	/** Pull candidates; `pack` is the unit's Source (where it entered data.js), not a chapter: chapters are study groups (Study tab). */
 	pullCandidates() {
 		const C = this.C, owned = new Set(this.g.owned);
@@ -222,7 +228,7 @@ class FC2Core {
 	ensureStudyUnlocked() {
 		const f = this.studyUnits();
 		if (!f || !this.g) return 0;
-		const names = this.nameIds(), add = [...f].filter(id => this.units.has(id) && !names.has(id));
+		const names = this.hiddenIds(), add = [...f].filter(id => this.units.has(id) && !names.has(id));
 		const before = this.g.owned.length;
 		G.ensureUnlocked(this.g, add);
 		return this.g.owned.length - before;
@@ -262,7 +268,7 @@ class FC2Core {
 	 */
 	readiness(g = this.studyInfo()) {
 		if (!g) return null;
-		const names = this.nameIds(), ids = [...g.units].filter(id => this.units.has(id) && !names.has(id));
+		const names = this.hiddenIds(), ids = [...g.units].filter(id => this.units.has(id) && !names.has(id));
 		return G.readiness(ids, g.core, this.prog, this.clock.sec(), G.retiredIds(this.g), this.g.tally || null);
 	}
 	/**
@@ -307,7 +313,7 @@ class FC2Core {
 		const f = this.studyInfo();
 		if (!f) return null;
 		let due = 0, left = 0;
-		const owned = new Set(this.g.owned), names = this.nameIds();
+		const owned = new Set(this.g.owned), names = this.hiddenIds();
 		for (const id of f.units) {
 			if (!owned.has(id)) { if (this.units.has(id) && !names.has(id)) left++; continue; }
 			if (['wilted', 'ripe', 'dormant', 'new', 'learning'].includes(st.get(id)) && !G.studyDone(this.prog.get(id), f.core.has(id))) due++;
@@ -348,7 +354,7 @@ class FC2Core {
 	 * complete at once (the view says the line had nothing to review and offers the way back).
 	 */
 	startReview(ids, meta = {}) {
-		const names = this.nameIds(), keep = [...new Set(ids.map(Number))].filter(id => this.units.has(id) && !names.has(id));
+		const names = this.hiddenIds(), keep = [...new Set(ids.map(Number))].filter(id => this.units.has(id) && !names.has(id));
 		const before = this.g.owned.length;
 		G.ensureUnlocked(this.g, keep);
 		this.review = { ids: keep, ok: [], back: meta.back || '', title: meta.title || '', at: this.clock.sec() };

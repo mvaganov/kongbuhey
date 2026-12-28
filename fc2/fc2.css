@@ -342,3 +342,10 @@ code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; }
 .card.k-harvest[data-theme] { border-color: #ffd166; } .card.k-trial[data-theme] { border-color: #b48cff; }
 .tile[style*="--mk"]::before, .su[style*="--mk"]::before { content: ''; position: absolute; z-index: 2; left: 0; top: 0; border: 6px solid; border-color: var(--mk) transparent transparent var(--mk); }
 .study-units .su { position: relative; overflow: hidden; }
+
+/* user reports (report.js) */
+.report-btn { display: flex; align-items: center; justify-content: center; gap: 8px; align-self: center; margin: 4px auto; padding: 9px 14px; font-size: 14px; }
+.rp-icon { width: 22px; height: 22px; flex: none; fill: var(--accent); } .rp-icon .rp-mark { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; }
+.rp-from { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
+#report-text { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; font-size: 16px; }
+#report-about { flex: 1; min-width: 0; max-width: 100%; }

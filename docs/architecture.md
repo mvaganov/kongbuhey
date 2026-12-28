@@ -319,6 +319,17 @@ Rules that keep them exact:
   waiting counts, a gold notice when no study card is ready), a Study / Other tag on each card, and coloured round pips. Sim:
   `study-share [1|2|3]`, `study`. Enforced: `fc2_game_test` (any 4 in a row, every share), `fc2_sim_test` (progress, and a synthetic
   big backlog: every share holds, the badge comes down), scenes `study-progress`, `study-away`.
+- **Units that are never cards** (`FC2Core.hiddenIds`): people's names, and since 2026-12-29 the grammar placeholders whose Korean contains
+  표현 (`G.isPlaceholderRow`: 7 rows such as "시간 표현"). Not pulled, not on the Map, not in trials, study groups or counts; old saves that
+  own some keep them, unshown. No verified template needs one. Enforced: `fc2_game_test`, `fc2_sim_test`.
+- **User Reports** (2026-12-29, `fc2/report.js`): the speech bubble with a "!" on the card back (below Notes), Map, Shop, Slots and Menu.
+  A report holds the text, what it is about (the card, one example, the app), the place (`play/back`, `shop/themes`), the card's state and
+  the app version. It is stored on the phone (`<ns>reports`) before it is sent and dropped after, so one written offline goes out later.
+  It travels as an entry of the telemetry inbox (`fc2/`, `fc2_dbg/` from a ?debug page; `kind: 'report'`, empty `tsv`), whose access rules
+  already allow new entries and no reading. Verified (textbook) examples are sent as template and unit ids, only generated ones as text.
+  `tools/fc2_telemetry.js pull` hands reports to `tools/user_reports.js` (`local/user_reports.json`: list, show, resolve); open ones are
+  counted in `unfinished_work.txt`. Enforced: `fc2_game_test` (format, send), `fc2_ui_test` (buttons, form, offline queue, scene
+  `report`), `fc2_telemetry_test` (pull, resolve).
 - **Raising a negative score** (2026-12-28): tapping the pill of an unanswered card with a score below 0 pays `T.RAISE_COST` (100) coins
   for +1, up to 0 (`FC2Core.raiseScore`). It is not an answer: tally, XP, streak, quests, combo, timestamps and card order stay as they
   are. A dialog (`fc2/raise_view.js`) asks first; "Do not show this again" clears `opts.raiseAsk` (Menu > Options turns it back on). Telemetry `rs`; sim

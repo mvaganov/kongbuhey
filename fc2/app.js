@@ -28,7 +28,7 @@ const TIER_LABEL = ['Unknown', 'Recognized', 'Definition known', 'Known by defin
 const STATUS_LABEL = { new: '✨ New', learning: '🌱 Learning', growing: '🌿 Growing', ripe: '🌾 Ripe', wilted: '🥀 Wilted', dormant: '💤 Dormant' };
 const SHOP_TABS = { units: ['✨', 'Units'], upgrades: ['⬆', 'Upgrades'], themes: ['🎨', 'Themes'], particles: ['🎆', 'Particles'] };
 // themes.js and theme_view.js are missing when a phone has a stale cached index.html: the game runs in the default colours without them.
-const Themes = window.FC2Themes || null, ThemeView = window.FC2ThemeView || null, RaiseView = window.FC2RaiseView || null;
+const Themes = window.FC2Themes || null, ThemeView = window.FC2ThemeView || null, RaiseView = window.FC2RaiseView || null, Report = window.FC2Report || null;
 const SPEAK_MODES = [['none', "Don't speak"], ['front', 'When the front is shown'], ['back', 'When the back is shown'], ['both', 'Front and back']];
 const DEFAULT_OPTS = (window.FC2Controller && window.FC2Controller.DEFAULT_OPTS) || {};   // defined in controller.js (shared with tools/fc2_sim.js)
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -114,6 +114,7 @@ class FC2App {
 		// Time and randomness of the game flow. tools/fc2_sim.js (via the controller) swaps in a simulated clock and a seeded random.
 		this.clock = { sec: nowSec, ms: () => Date.now(), day: (offset = 0) => { const d = new Date(this.clock.ms() + offset * 864e5); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; } };
 		this.rand = Math.random;
+		this.local = { get: (key, fallback) => ls.get(LS + key, fallback), set: (key, value) => ls.set(LS + key, value) };   // for view modules
 		// Custom names (Menu > Names) become runtime units before anything reads the unit list; changes apply on the next load.
 		this.customNameIds = this.injectCustomNames((ls.get(LS + 'opts', {}) || {}).names);
 		// Merged duplicates (alias rows, tools/merge_units.js) are not playable units; their saved state folds into the canonical unit in init().
@@ -207,7 +208,7 @@ class FC2App {
 		if (this.core.review) { this.tab = 'play'; this.pickCard(); }
 		this.applyCosmetics();
 		this.findRecoverable();
-		this.telStart();
+		this.telStart(); if (Report) Report.start(this);
 		this.render();
 		if (DEBUG !== null) this.debugScene(DEBUG);
 		setInterval(() => { if (this.tab === 'map' && this.modalHidden() && !this.cheat) this.renderScreen(false); }, 15000);
@@ -512,6 +513,7 @@ class FC2App {
 			${(g.games || {}).numbers ? '<button type="button" class="btn wide" data-act="nb-open">🔊 Number sound board</button>' : ''}
 			${g.owned.length ? this.questsHtml() : ''}
 			${g.owned.length ? '' : '<p class="muted center">Your map is empty. The first pull is free.</p><button type="button" class="btn primary wide" data-act="tab" data-tab="shop">🛒 Open the Shop</button>'}
+			${this.reportBtn()}
 			${packs}<p class="legend">${Object.values(STATUS_LABEL).join(' · ')}</p>`;
 	}
 
@@ -621,7 +623,7 @@ class FC2App {
 	slotLabel(id) { const u = this.units.get(id); return u ? `${escapeHtml(G.shownKo(u[C.Korean]))} <small class="muted">${escapeHtml(u[C.English])}</small>` : '<span class="muted">empty</span>'; }
 	slotsHtml() {
 		const slots = this.core.slots(), K = T.SLOT_KINDS;
-		if (!slots.length) return '<section class="panel"><h2>Slots</h2><p class="muted">Every level you gain unlocks an inventory slot. Reach level 2 for the first one.</p></section>';
+		if (!slots.length) return '<section class="panel"><h2>Slots</h2><p class="muted">Every level you gain unlocks an inventory slot. Reach level 2 for the first one.</p></section>' + this.reportBtn();
 		const kinds = Object.keys(K), hasShelf = slots.some(x => x.kind === 'retired');
 		const row = (x, i) => {
 			if (!x.kind) return `<li class="slot empty"><b>Slot ${i + 1}: choose what it does (for good)</b><div class="kind-grid">${kinds.filter(k => k !== 'retired' || !hasShelf).map(k =>
@@ -633,7 +635,7 @@ class FC2App {
 			if (x.kind === 'victory') return `<li class="slot">${head}<textarea data-slot-text="${i}" rows="3" maxlength="${T.SLOT_TEXT_MAX}" placeholder="Well done! <b>Go outside</b>">${escapeHtml(x.text)}</textarea><div class="btn-row"><button type="button" class="btn" data-act="slot-text" data-i="${i}">Save</button>${x.text ? `<button type="button" class="btn ghost" data-act="slot-preview" data-i="${i}">Preview</button>` : ''}</div></li>`;
 			return `<li class="slot">${head}<p>${G.freezeReady(x, this.clock.day()) ? 'Ready' : `Recharging: used ${escapeHtml(x.used)}`}</p></li>`;
 		};
-		return `<section class="panel"><h2>Slots</h2><p class="muted">One slot per level. A slot keeps its job once chosen; the Shop can reset one.</p><ul class="slots">${slots.map(row).join('')}</ul></section>`;
+		return `<section class="panel"><h2>Slots</h2><p class="muted">One slot per level. A slot keeps its job once chosen; the Shop can reset one.</p><ul class="slots">${slots.map(row).join('')}</ul></section>${this.reportBtn()}`;
 	}
 	/** 🎒 on a card: put this unit in a unit slot, or retire it. */
 	slotPickHtml() {
@@ -658,7 +660,7 @@ class FC2App {
 	/** English on the front of the current card (set when it was picked: opts.reverse, or reverseKnown for an established unit). */
 	cardRev() { const k = this.card; return k && k.rev !== undefined ? k.rev : Boolean(this.opts.reverse); }
 	/** Owned units that count (old saves may own people's names, which are no longer practised). */
-	ownedPlayable() { const names = this.core.nameIds(); return this.g.owned.filter(id => !names.has(id)).length; }
+	ownedPlayable() { const names = this.core.hiddenIds(); return this.g.owned.filter(id => !names.has(id)).length; }
 
 	namesHtml(msg = '') {
 		const nm = G.normalizeNames(this.opts.names), off = new Set(nm.off);
@@ -878,7 +880,7 @@ class FC2App {
 			<div class="unit-en">${escapeHtml(u[C.English])}</div>
 			<div class="gloss">${escapeHtml(u[C.PartofSpeech] || '')}${u[C.Disambiguation] ? ' · ' + escapeHtml(u[C.Disambiguation]) : ''}</div>
 			${this.tallyHtml(k.id)}
-			${this.sentencesHtml({ english: true })}${regen}${this.notesHtml(k.id)}`;
+			${this.sentencesHtml({ english: true })}${regen}${this.notesHtml(k.id)}${this.reportBtn(true)}`;
 	}
 
 	/** Card back: right vs wrong answers for this unit (FC2Core tally), its Bonus Points, and Clear (the tally only). */
@@ -983,6 +985,8 @@ class FC2App {
 	}
 
 	saveOpts() { ls.set(LS + 'opts', this.opts); }
+	/** The User Report button (fc2/report.js); card: the wording on the back of a card. */
+	reportBtn(card = false) { return Report ? Report.button(card) : ''; }
 
 	score(v, el) {
 		const r = this.core.answerSelf(v);
@@ -1173,10 +1177,8 @@ class FC2App {
 	shopHtml() {
 		const cur = SHOP_TABS[this.shopTab] ? this.shopTab : 'units';
 		const nav = `<nav class="shop-nav">${Object.entries(SHOP_TABS).map(([k, [icon, label]]) => `<button type="button" class="btn${k === cur ? ' primary' : ''}" data-act="shop-tab" data-k="${k}" aria-pressed="${k === cur}"><span>${icon}</span>${label}</button>`).join('')}</nav>`;
-		if (cur === 'units') return nav + this.shopUnitsHtml();
-		if (cur === 'upgrades') return nav + this.shopUpgradesHtml();
-		if (!ThemeView) return `${nav}<section class="panel"><p class="muted">Themes need a fresh page: reload.</p></section>`;
-		return nav + (cur === 'themes' ? ThemeView.themesHtml(this) : ThemeView.particlesHtml(this));
+		const body = cur === 'units' ? this.shopUnitsHtml() : cur === 'upgrades' ? this.shopUpgradesHtml() : !ThemeView ? '<section class="panel"><p class="muted">Themes need a fresh page: reload.</p></section>' : cur === 'themes' ? ThemeView.themesHtml(this) : ThemeView.particlesHtml(this);
+		return nav + body + this.reportBtn();
 	}
 
 	shopUnitsHtml() {
@@ -1453,6 +1455,7 @@ class FC2App {
 				<label class="row">Speak the Korean unit ${select('speak', SPEAK_MODES, o.speak)}</label>
 				<label class="row">Example sentences per card ${select('count', [1, 2, 3, 4, 5, 6].map(n => [n, n]), o.count)}</label>
 				${check('onlyOwned', 'Build examples only from unlocked units')}<div class="btn-row"><button type="button" class="btn" data-act="names-open">Names in examples (씨)</button></div>${check('audioTrials', 'Listening trials (hear the Korean, pick the meaning)')}${check('raiseAsk', `Ask before paying ${T.RAISE_COST} 냥 to raise a negative score`)}${check('sound', 'Sound effects')}${check('haptics', 'Vibration')}</section>
+			${this.reportBtn()}
 			<section class="panel"><h2>Data</h2><div class="btn-row"><button type="button" class="btn" data-act="flags-open">Flagged sentences (${this.flags.length})</button>
 				<button type="button" class="btn" data-act="backup-open">Backup / restore</button>
 				<button type="button" class="btn" data-act="recover-open">Recover progress</button>
@@ -1656,6 +1659,8 @@ class FC2App {
 	}
 
 	act(name, el) {
+		if (name.startsWith('report-')) { if (Report) Report.act(this, name); return; }
+		if (name.startsWith('raise')) { if (RaiseView) RaiseView[name === 'raise' ? 'tap' : 'confirm'](this); return; }
 		if (name.startsWith('theme-')) { if (ThemeView) ThemeView.act(this, name, el); return; }
 		switch (name) {
 			case 'tab': this.closeModal(); if (el.dataset.tab === 'shop' && !el.closest('#tabs')) this.shopTab = 'units';   // "Open the Shop" buttons mean a pull
@@ -1685,8 +1690,6 @@ class FC2App {
 			case 'recover-open': this.recoverOpen(); break;
 			case 'recover': this.recoverFrom(Number(el.dataset.i), el.dataset.game === '1'); break;
 			case 'review': this.core.queueNext(Number(el.dataset.id), true); this.card = null; this.closeModal(); this.go('play'); break;
-			case 'raise': if (RaiseView) RaiseView.tap(this); break;
-			case 'raise-ok': if (RaiseView) RaiseView.confirm(this); break;
 			case 'score': this.score(Number(el.dataset.v), el); break;
 			case 'choose': this.choose(Number(el.dataset.i), el); break;
 			case 'continue': if (this.card && this.card.done && !this.card.left) { this.card.left = true; this.advance(0); } break;
