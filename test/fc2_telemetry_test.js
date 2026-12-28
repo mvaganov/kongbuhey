@@ -20,6 +20,9 @@ const rec = (dt, code, f) => Tel.line(at + dt, code, sid, f);
 const subA = [rec(0, 'ss', { d: 'devA' }), rec(1000, 'an', { u: 5, m: 'l', v: 1, ms: 2000 }), rec(2000, 'an', { u: 6, m: 'l', v: -1, ms: 4000 })];
 const subB = [rec(3000, 'sq', { u: 5, ok: 1, ms: 9000, bp: 1 }), rec(4000, 'tt', { u: 7, ty: 'meaning', ok: 0, ms: 3000 })];
 
+/** A key as the database makes them, in order of n. */
+const K = n => T.pushKeyAt(at + n * 1000);
+
 function fakeServer(db) {
 	const calls = [];
 	const fetchFn = async (url, init = {}) => {
@@ -32,8 +35,8 @@ function fakeServer(db) {
 		}
 		const u = new URL(url), authed = u.searchParams.get('access_token') === 'tok1' || u.searchParams.get('auth') === 'secret1';
 		if (!authed) return { ok: false, status: 401, json: async () => ({ error: 'Permission denied' }) };
-		const node = u.pathname.replace(/^\/|\.json$/g, ''), all = db.data[node] || {}, start = u.searchParams.get('startAt');
-		const out = Object.fromEntries(Object.entries(all).filter(([k]) => !start || k >= JSON.parse(start)));
+		const node = u.pathname.replace(/^\/|\.json$/g, ''), all = db.data[node] || {}, start = u.searchParams.get('startAt'), end = u.searchParams.get('endAt');
+		const out = Object.fromEntries(Object.entries(all).filter(([k]) => (!start || k >= JSON.parse(start)) && (!end || k <= JSON.parse(end))));
 		return { ok: true, status: 200, json: async () => out };
 	};
 	return { fetchFn, calls };
@@ -43,7 +46,7 @@ function fakeServer(db) {
 	const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'fc2tel-'));
 	fs.mkdirSync(path.join(repo, 'local'));
 	const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
-	const db = { publicKey, data: { fc2: { '-N1': Tel.payload(subA, { d: 'devA', at }) } } };
+	const db = { publicKey, data: { fc2: { [K(1)]: Tel.payload(subA, { d: 'devA', at }) } } };
 	const srv = fakeServer(db);
 
 	let err = null;
@@ -55,16 +58,16 @@ function fakeServer(db) {
 	const file = T.recordsFile(repo, false), lines = () => fs.readFileSync(file, 'utf8').trim().split('\n');
 	assert(r.submissions === 1 && r.added === 3 && lines().length === 3 && lines().every(l => l.endsWith('\tdv=devA')), 'service account (the console download name): signed JWT -> token -> one submission, its records stored with dv=<device>');
 
-	db.data.fc2['-N2'] = Tel.payload(subB, { d: 'devB', at });
+	db.data.fc2[K(2)] = Tel.payload(subB, { d: 'devB', at });
 	r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
 	assert(r.submissions === 1 && r.added === 2 && lines().length === 5, 'a second pull asks from the last key and adds only the new submission');
-	assert(/startAt=%22-N1%22/.test(srv.calls[srv.calls.length - 1].url), 'the incremental pull query starts at the last pulled key');
+	assert(new RegExp(`startAt=%22${K(1)}-%22`).test(srv.calls[srv.calls.length - 1].url), 'the incremental pull query starts right after the last pulled key');
 	r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
 	assert(r.submissions === 0 && r.added === 0, 'nothing new: nothing added');
 
 	fs.unlinkSync(path.join(repo, 'local', 'kbh-firebase-adminsdk-x1.json'));
 	fs.writeFileSync(path.join(repo, 'local', 'keys.env'), 'FIREBASE_DB_SECRET=secret1\n');
-	db.data.fc2_dbg = { '-D1': Tel.payload(subA.slice(1), { d: 'devA', at, dbg: true }) };
+	db.data.fc2_dbg = { [K(1)]: Tel.payload(subA.slice(1), { d: 'devA', at, dbg: true }) };
 	r = await T.pull({ repo, dbg: true, fetchFn: srv.fetchFn, env: {} });
 	assert(r.added === 2 && fs.existsSync(T.recordsFile(repo, true)) && lines().length === 5, 'database secret from local/keys.env; --dbg pulls fc2_dbg/ into its own file');
 
@@ -91,7 +94,7 @@ function fakeServer(db) {
 	// User Reports share the inbox: pull hands them to tools/user_reports.js.
 	const U = require('../tools/user_reports.js'), R = require('../fc2/report.js');
 	const rep = R.make({ ms: at, salt: 'abc', text: 'Odd \u001b[31mword', about: 'ex1', place: 'play/back', ctx: { lv: 3 }, card: { u: 26, mode: 'learn', ex: [{ vt: 'vs_368', units: '26' }] } });
-	db.data.fc2['-N3'] = R.payload(rep, { d: 'devA', b: 'b1' }); db.data.fc2['-N4'] = R.payload(rep, { d: 'devA', b: 'b1' });
+	db.data.fc2[K(3)] = R.payload(rep, { d: 'devA', b: 'b1' }); db.data.fc2[K(4)] = R.payload(rep, { d: 'devA', b: 'b1' });
 	const recs = lines().length; r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
 	assert(r.submissions === 2 && r.added === 0 && r.reports === 1 && lines().length === recs && U.openCount(repo) === 1, 'a report in the inbox: kept once even when sent twice, no telemetry records added');
 	const text = U.showText(U.load(repo), U.find(U.load(repo), rep.id.slice(-4)));
@@ -102,6 +105,41 @@ function fakeServer(db) {
 	assert(noNote && U.openCount(repo) === 0 && /fixed/.test(U.listText(U.load(repo), true)) && U.listText(U.load(repo)) === 'no open reports', 'resolve needs a note and closes the report');
 	U.reopen(repo, rep.id); U.add(repo, 'from chat', 26);
 	assert(U.openCount(repo) === 2, 'reopen, and add for a report made in chat');
+	// Entries under hand-made keys (anyone may add them) must not move the pull past real ones.
+	db.data.fc2['~~~~~~~~~~~~~~~~~~~~'] = R.payload({ ...rep, id: 'hacker01' }); db.data.fc2[T.pushKeyAt(Date.now() + 400 * 864e5)] = R.payload({ ...rep, id: 'hacker02' }); db.data.fc2['-Hand'] = R.payload({ ...rep, id: 'hacker03' });
+	r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
+	assert(r.submissions === 0 && r.lastKey === K(4), 'entries under a far-future or hand-made key are ignored and do not become the last key');
+
+	// Signed reports (fc2/report_key.js) and the watcher (tools/report_watch.js).
+	const Key = require('../fc2/report_key.js'), W = require('../tools/report_watch.js'), subtle = crypto.webcrypto.subtle;
+	const mine = await Key.create(subtle), other = await Key.create(subtle);
+	const now = (salt, extra = {}) => R.make({ ms: at, salt, text: 'fix <this> $(now) ' + salt, about: 'app', place: 'map', now: true, ...extra });
+	const put = async (n, r1, key, change) => { const s1 = key ? await Key.sign(subtle, key, r1) : null; db.data.fc2[K(n)] = { ...R.payload(r1, { d: 'devA', b: 'b1' }, s1), ...(change ? change(s1) : {}) }; };
+	assert(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(mine.code) && mine.code !== other.code && Key.readCode(mine.code.toLowerCase().replace(/-/g, ' ').replace(/0/g, 'o')) === mine.code && Key.readCode('short') === null, `a key's code is 16 characters and forgiving to type (${mine.code})`);
+	const told = []; let toastOk = true;
+	const watcher = W.createWatcher({ repo, fetchFn: srv.fetchFn, env: {}, notify: async (t, x) => { if (!toastOk) throw new Error('no toast'); told.push([t, x]); } });
+	await put(5, now('own'), mine); await put(6, now('oth'), other); await put(7, now('non'), null);
+	await put(8, now('bad'), mine, s1 => ({ body: s1.body.replace('fix', 'run') }));
+	await put(9, now('fak', { }), null, () => ({ report: { ...now('fak'), key: mine.code } }));
+	await put(10, now('cal', { now: false }), mine);
+	let c = await watcher.check();
+	assert(c.added === 6 && !told.length, 'before the phone is trusted nothing is announced, but every report arrives');
+	U.trust(repo, mine.code.toLowerCase(), 'my phone');
+	toastOk = false; c = await watcher.check();
+	assert(c.failed && !c.shown.length, 'a notification that could not be shown is reported');
+	toastOk = true; c = await watcher.check();
+	assert(told.length === 1 && c.shown.length === 1 && told[0][0] === 'Do this now · Map' && told[0][1] === 'fix <this> $(now) own', `then shown at the next check: only the trusted phone's "Do this now" (${JSON.stringify(told)})`);
+	c = await watcher.check(); await W.createWatcher({ repo, fetchFn: srv.fetchFn, env: {}, notify: async () => told.push('again') }).check();
+	assert(told.length === 1, 'each report is announced once, also after the watcher restarts');
+	const D = U.load(repo), by = salt => D.reports.find(x => x.id.endsWith(salt));
+	assert(U.signer(D, by('own')) && U.signer(D, by('cal')) && !['oth', 'non', 'bad', 'fak'].some(x => U.signer(D, by(x))), 'signed: only a valid signature by a trusted key (not another key, no signature, a changed text, or a claimed key)');
+	assert(/my phone: signed.*DO NOW/.test(U.showText(D, by('own'))) && /not trusted/.test(U.showText(D, by('oth'))) && /unsigned: anyone/.test(U.showText(D, by('bad'))), 'show says who a report is from');
+	U.trust(repo, mine.code, '', false);
+	assert(!U.signer(U.load(repo), by('own')), 'untrust takes it back');
+	const tokens = srv.calls.length; db.data.fc2 = {}; let refused = null;
+	try { await W.createWatcher({ repo, fetchFn: async () => ({ ok: false, status: 401, json: async () => ({}) }), env: {} }).check(); } catch (e) { refused = e; }
+	assert(refused && /401/.test(refused.message) && srv.calls.length === tokens, 'a refused read is an error the watcher can report');
+
 	fs.writeFileSync(path.join(repo, 'local', 'user_reports.json'), '{broken');
 	let broken = null; try { U.add(repo, 'x'); } catch (e) { broken = e; }
 	assert(broken && fs.readFileSync(path.join(repo, 'local', 'user_reports.json'), 'utf8') === '{broken', 'an unreadable store is an error, never overwritten');

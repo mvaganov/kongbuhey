@@ -349,3 +349,4 @@ code { background: var(--panel2); border-radius: 4px; padding: 1px 5px; }
 .rp-from { display: flex; align-items: center; gap: 8px; margin: 4px 0 8px; }
 #report-text { width: 100%; box-sizing: border-box; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: inherit; font-size: 16px; }
 #report-about { flex: 1; min-width: 0; max-width: 100%; }
+.rp-code { font: 700 22px ui-monospace, monospace; text-align: center; letter-spacing: 1px; margin: 6px 0; user-select: all; } .rp-dev { display: block; margin: 12px auto 0; font-size: 13px; }

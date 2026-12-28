@@ -85,17 +85,25 @@ async function authParam(repo, fetchFn, env = process.env) {
 }
 
 // ---------------------------------------------------------------- pull / import
+const PUSH = '-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz';
+/** The smallest key the database can give an entry posted at ms (its keys start with the time in base 64). */
+function pushKeyAt(ms) { let t = Math.floor(ms), s = ''; for (let i = 0; i < 8; i++) { s = PUSH[t % 64] + s; t = Math.floor(t / 64); } return s + '-'.repeat(12); }
+/** The form of a key made by the database. The app only posts, so an entry under any other key was put there by hand. */
+const isPushKey = k => /^-[-0-9A-Z_a-z]{19}$/.test(k);
 /** Download submissions newer than the last pulled key into records(.dbg).tsv. User Reports among them go to
  * tools/user_reports.js. Returns { submissions, added, reports, lastKey }. */
-async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL } = {}) {
+async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL, auth = null, now = Date.now() } = {}) {
 	const node = dbg ? 'fc2_dbg' : 'fc2', stateFile = path.join(dirOf(repo), 'state.json'), state = readJson(stateFile, {});
-	const q = new URLSearchParams(await authParam(repo, fetchFn, env));
+	const q = new URLSearchParams(auth || await authParam(repo, fetchFn, env));
 	const last = (state.lastKey || {})[node];
-	if (last) { q.set('orderBy', '"$key"'); q.set('startAt', JSON.stringify(last)); }
+	// From just after the last key (so the last entry is not downloaded again) to tomorrow: anyone can add an entry under a key of their
+	// choice, and one from the far future would otherwise become the last key and hide every later entry.
+	q.set('orderBy', '"$key"'); q.set('endAt', JSON.stringify(pushKeyAt(now + 864e5)));
+	if (last) q.set('startAt', JSON.stringify(last + '-'));
 	const res = await fetchFn(`${url}/${node}.json?${q}`);
 	if (!res.ok) throw new Error(`the database answered ${res.status}${res.status === 401 ? ' (permission denied: check the credentials)' : ''}`);
 	const data = (await res.json()) || {};
-	const keys = Object.keys(data).filter(k => k !== last).sort();
+	const keys = Object.keys(data).filter(k => k !== last && isPushKey(k) && k < pushKeyAt(now + 864e5)).sort((a, b) => (a < b ? -1 : 1));
 	let added = 0;
 	for (const k of keys) added += appendNew(repo, dbg, toStored(data[k] && data[k].tsv, data[k] && data[k].d));
 	const reports = require('./user_reports.js').addSubmissions(repo, keys.map(k => data[k]));   // User Reports share the inbox (fc2/report.js)
@@ -184,4 +192,4 @@ async function main(argv) {
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(String(e && e.message || e)); process.exitCode = 1; });
-module.exports = { pull, importFile, summarize, summaryText, toStored, authParam, serviceAccountToken, recordsFile, listSaves, fetchSave };
+module.exports = { pushKeyAt, isPushKey, pull, importFile, summarize, summaryText, toStored, authParam, serviceAccountToken, recordsFile, listSaves, fetchSave };

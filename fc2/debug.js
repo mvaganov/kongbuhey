@@ -118,6 +118,11 @@ const scenes = {
 	'report': { desc: 'User Report form, opened from the back of a card', expect: '#modal #report-text', setup(app) {
 		reset(app); own(app, 6); show(app, 'play'); app.flip(); app.act('report-open');
 	} },
+	'report-key': { desc: 'Developer\'s phone: the code of this phone\'s report key', expect: '#modal #report-code', setup(app) {
+		reset(app); show(app, 'menu');
+		app.reportKey = { jwk: {}, pub: { x: 'x', y: 'y' }, code: '0DEM-0DEM-0DEM-0DEM' };   // a sample: it cannot sign
+		app.act('report-key');
+	} },
 	'study-away': { desc: 'Play when no study card is due: the study strip says so and the card is tagged Other', expect: '#study-strip.away', setup(app) {
 		reset(app); app.core.setStudy(''); const f = app.core.studyInfo();
 		if (f) for (const id of app.g.owned) if (f.units.has(id)) setUnit(app, id, 1, 0, 1);

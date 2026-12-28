@@ -329,6 +329,16 @@ Rules that keep them exact:
   `tools/fc2_telemetry.js pull` hands reports to `tools/user_reports.js` (`local/user_reports.json`: list, show, resolve); open ones are
   counted in `unfinished_work.txt`. Enforced: `fc2_game_test` (format, send), `fc2_ui_test` (buttons, form, offline queue, scene
   `report`), `fc2_telemetry_test` (pull, resolve).
+- **Signed reports and the watcher** (2026-12-29, stage 1 of acting on reports; notify only). Anyone can add to the inbox and read the app's
+  code, so a keyword would prove nothing. The owner's phone makes an ECDSA P-256 key (`fc2/report_key.js`; Menu > report form > Developer's
+  phone; localStorage `<ns>reportkey`, not in backups) and then sends every report as signed text (`body`, `pub`, `sig`), with an
+  optional "Do this now" (`now`). `tools/user_reports.js` checks the signature when a report arrives and stores the signing key's code; whether
+  that code is trusted (`trust <code>`, 80 bits of the public key's hash, read off the phone) is looked up at each use. The watcher
+  (`tools/report_watch.js`, every 60 s) pulls, claims each trusted, open, urgent report once (`notified`) and shows a Windows notification.
+  Pulls ask only for keys after the last one and before tomorrow, and ignore keys the database did not make: a hand-made far-future key
+  would otherwise hide every later entry. The store is changed under a lock (`change`), as watcher and commands can overlap.
+  Enforced: `fc2_telemetry_test` (forged, changed, untrusted, repeated and failed cases), `fc2_ui_test` (key, signed send), scene
+  `report-key`. Not built: starting an agent, pushing.
 - **Raising a negative score** (2026-12-28): tapping the pill of an unanswered card with a score below 0 pays `T.RAISE_COST` (100) coins
   for +1, up to 0 (`FC2Core.raiseScore`). It is not an answer: tally, XP, streak, quests, combo, timestamps and card order stay as they
   are. A dialog (`fc2/raise_view.js`) asks first; "Do not show this again" clears `opts.raiseAsk` (Menu > Options turns it back on). Telemetry `rs`; sim

@@ -202,6 +202,25 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(b.place === 'play/back' && b.card.u === id && b.card.mode === app.card.mode && b.ctx.lv === app.g.level && a.id !== b.id, 'a card report carries the place, the unit and the card state');
 		assert(sent.every(x => /\/fc2_dbg\.json$/.test(x.url) && ['v', 'd', 'b', 'at', 'n', 'tsv'].every(k => k in x.body) && x.body.kind === 'report'), 'sent in the shape the database rules accept (a ?debug page to fc2_dbg)');
 		assert(!modal() && app.local.get('reports', []).length === 0 && /Thank you/.test(d.querySelector('#toast').textContent), 'sent reports leave the phone');
+		// The developer's phone: a key made in the Menu signs reports and adds "Do this now".
+		const RK = require('../fc2/report_key.js'), node = require('crypto');
+		if (!w.crypto.subtle) Object.defineProperty(w.crypto, 'subtle', { value: node.webcrypto.subtle, configurable: true });
+		if (!w.TextEncoder) w.TextEncoder = TextEncoder;
+		w.FC2ReportKey = RK;   // jsdom's own byte arrays are refused by Node's crypto: run the same module outside the page
+		assert(sent.every(x => x.body.report && !x.body.sig) && !app.reportKey, 'without a key reports are not signed');
+		app.go('menu'); click('#screen [data-act="report-open"]');
+		assert(!d.querySelector('#report-now'), '"Do this now" is not offered without a key');
+		click('[data-act="report-key"]'); click('[data-act="report-key-new"]');
+		await until(() => d.querySelector('#report-code'));
+		const key = app.local.get('reportkey', null);
+		assert(key && d.querySelector('#report-code').textContent === key.code && !app.backupJson().includes(key.jwk.d), 'making a key shows its code; the key is not in the backup');
+		app.go('map'); click('#screen [data-act="report-open"]');
+		assert(!d.querySelector('[data-act="report-key"]') && !d.querySelector('#report-now').checked, '"Do this now" is offered, off by default; the key page is only in the Menu');
+		d.querySelector('#report-now').checked = true; type('do it'); click('[data-act="report-send"]');
+		await until(() => sent.length === 3);
+		const got = require('../tools/user_reports.js').reportOf(sent[2].body);
+		assert(got && got.key === key.code && got.now === 1 && got.text === 'do it' && !sent[2].body.report && !JSON.stringify(sent[2].body).includes(key.jwk.d), 'the computer verifies the signature; the private key is never sent');
+		app.reportKey = null; app.local.set('reportkey', null);
 		w.fetch = keepFetch; app.card = null; app.pickCard();
 	});
 
