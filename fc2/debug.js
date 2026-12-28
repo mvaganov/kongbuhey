@@ -111,6 +111,10 @@ const scenes = {
 		Object.assign(app.session.round, { n: 5, kinds: [1, 1, 0, 1, 0] });
 		show(app, 'play');
 	} },
+	'raise-score': { desc: 'A negative score pill tapped: pay 100 냥 to raise it by 1', expect: '#modal [data-act="raise-ok"]', setup(app) {
+		reset(app); const [id] = own(app, 6); setUnit(app, id, 0, 0, 1, -5); app.session.front.push(id);
+		show(app, 'play'); app.act('raise');
+	} },
 	'study-away': { desc: 'Play when no study card is due: the study strip says so and the card is tagged Other', expect: '#study-strip.away', setup(app) {
 		reset(app); app.core.setStudy(''); const f = app.core.studyInfo();
 		if (f) for (const id of app.g.owned) if (f.units.has(id)) setUnit(app, id, 1, 0, 1);

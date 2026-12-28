@@ -286,7 +286,7 @@ Rules that keep them exact:
   `tools/agent_log.js`), session = one page load (the clock in base 36, no random draw). `FC2Core.logEvent` writes the records
   (`core.tel`): `ss` session start (build, device, level, unlocked, study ids), `an` self-score (unit, mode l/h/p, score, ms on the card,
   score and stars after), `tt` trial (type, ok, ms, chosen unit), `sq` sentence quiz (ok, reverse, ms in the quiz, verified template
-  id, units credited, Bonus Points), `tc` tally cleared, `ro` round end, `pu` pull, `tb` tab shown; `FC2Telemetry.CODES` is the single
+  id, units credited, Bonus Points), `tc` tally cleared, `rs` score raised for coins, `ro` round end, `pu` pull, `tb` tab shown; `FC2Telemetry.CODES` is the single
   source. Ids and codes only, never sentence text (textbook). The app keeps them in localStorage (`<ns>tel`, newest 10000 (~700 KB), written with
   the game save) and Menu > Data > Submit telemetry POSTs them to the owner's Firebase Realtime Database by REST (no SDK; `fc2/` from a
   real page, `fc2_dbg/` from a ?debug page), then drops them; on failure it offers a .tsv download (header line + records). The database
@@ -319,6 +319,10 @@ Rules that keep them exact:
   waiting counts, a gold notice when no study card is ready), a Study / Other tag on each card, and coloured round pips. Sim:
   `study-share [1|2|3]`, `study`. Enforced: `fc2_game_test` (any 4 in a row, every share), `fc2_sim_test` (progress, and a synthetic
   big backlog: every share holds, the badge comes down), scenes `study-progress`, `study-away`.
+- **Raising a negative score** (2026-12-28): tapping the pill of an unanswered card with a score below 0 pays `T.RAISE_COST` (100) coins
+  for +1, up to 0 (`FC2Core.raiseScore`). It is not an answer: tally, XP, streak, quests, combo, timestamps and card order stay as they
+  are. A dialog (`fc2/raise_view.js`) asks first; "Do not show this again" clears `opts.raiseAsk` (Menu > Options turns it back on). Telemetry `rs`; sim
+  `raise`. Enforced: `fc2_sim_test`, `fc2_ui_test` (scene `raise-score`).
 - **Themes and particles** (2026-12-26): `fc2/themes.js` is one table (27 themes, 28 particle styles). It writes one CSS rule per theme,
   `[data-theme="key"]`, that sets every variable `fc2.css` reads (colours, corners, borders, shadows, font, textures), so the same rule
   themes the app (`<body>`) or one element inside another theme (a card, a shop preview). A new hard-coded colour in `fc2.css` breaks the

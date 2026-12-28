@@ -19,6 +19,7 @@ const CODES = Object.freeze({
 	tt: 'trial: u unit, ty type (meaning, listen, recall), ok 1/0, ms time on the card, ti stars before, ch chosen unit',
 	sq: 'sentence quiz: u card unit, ok 1/0, rv 1 = reverse quiz, ms time in the quiz, vt verified template id (- = generator), n other units credited, bp the unit\'s Bonus Points after',
 	tc: 'tally cleared: u unit, r right, w wrong (before clearing)',
+	rs: 'negative score raised by 1 for coins: u unit, sc score after',
 	ro: 'round end: n cards, co coins, xp',
 	pu: 'pull: n units, pk pack (- = course order)',
 	tb: 'tab shown: t tab (map, play, study, shop, menu)',

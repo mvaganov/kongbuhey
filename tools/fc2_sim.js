@@ -24,6 +24,7 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *                      review [<id>[,<id>...] | off] (line review from listen_practice/: only these units until each had a right
  *                      answer, then no card; no argument: how many are done)
  *                      tally [<id> | clear <id>] (right/wrong per unit) | bonus (Bonus Points) | tel [n] (last telemetry records)
+ *                      raise (pay 100 coins: the open card's negative score goes up by 1; not an answer)
  *                      theme [<key> | buy <key> | card <id> <key>|off | group <group id> <key>|off] (no argument: owned, chapter and marked
  *                      card themes) | particle <key> (Shop prices apply; a card's theme shows in card)
  *            also: path [n] (next n units of the Examples Critical Path)
@@ -348,6 +349,13 @@ function makeRunner(sim, logPath) {
 		'study-share'(n) {
 			if (n !== undefined) core.opts.studyShare = Number(n);
 			return `study cards: at least ${core.studyShare()} of every ${T.STUDY_WINDOW}`;
+		},
+		raise() {
+			const r = core.raiseScore();
+			if (!r) return 'nothing to raise (needs an unanswered card with a score below 0)';
+			if (r.blocked) return `raise blocked: needs ${T.RAISE_COST} coins`;
+			afterAction('raise');
+			return `${ko(r.id)}: score ${r.score} for ${r.cost} coins`;
 		},
 		retire(id) { const ok = core.retire(Number(id)); if (ok) afterAction(`retire ${id}`); return ok ? `retired ${ko(Number(id))}` : 'cannot retire (needs a retired shelf slot and ★★)'; },
 		unretire(id) { return core.unretire(Number(id)) ? `returned ${ko(Number(id))}` : 'not on the shelf'; },

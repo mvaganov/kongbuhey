@@ -28,7 +28,7 @@ const TIER_LABEL = ['Unknown', 'Recognized', 'Definition known', 'Known by defin
 const STATUS_LABEL = { new: '✨ New', learning: '🌱 Learning', growing: '🌿 Growing', ripe: '🌾 Ripe', wilted: '🥀 Wilted', dormant: '💤 Dormant' };
 const SHOP_TABS = { units: ['✨', 'Units'], upgrades: ['⬆', 'Upgrades'], themes: ['🎨', 'Themes'], particles: ['🎆', 'Particles'] };
 // themes.js and theme_view.js are missing when a phone has a stale cached index.html: the game runs in the default colours without them.
-const Themes = window.FC2Themes || null, ThemeView = window.FC2ThemeView || null;
+const Themes = window.FC2Themes || null, ThemeView = window.FC2ThemeView || null, RaiseView = window.FC2RaiseView || null;
 const SPEAK_MODES = [['none', "Don't speak"], ['front', 'When the front is shown'], ['back', 'When the back is shown'], ['both', 'Front and back']];
 const DEFAULT_OPTS = (window.FC2Controller && window.FC2Controller.DEFAULT_OPTS) || {};   // defined in controller.js (shared with tools/fc2_sim.js)
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -954,7 +954,7 @@ class FC2App {
 		if (!k) return '<div class="empty"><h2>Nothing to study yet</h2><p class="muted">Pull your first units in the Shop. The first pull is free.</p><button type="button" class="btn primary wide" data-act="tab" data-tab="shop">🛒 Open the Shop</button></div>';
 		const p = this.unitOf(k.id), cap = G.comboCap(this.g), combo = Math.min(s.combo, cap);
 		const mode = k.mode === 'trial' ? '<span class="mode m-trial">⚔ Trial</span>' : k.mode === 'harvest' ? `<span class="mode m-harvest">${STATUS_LABEL[k.st]} · ${T.HARVEST_PAY[p.tier]} 냥</span>`
-			: k.mode === 'learn' ? `<span class="mode m-learn">🌱 Learning ${p.score}/${T.ESTABLISHED}</span>` : '<span class="mode m-practice">Practice · nothing ripe</span>';
+			: k.mode === 'learn' ? (this.core.canRaise() ? `<button type="button" class="mode m-learn raise" data-act="raise" title="Raise the score by 1 for ${T.RAISE_COST} 냥">🌱 Learning ${p.score}/${T.ESTABLISHED}</button>` : `<span class="mode m-learn">🌱 Learning ${p.score}/${T.ESTABLISHED}</span>`) : '<span class="mode m-practice">Practice · nothing ripe</span>';
 		const pips = Array.from({ length: T.ROUND }, (_, i) => `<i class="${i < s.round.n ? 'on' + ((s.round.kinds || [])[i] ? ' study' : '') : ''}"></i>`).join('');
 		return `${this.core.review ? this.reviewBarHtml() : this.studyStripHtml()}<div class="playbar">${mode}<div class="pips">${pips}</div><span class="combo${combo >= cap ? ' max' : ''}" id="combo">x${combo}<small>+${Math.round(combo * T.COMBO_STEP * 100)}%</small></span></div>
 			<article class="card ${k.side} k-${k.mode}" id="card"${ThemeView ? ThemeView.cardAttr(this, k.id) : ''}>${this.cardHtml()}</article>`;
@@ -981,6 +981,8 @@ class FC2App {
 		el.classList.add('out');
 		setTimeout(swap, 140);
 	}
+
+	saveOpts() { ls.set(LS + 'opts', this.opts); }
 
 	score(v, el) {
 		const r = this.core.answerSelf(v);
@@ -1450,7 +1452,7 @@ class FC2App {
 			<section class="panel"><h2>Options</h2>${check('reverse', 'Test the Korean: show English on the front')}${check('reverseKnown', 'Once a unit is established (score 3+), show its English on the front')}
 				<label class="row">Speak the Korean unit ${select('speak', SPEAK_MODES, o.speak)}</label>
 				<label class="row">Example sentences per card ${select('count', [1, 2, 3, 4, 5, 6].map(n => [n, n]), o.count)}</label>
-				${check('onlyOwned', 'Build examples only from unlocked units')}<div class="btn-row"><button type="button" class="btn" data-act="names-open">Names in examples (씨)</button></div>${check('audioTrials', 'Listening trials (hear the Korean, pick the meaning)')}${check('sound', 'Sound effects')}${check('haptics', 'Vibration')}</section>
+				${check('onlyOwned', 'Build examples only from unlocked units')}<div class="btn-row"><button type="button" class="btn" data-act="names-open">Names in examples (씨)</button></div>${check('audioTrials', 'Listening trials (hear the Korean, pick the meaning)')}${check('raiseAsk', `Ask before paying ${T.RAISE_COST} 냥 to raise a negative score`)}${check('sound', 'Sound effects')}${check('haptics', 'Vibration')}</section>
 			<section class="panel"><h2>Data</h2><div class="btn-row"><button type="button" class="btn" data-act="flags-open">Flagged sentences (${this.flags.length})</button>
 				<button type="button" class="btn" data-act="backup-open">Backup / restore</button>
 				<button type="button" class="btn" data-act="recover-open">Recover progress</button>
@@ -1683,6 +1685,8 @@ class FC2App {
 			case 'recover-open': this.recoverOpen(); break;
 			case 'recover': this.recoverFrom(Number(el.dataset.i), el.dataset.game === '1'); break;
 			case 'review': this.core.queueNext(Number(el.dataset.id), true); this.card = null; this.closeModal(); this.go('play'); break;
+			case 'raise': if (RaiseView) RaiseView.tap(this); break;
+			case 'raise-ok': if (RaiseView) RaiseView.confirm(this); break;
 			case 'score': this.score(Number(el.dataset.v), el); break;
 			case 'choose': this.choose(Number(el.dataset.i), el); break;
 			case 'continue': if (this.card && this.card.done && !this.card.left) { this.card.left = true; this.advance(0); } break;

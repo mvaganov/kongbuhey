@@ -28,7 +28,7 @@ const Store = () => {
 };
 
 /** Options of a new player (Menu > Options). */
-const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, studyShare: T.STUDY_SHARE, cardThemes: true, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
+const DEFAULT_OPTS = { reverse: false, reverseKnown: true, studyOnly: false, studyShare: T.STUDY_SHARE, raiseAsk: true, cardThemes: true, speak: 'front', count: 3, onlyOwned: true, v: 2, sound: true, haptics: true, audioTrials: true, names: { off: [], custom: [] } };
 
 const defaultClock = () => {
 	const clock = { sec: () => Math.floor(clock.ms() / 1000), ms: () => Date.now() };
@@ -103,6 +103,25 @@ class FC2Core {
 		this.logEvent('tc', { u: id, r: t[0], w: t[1] });
 		this.persist.game();
 		return t;
+	}
+
+	/** Can the open card's score be raised for coins? Only a negative score, and only until the card is answered. */
+	canRaise() { const k = this.card; return Boolean(k && !k.done && this.unitOf(k.id).score < 0); }
+	/**
+	 * Pay T.RAISE_COST to add 1 to the open card's negative score, so the unit needs fewer right answers to leave the learning queue.
+	 * Not an answer: the tally, streak, combo, quests, XP, timestamps and card order stay as they are.
+	 * Returns { id, score, cost }, { blocked: 'coins' }, or null when there is nothing to raise.
+	 */
+	raiseScore() {
+		if (!this.canRaise()) return null;
+		const g = this.g, id = this.card.id, u = this.unitOf(id), cost = T.RAISE_COST;
+		if (g.coins < cost) return { blocked: 'coins' };
+		g.coins -= cost;
+		this.prog.set(id, { ...u, score: u.score + 1 });
+		this.logEvent('rs', { u: id, sc: u.score + 1 });
+		this.persist.unit(id);
+		this.persist.game();
+		return { id, score: u.score + 1, cost };
 	}
 
 	// ---------- whole-state operations ----------

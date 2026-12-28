@@ -241,6 +241,29 @@ test('study progress: solid units, today\'s gain, and the guaranteed share, also
 	}
 });
 
+test('raise a negative score for coins: only the score and the coins change, up to 0, never after the answer', () => {
+	const T = require('../fc2/game.js').T, s = sim.createSim({ seed: 8 }), core = s.core;
+	s.addCustomNames(); core.newGame(false);
+	const api = sim.makeRunner(s, null), id = core.pickCard().id, u = { score: -2, tier: 1, lastCorrect: 50, lastSeen: 60 };
+	assert.match(sim.runCommand(api, 'raise'), /nothing to raise/, 'a new unit (score 0) cannot be raised');
+	core.prog.set(id, u); core.g.coins = T.RAISE_COST * 2 + 50;
+	const rest = () => { const { coins: _coins, ...g } = core.g; return JSON.stringify([g, [...core.session.due], core.session.n, core.session.combo, core.session.round, core.tallyOf(id), core.card.id]); };
+	const before = rest();
+	assert.match(sim.runCommand(api, 'raise'), /score -1 for 100 coins/);
+	assert.deepStrictEqual([core.unitOf(id), core.g.coins], [{ ...u, score: -1 }, T.RAISE_COST + 50], 'one point, stars and timestamps kept');
+	assert.match(core.tel[core.tel.length - 1], /\trs\t.*sc=-1/);
+	sim.runCommand(api, 'raise');
+	assert.deepStrictEqual([core.unitOf(id).score, core.g.coins], [0, 50]);
+	assert.match(sim.runCommand(api, 'raise'), /nothing to raise/, 'it stops at 0');
+	assert.strictEqual(rest(), before, 'not an answer: tally, totals, XP, streak, quests, combo, round and queue unchanged');
+	core.prog.set(id, u);
+	assert.match(sim.runCommand(api, 'raise'), /raise blocked/);
+	assert.deepStrictEqual([core.unitOf(id).score, core.g.coins], [-2, 50], 'too few coins: nothing changes');
+	core.g.coins = 500; core.card.done = true;
+	assert.strictEqual(core.raiseScore(), null, 'an answered card cannot be raised');
+	assert.deepStrictEqual(allChecks(api), {});
+});
+
 test('several study groups at once (exam review): units of every ticked group unlocked, merged order, toggling one off', () => {
 	const s = sim.createSim({ seed: 9, opts: { study: 'off' } }), core = s.core;
 	s.addCustomNames(); core.newGame(false);

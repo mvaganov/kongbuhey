@@ -33,6 +33,7 @@ const T = {
 	TRIAL_TYPES: ['meaning', 'listen', 'recall'], TRIAL_CHOICES: [4, 6, 6],
 	XP: { answer: 5, harvest: 10, establish: 15, promote: 40 },
 	LEARN_GAP: { '-2': 3, '-1': 5, 0: 8, 1: 12, 2: 20 },   // cards until a learning card returns
+	RAISE_COST: 100,                      // coins to raise a negative score by 1 (FC2Core.raiseScore)
 	PULL_SIZE: 5, PULL_BASE: 40, PULL_STEP: 10, PULL_WINDOW: 8,
 	ROUND: 10, SWIFT_SEC: 6, SWIFT_BONUS: 0.2, COMBO_STEP: 0.02, COMBO_CAP: 25,
 	CRIT_BASE: 0.05, CRIT_MULT: 3, STREAK_STEP: 0.05, STREAK_CAP: 10, OFFLINE_CAP_H: 8,
