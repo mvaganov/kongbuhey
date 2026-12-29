@@ -62,6 +62,13 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	const low = all.flatMap(([k]) => { const v = vars(k); return PAIRS.filter(([a, b, min]) => contrast(v[a], v[b]) < min).map(([a, b, min]) => `${k}: ${a} on ${b} ${contrast(v[a], v[b]).toFixed(1)} < ${min}`); });
 	assert(!low.length, `text is readable in every theme${low.map(l => '\n    ' + l).join('')}`);
 }
+{ // right after a long wait: back to 0 at worst (it was as low as -6)
+	for (const tier of [0, 1, 2, 3]) for (const st of ['wilted', 'dormant']) {
+		const r = G.answer(est(tier, T.INTERVAL[tier] * 40, 4), 0, 1, NOW, st);
+		if (r.unit.score !== 0 || r.unit.lastCorrect !== NOW || !r.ev.lapsed || r.unit.tier !== tier) assert(false, `right on a long overdue card, tier ${tier}: ${JSON.stringify(r)}`);
+	}
+	assert(G.answer(est(1, T.INTERVAL[1] * 40, 4), 0, -1, NOW, 'dormant').unit.score === T.MIN_SCORE, 'a right answer on a long overdue card restarts it at 0; a wrong one still falls below');
+}
 { // wilt, recovery, dormancy
 	let r = G.answer(est(2, 72 * HOUR * 4), 0, -1, NOW, 'wilted');
 	assert(r.ev.demoted && r.unit.tier === 1, 'missing a wilted card costs a tier');
@@ -277,8 +284,23 @@ assert(G.decay(est(0, 5 * HOUR), NOW) === 0 && G.decay(est(0, 13 * HOUR), NOW) =
 	const st = S.progStats(rich);
 	assert(st.units === 4 && st.scored === 3 && st.established === 2 && st.stars === 3 && st.latest === 100, 'progStats counts scored, established and starred units');
 	const cur = new Map([[1, { score: 0, tier: 0, lastCorrect: 0, lastSeen: 0 }], [5, { score: 4, tier: 1, lastCorrect: 50, lastSeen: 50 }]]);
-	const b = S.bestOf(cur, { 1: [5, 2, 100, 100], 5: [2, 0, 10, 10], 9: [1, 0, 1, 1] }, id => id !== 9);
-	assert(b.prog.get(1).score === 5 && b.prog.get(1).tier === 2 && b.prog.get(5).score === 4 && !b.prog.has(9) && b.changed.join() === '1', 'bestOf restores lost units but never downgrades a more advanced one, and skips invalid ids');
+	const b = S.newestOf(cur, { 1: [5, 2, 100, 100], 5: [2, 0, 10, 10], 9: [1, 0, 1, 1] }, id => id !== 9);
+	assert(b.prog.get(1).score === 5 && b.prog.get(1).tier === 2 && b.prog.get(5).score === 4 && !b.prog.has(9) && b.changed.join() === '1', 'newestOf restores lost units, leaves newer ones alone, and skips invalid ids');
+	// The 2026-12-29 report: a restore put old high scores (and old dates) back over newer, lower ones.
+	const now = 1e6, day = 86400, old = new Map(), ids = Array.from({ length: 40 }, (_, i) => i + 1);
+	for (const i of ids) old.set(i, { score: 4, tier: 1, lastCorrect: now - 10 * day, lastSeen: now - 10 * day });
+	const snap = S.packProg(old), cur2 = new Map(old), stat = G.classify(cur2, ids, now);
+	for (const i of ids.slice(0, 20)) cur2.set(i, G.answer(cur2.get(i), 0, i % 2 ? 2 : -2, now, stat.get(i)).unit);
+	const back = S.newestOf(cur2, snap);
+	assert(back.changed.length === 0 && JSON.stringify([...back.prog]) === JSON.stringify([...cur2]), 'restoring an old copy with higher scores changes no unit answered since, right or wrong');
+	const wiped = new Map(ids.map(i => [i, { score: 0, tier: 0, lastCorrect: 0, lastSeen: now }]));
+	assert(S.newestOf(wiped, snap).changed.length === 40, 'a wiped unit that was only shown again still gets its progress back');
+	assert(S.newestOf(new Map(Object.entries(S.agePacked(snap, 3600)).map(([k, a]) => [Number(k), { score: a[0], tier: a[1], lastCorrect: a[2], lastSeen: a[3] }])), S.agePacked(snap, 3600)).changed.length === 0, '"Mature all" ages snapshots like the game, so they do not look newer');
+	const g = (answers, level, xp, owned, coins) => ({ totals: { answers }, level, xp, owned, coins, cos: { owned: ['a' + answers], theme: 't' + answers } });
+	const m1 = S.mergeGame(g(90, 150, 5, [1, 2, 3], 7), g(50, 148, 900, [1, 4], 99)), m2 = S.mergeGame(g(0, 1, 0, [1], 0), g(50, 148, 900, [1, 4], 99));
+	assert(m1.level === 150 && m1.xp === 5 && m1.coins === 7 && m1.owned.join() === '1,2,3,4' && m1.cos.theme === 't90' && m1.cos.owned.length === 2, 'restoring an older game keeps the level and coins, and adds unlocks');
+	assert(m2.level === 148 && m2.coins === 99 && m2.owned.join() === '1,4', 'restoring over a wiped game brings the game back');
+	assert(S.unpackRepair(S.packRepair({ units: { 3: [1, 0, 5, 5] }, owned: [3], level: 9 })).units[3][0] === 1 && S.unpackRepair('{"app":"kongbuhey-fc2"}') === null && S.unpackRepair('x') === null, 'a repair text is told apart from a backup');
 	let snaps = S.addSnapshot([], rich, 1000);
 	assert(snaps.length === 1 && S.addSnapshot(snaps, rich, 1000 + 60).length === 1, 'a snapshot is skipped when the last one is recent or identical');
 	snaps = S.addSnapshot(snaps, { 1: [1, 0, 5, 5] }, 1000 + 3600);

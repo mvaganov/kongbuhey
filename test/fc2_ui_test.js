@@ -663,6 +663,23 @@ const until = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now()
 		assert(hint && /8 scored/.test(hint.textContent) && !d3.querySelector('#dbg-badge'), 'the normal page shows a "Found saved progress" card when another copy has far more');
 		d3.querySelector('.hint-box [data-act="recover"]').dispatchEvent(new dom3.window.MouseEvent('click', { bubbles: true }));
 		assert(a3.unitOf(10).score === 5 && a3.unitOf(17).tier === 1 && !d3.querySelector('.hint-box') && JSON.parse(mem.get('kb.fc2.v1.prog'))[17][0] === 5, 'Restore it brings the units back, hides the card and saves them to the normal save');
+		// 2026-12-29: honest answers that lower scores must not make an older copy look like lost progress.
+		const day = 86400, t3 = a3.clock.sec(), ids3 = [...Array(8)].map((_, i) => 10 + i);
+		a3.snaps = [{ at: t3 - day, packed: Object.fromEntries(ids3.map(id => [id, [6, 1, t3 - 9 * day, t3 - 9 * day]])), game: { v: 1, level: 1, owned: [10], totals: { answers: 1 } } }];
+		for (const id of ids3) a3.prog.set(id, { score: -4, tier: 1, lastCorrect: t3, lastSeen: t3 });
+		a3.g.level = 9; a3.g.totals.answers = 50; a3.g.owned = [...new Set([...a3.g.owned, ...ids3])];
+		const owned3 = a3.g.owned.length;
+		a3.findRecoverable();
+		const noHint = a3.recoverHint === null, snapAt = a3.recSources.findIndex(r => r.src === 'snap');
+		a3.recoverFrom(snapAt, true);
+		assert(noHint && ids3.every(id => a3.unitOf(id).score === -4) && a3.g.level === 9 && a3.g.owned.length === owned3, 'no prompt for an old copy with higher scores, and even "+ game" from it undoes no answer, level or unlock');
+		assert(/\trc\t.*s=snap/.test(a3.core.tel.join('\n')), 'every restore is logged');
+		a3.matureAll(60); a3.findRecoverable();
+		assert(a3.recoverHint === null && /\tmt\t.*min=60/.test(a3.core.tel.join('\n')), '"Mature all" is logged and brings up no prompt');
+		a3.act('backup-open', d3.body);
+		d3.querySelector('#backup-text').value = dom3.window.FC2Store.packRepair({ units: { 10: [3, 1, t3 + 5, t3 + 5], 11: [9, 3, 5, 5] }, owned: [30], level: 12 });
+		a3.act('restore', d3.body);
+		assert(a3.unitOf(10).score === 3 && a3.unitOf(11).score === -4 && a3.g.owned.includes(30) && a3.g.level === 12 && JSON.parse(mem.get('kb.fc2.v1.prog'))[10][0] === 3, 'a repair text pasted into Backup / restore adds what was lost, keeps the rest, and is saved');
 		a3.go('menu');
 		assert(/Normal page/.test((d3.querySelector('#where-am-i') || {}).textContent || ''), 'the Menu says which page and URL you are on');
 

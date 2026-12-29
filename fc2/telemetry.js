@@ -21,6 +21,8 @@ const CODES = Object.freeze({
 	tc: 'tally cleared: u unit, r right, w wrong (before clearing)',
 	rs: 'negative score raised by 1 for coins: u unit, sc score after',
 	ro: 'round end: n cards, co coins, xp',
+	rc: 'saved progress restored: s source (db, mirror, snap, page, deck, backup, repair), n units changed, gm 1 = game too, l0/lv level before/after, o0/ow units unlocked before/after',
+	mt: 'cheat "Mature all": min minutes every date moved back, n units',
 	pu: 'pull: n units, pk pack (- = course order)',
 	tb: 'tab shown: t tab (map, play, study, shop, menu)',
 });

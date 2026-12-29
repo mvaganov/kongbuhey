@@ -182,8 +182,9 @@ async function main(argv) {
 	for (let i = 0; i < argv.length; i++) if (argv[i] === '--unit') flags.unit = Number(argv[++i]); else if (argv[i].startsWith('--')) flags[argv[i].slice(2)] = true; else args.push(argv[i]);
 	const [cmd = 'list', id, ...rest] = args;
 	if (cmd === 'pull') {
-		const r = await require('./fc2_telemetry.js').pull({ dbg: Boolean(flags.dbg) });
+		const Fetch = require('./fc2_telemetry.js'), r = await Fetch.pull({ dbg: Boolean(flags.dbg) });
 		console.log(`${r.reports} new report(s), ${r.added} new telemetry record(s)`);
+		for (const t of Fetch.pullNotes(r)) console.log(t);
 		console.log(listText(load(), false));
 	} else if (cmd === 'list') console.log(listText(load(), flags.all));
 	else if (cmd === 'show') { const d = load(); console.log(showText(d, find(d, id))); }

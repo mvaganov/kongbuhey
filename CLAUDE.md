@@ -74,6 +74,7 @@ statement. `test/cli_help_test.js` (in `node test.js --full`) finds CLIs by text
 - `tools/new_unit_samples.js`: 3 sample sentences per new unit; printed by `select.js` INSERT and `test.js` (units not in HEAD), off with `--no-samples`.
 - `tools/save_inspect.js`: fc2 save file (Backup / restore text) questions; `gen` replays the game's sentence generation.
 - `tools/fc2_telemetry.js`: fc2 player telemetry from Firebase (`pull`, needs owner credentials in `local/`), saved files (`import`), `summary`; cloud saves (`saves`, `save <id|name>`).
+- `tools/fc2_save_audit.js`: did a save lose progress? Compares it with telemetry (`check`) and makes a repair text for the phone (`repair`).
 - `tools/user_reports.js`: User Reports sent from fc2 (`pull`, `list`, `show`, `resolve`, `add`, `trust`); section "User Reports" below. `tools/report_watch.js`: notify-only watcher.
 - `tools/fc2_sim.js`: headless fc2 (same `fc2/controller.js`), seeded, simulated time. QA a game change here before asking the owner to play:
   `node tools/fc2_sim.js run --cards 200 --days 3 --policy mixed [--load save.json] [--save out.json]`, or `step --do "pull; card; answer 1"`.

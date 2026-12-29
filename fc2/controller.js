@@ -164,6 +164,27 @@ class FC2Core {
 		return { ids: [...data.prog.keys()], noteIds: Object.keys(data.notes).map(Number), flags: data.flags };
 	}
 
+	/**
+	 * Bring back progress from another copy (Menu > Recover progress, or a repair text). Per unit the newest answer wins (store.js
+	 * newestOf); level and unlocks never drop (mergeGame). from: { packed, game, owned, level, src }. Returns the ids that changed;
+	 * the caller persists them.
+	 */
+	recoverProgress({ packed, game = null, owned = [], level = 0, src = '-' }) {
+		const S = Store(), has = id => this.units.has(id), l0 = this.g.level, o0 = this.g.owned.length;
+		const r = S.newestOf(this.prog, packed, has);
+		this.prog = r.prog;
+		if (game) {
+			const blank = G.blankGame(this.clock.sec()), g = S.mergeGame(this.g, game);
+			this.g = { ...blank, ...g, cos: { ...blank.cos, ...g.cos }, totals: { ...blank.totals, ...g.totals } };
+		}
+		if (level > this.g.level) { this.g.level = level; this.g.xp = 0; }
+		G.ensureUnlocked(this.g, [...owned, ...r.changed.filter(id => this.unitOf(id).lastCorrect || this.unitOf(id).score)]);
+		this.g.owned = [...new Set(this.g.owned)].filter(has);
+		if (this.card && r.changed.includes(this.card.id)) this.card = null;   // its status was read from the old progress
+		this.logEvent('rc', { s: src, n: r.changed.length, gm: game ? 1 : '', l0, lv: this.g.level, o0, ow: this.g.owned.length });
+		return r.changed;
+	}
+
 	/** Leaving the Play screen ends the combo. */
 	pauseSession() { this.session.combo = 0; }
 	/** Show unit id next (Review now, or a tapped word in an example). first: ahead of anything already queued. */

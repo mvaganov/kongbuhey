@@ -33,8 +33,10 @@ function fakeServer(db) {
 			const claims = JSON.parse(Buffer.from(c.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString());
 			return ok && claims.iss === 'sa@kbh.iam' && /firebase\.database/.test(claims.scope) ? { ok: true, status: 200, json: async () => ({ access_token: 'tok1' }) } : { ok: false, status: 400, json: async () => ({ error: 'bad jwt' }) };
 		}
+		const del = init.method === 'DELETE';
 		const u = new URL(url), authed = u.searchParams.get('access_token') === 'tok1' || u.searchParams.get('auth') === 'secret1';
 		if (!authed) return { ok: false, status: 401, json: async () => ({ error: 'Permission denied' }) };
+		if (del) { const [n, k] = u.pathname.replace(/^\/|\.json$/g, '').split('/'); if (!k) throw new Error('DELETE of a whole node'); delete db.data[n][k]; return { ok: true, status: 200, json: async () => null }; }
 		const node = u.pathname.replace(/^\/|\.json$/g, ''), all = db.data[node] || {}, start = u.searchParams.get('startAt'), end = u.searchParams.get('endAt');
 		const out = Object.fromEntries(Object.entries(all).filter(([k]) => (!start || k >= JSON.parse(start)) && (!end || k <= JSON.parse(end))));
 		return { ok: true, status: 200, json: async () => out };
@@ -61,7 +63,7 @@ function fakeServer(db) {
 	db.data.fc2[K(2)] = Tel.payload(subB, { d: 'devB', at });
 	r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
 	assert(r.submissions === 1 && r.added === 2 && lines().length === 5, 'a second pull asks from the last key and adds only the new submission');
-	assert(new RegExp(`startAt=%22${K(1)}-%22`).test(srv.calls[srv.calls.length - 1].url), 'the incremental pull query starts right after the last pulled key');
+	assert(new RegExp(`startAt=%22${K(1)}-%22`).test(srv.calls.filter(c => /startAt/.test(c.url)).pop().url), 'the incremental pull query starts right after the last pulled key');
 	r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {} });
 	assert(r.submissions === 0 && r.added === 0, 'nothing new: nothing added');
 
@@ -88,7 +90,10 @@ function fakeServer(db) {
 	const all = await T.listSaves({ repo, fetchFn: srv.fetchFn, env: {} });
 	assert(all.length === 2 && all[0].id === 'mj0bbbbb02' && all[1].name === 'Mike' && all[1].lv === 3 && !('key' in all[0]), 'saves: every slot newest first, with name and level, never the owner key');
 	const got = await T.fetchSave('mike', { repo, fetchFn: srv.fetchFn, env: {} });
-	assert(got.save.id === 'mj0aaaaa01' && fs.readFileSync(got.file, 'utf8') === '{"save":"A"}' && /fc2_saves/.test(got.file), 'save <name>: a case-insensitive name match writes that backup text to local/fc2_saves/<id>.json');
+	assert(got.save.id === 'mj0aaaaa01' && fs.readFileSync(got.file, 'utf8') === '{"save":"A"}' && /fc2_saves.mj0aaaaa01_20261211T090000Z\.json$/.test(got.file), 'save <name>: a case-insensitive name match writes that backup text to local/fc2_saves/<id>_<upload time>.json');
+	db.data.saves.mj0aaaaa01 = C.payload({ key: 'k'.repeat(24), name: 'Mike' }, '{"save":"A2"}', { at: at + 60000 });
+	const got2 = await T.fetchSave('mike', { repo, fetchFn: srv.fetchFn, env: {} });
+	assert(got2.file !== got.file && fs.readFileSync(got.file, 'utf8') === '{"save":"A"}', 'a later upload is a new file: the earlier download stays');
 	let amb = null; try { await T.fetchSave('m', { repo, fetchFn: srv.fetchFn, env: {} }); } catch (e) { amb = e; }
 	assert(amb && /matches 2 saves/.test(amb.message), 'save <name> matching two slots asks for the id');
 	// User Reports share the inbox: pull hands them to tools/user_reports.js.
@@ -139,6 +144,36 @@ function fakeServer(db) {
 	const tokens = srv.calls.length; db.data.fc2 = {}; let refused = null;
 	try { await W.createWatcher({ repo, fetchFn: async () => ({ ok: false, status: 401, json: async () => ({}) }), env: {} }).check(); } catch (e) { refused = e; }
 	assert(refused && /401/.test(refused.message) && srv.calls.length === tokens, 'a refused read is an error the watcher can report');
+
+	// Size limit: the oldest submissions go, only once they are in records.tsv; reports, other phones and the newest one stay.
+	const big = (n, from) => Array.from({ length: n }, (_, i) => rec(from + i, 'an', { u: 5, m: 'l', v: 1, ms: 1000 }));
+	db.data.fc2 = { [K(3)]: R.payload(rep, { d: 'devC', b: 'b1' }) };
+	const sent = [0, 1, 2, 3].map(i => big(20, 1e5 + i * 1000)), one = Buffer.byteLength(JSON.stringify(Tel.payload(sent[0], { d: 'devC', at })));
+	sent.forEach((l, i) => { db.data.fc2[K(20 + i)] = Tel.payload(l, { d: 'devC', at }); });
+	const inDb = () => Object.keys(db.data.fc2).filter(k => db.data.fc2[k].d === 'devC' && db.data.fc2[k].tsv).length, before = lines().length;
+	let p = await T.prune({ repo, fetchFn: srv.fetchFn, env: {}, limit: one * 2.5 });
+	assert(p.deleted === 0 && p.kept === 3 && inDb() === 4, 'prune deletes nothing that was not pulled yet');
+	r = await T.pull({ repo, fetchFn: srv.fetchFn, env: {}, limit: one * 2.5 });
+	assert(r.added === 80 && r.pruned.deleted === 2 && inDb() === 2 && !(K(20) in db.data.fc2) && K(23) in db.data.fc2 && K(3) in db.data.fc2, 'a pull with new telemetry deletes the oldest beyond the limit; the report stays');
+	assert(lines().length === before + 80, 'records.tsv keeps all of it');
+	p = await T.prune({ repo, fetchFn: srv.fetchFn, env: {}, limit: 1, dryRun: true });
+	assert(p.deleted === 1 && inDb() === 2, '--dry-run deletes nothing, and the newest submission is never offered');
+	fs.writeFileSync(file, lines().filter(l => !l.includes(sent[2][7])).join('\n') + '\n');
+	p = await T.prune({ repo, fetchFn: srv.fetchFn, env: {}, limit: 1 });
+	assert(p.deleted === 0 && p.kept === 1 && inDb() === 2, 'a submission with a record missing from records.tsv is kept');
+
+	// tools/fc2_save_audit.js: a save rolled back to old scores is found from the log, and its repair text puts the answers back.
+	const A = require('../tools/fc2_save_audit.js'), St = require('../fc2/store.js');
+	const t0 = Math.floor(at / 1000), H = 3600, ev = (sec, code, f, s) => Tel.line((t0 + sec) * 1000, code, s, { ...f, dv: 'devA' });
+	const log = A.readRecords([ev(0, 'ss', { lv: 150, ow: 4 }, 's1'), ev(10, 'an', { u: 1, m: 'h', v: 2, sc: -6, ti: 1 }, 's1'), ev(20, 'an', { u: 2, m: 'l', v: -2, sc: -3, ti: 0 }, 's1'), ev(30, 'tt', { u: 3, ok: 1, ti: 1 }, 's1'), ev(40, 'an', { u: 4, m: 'h', v: 1, sc: 5, ti: 1 }, 's1'),
+		ev(5 * H, 'ss', { lv: 148, ow: 3 }, 's2'), ev(5 * H + 10, 'an', { u: 4, m: 'h', v: 1, sc: 5, ti: 1 }, 's2'), ev(9 * H, 'an', { u: 1, m: 'l', v: 1, sc: 1, ti: 1 }, 's3')].join('\n'));
+	const units = { 1: [4, 1, t0 - 9e5, t0 - 9e5], 2: [3, 0, t0 - 9e5, t0 - 9e5], 4: [5, 1, t0 + 5 * H + 10, t0 + 5 * H + 10] };
+	const bad3 = JSON.stringify({ app: St.BACKUP_APP, version: 1, game: { v: 1, level: 148, owned: [1, 2, 4] }, opts: {}, units, notes: {} }), au = A.audit(bad3, log, { at: t0 + 6 * H });
+	assert(au.lost.map(x => x.id).sort().join() === '1,2,3' && au.unowned.join() === '3' && au.early.length === 1 && au.early[0].id === 4 && au.drops.length === 2, `audit: overwritten answers, lost unlocks, early reviews and drops; answers after the save do not count (${JSON.stringify(au.lost.map(x => x.id))})`);
+	const fix = St.unpackRepair(A.repairText(au, [9, 8]));
+	assert(fix.units[1][0] === 0 && fix.units[2][0] === -3 && fix.units[2][2] === t0 - 9e5 && fix.units[3][1] === 2 && !(4 in fix.units) && fix.level === 150 && fix.owned.join() === '3', 'repair: the logged answers (a right one is never below 0), stars after a trial, the level and the unlocks');
+	const good = St.newestOf(new Map(Object.entries(units).map(([k, a]) => [Number(k), { score: a[0], tier: a[1], lastCorrect: a[2], lastSeen: a[3] }])), fix.units).prog;
+	assert(A.audit(JSON.stringify({ app: St.BACKUP_APP, version: 1, game: { v: 1, level: 150, owned: [1, 2, 3, 4] }, opts: {}, units: St.packProg(good), notes: {} }), log, { at: t0 + 6 * H }).lost.length === 0, 'after the repair nothing is missing');
 
 	fs.writeFileSync(path.join(repo, 'local', 'user_reports.json'), '{broken');
 	let broken = null; try { U.add(repo, 'x'); } catch (e) { broken = e; }

@@ -157,7 +157,7 @@ function answer(u, h, v, now, st) {
 	const d = decay(u, now);
 	if (v > 0) {
 		ev.recovered = Math.min(d, 2 * u.tier);
-		r.score = clamp(u.score - d + ev.recovered + v);
+		r.score = clamp(Math.max(0, u.score - d + ev.recovered + v));   // right after a long wait: starts over at 0 at worst, never below
 		r.lastCorrect = now;
 		if (r.score >= T.ESTABLISHED) {
 			ev.harvested = true;

@@ -547,6 +547,8 @@ class FC2App {
 			this.prog.set(id, { ...u, lastCorrect: u.lastCorrect ? u.lastCorrect - secs : 0, lastSeen: u.lastSeen ? u.lastSeen - secs : 0 });
 			ids.push(id);
 		}
+		if (window.FC2Store && this.snaps) { this.snaps = this.snaps.map(sn => ({ ...sn, packed: window.FC2Store.agePacked(sn.packed, secs) })); ls.set(LS + 'snaps', this.snaps); }
+		this.core.logEvent('mt', { min: Math.round(secs / 60), n: ids.length });
 		this.saveUnits(ids); this.save(); this.flush();
 		this.renderScreen(false);
 		this.toast(`Matured ${ids.length} units by ${minutes} min`);
@@ -1474,38 +1476,41 @@ class FC2App {
 	recoverySources() {
 		const St = window.FC2Store, out = [], ns = LS === 'kb.fc2.v1.' ? 'kb.fc2.dbg.' : 'kb.fc2.v1.', otherName = ns === 'kb.fc2.dbg.' ? 'the ?debug page' : 'the normal page';
 		if (!St) return out;
-		const add = (label, packed, at, game) => { if (packed && typeof packed === 'object' && Object.keys(packed).length) out.push({ label, packed, at, game, st: St.progStats(packed) }); };
+		const add = (src, label, packed, at, game) => { if (packed && typeof packed === 'object' && Object.keys(packed).length) out.push({ src, label, packed, at, game, st: St.progStats(packed), missing: St.newestOf(this.prog, packed, id => this.units.has(id)).changed.length }); };
 		const when = at => new Date(at * 1000).toLocaleString();
-		add('Unit database (this browser)', this.dbPacked);
-		add('This page\'s progress copy', ls.get(LS + 'prog', {}));
-		for (const sn of [...(this.snaps || [])].reverse()) add(`Automatic snapshot ${when(sn.at)}`, sn.packed, sn.at, sn.game);
-		add(`Save of ${otherName}`, ls.get(ns + 'prog', {}));
-		for (const sn of [...(ls.get(ns + 'snaps', []) || [])].reverse()) add(`Snapshot of ${otherName} ${when(sn.at)}`, sn.packed, sn.at, sn.game);
+		add('db', 'Unit database (this browser)', this.dbPacked);
+		add('mirror', 'This page\'s progress copy', ls.get(LS + 'prog', {}));
+		for (const sn of [...(this.snaps || [])].reverse()) add('snap', `Automatic snapshot ${when(sn.at)}`, sn.packed, sn.at, sn.game);
+		add('page', `Save of ${otherName}`, ls.get(ns + 'prog', {}));
+		for (const sn of [...(ls.get(ns + 'snaps', []) || [])].reverse()) add('page', `Snapshot of ${otherName} ${when(sn.at)}`, sn.packed, sn.at, sn.game);
 		const deck = ls.get(OLD + 'deck', null), stats = ls.get(OLD + 'stats', {}) || {};
 		if (deck && deck.scores) {
 			const packed = {};
 			for (const [k, raw] of (Array.isArray(deck.scores) ? deck.scores : Object.entries(deck.scores))) { const sc = Number(raw) || 0, st = stats[k] || {}; if (sc) packed[k] = [G.clamp(sc), 0, st.correct || 0, st.seen || st.correct || 0]; }
-			add('Old flashcards app (scores only)', packed);
+			add('deck', 'Old flashcards app (scores only)', packed);
 		}
 		return out;
 	}
 
-	/** On the real page: if a much richer saved copy exists elsewhere in this browser (the ?debug save, a snapshot), say so on the map. */
+	/**
+	 * On the real page: say so on the map when a copy in this browser holds answers this page lost (RECOVER_MIN units newer there, or blank
+	 * here). Lower scores alone are no sign of loss: overdue units drop below 0 in ordinary play. The old app counts only for an empty game.
+	 */
 	findRecoverable() {
 		this.recoverHint = null;
 		if (EPHEMERAL || !window.FC2Store) return;
 		const St = window.FC2Store;
 		this.recSources = this.recoverySources();
-		const cur = St.progStats(Object.fromEntries([...this.prog].map(([id, u]) => [id, [u.score, u.tier, u.lastCorrect, u.lastSeen]])));
+		const played = St.progStats(St.packProg(this.prog)).scored > 0, RECOVER_MIN = 5;
 		let best = -1;
-		this.recSources.forEach((r, i) => { if (r.st.scored >= cur.scored + 5 && (best < 0 || r.st.scored > this.recSources[best].st.scored)) best = i; });
+		this.recSources.forEach((r, i) => { if (r.missing >= RECOVER_MIN && !(r.src === 'deck' && played) && (best < 0 || r.missing > this.recSources[best].missing)) best = i; });
 		if (best >= 0) this.recoverHint = best;
 	}
 
 	recoverHintHtml() {
 		const r = this.recoverHint !== null && this.recoverHint !== undefined ? (this.recSources || [])[this.recoverHint] : null;
 		if (!r) return '';
-		return `<section class="panel hint-box"><b>💾 Found saved progress</b><p class="muted">${escapeHtml(r.label)}: ${r.st.scored} scored units, ${r.st.established} established, ${r.st.stars} stars${r.st.latest ? ', last activity ' + dur(this.clock.sec() - r.st.latest) + ' ago' : ''}. This page has fewer.</p>
+		return `<section class="panel hint-box"><b>💾 Found saved progress</b><p class="muted">${escapeHtml(r.label)}: ${r.st.scored} scored units, ${r.st.established} established, ${r.st.stars} stars${r.st.latest ? ', last activity ' + dur(this.clock.sec() - r.st.latest) + ' ago' : ''}. It has newer answers for ${r.missing} units than this page. Restoring keeps everything newer that is here.</p>
 			<div class="btn-row"><button type="button" class="btn primary" data-act="recover" data-i="${this.recoverHint}">Restore it</button>${r.game ? `<button type="button" class="btn" data-act="recover" data-i="${this.recoverHint}" data-game="1">Restore + game</button>` : ''}
 			<button type="button" class="btn" data-act="recover-open">See all copies</button></div></section>`;
 	}
@@ -1513,26 +1518,26 @@ class FC2App {
 	recoverOpen() {
 		this.recSources = this.recoverySources();
 		const now = this.clock.sec(), cur = window.FC2Store ? window.FC2Store.progStats(Object.fromEntries([...this.prog].map(([id, u]) => [id, [u.score, u.tier, u.lastCorrect, u.lastSeen]]))) : null;
-		const rows = this.recSources.map((r, i) => `<tr><td>${escapeHtml(r.label)}<br><span class="muted">${r.st.scored} scored · ${r.st.established} established · ${r.st.stars} stars · last activity ${r.st.latest ? dur(now - r.st.latest) + ' ago' : 'unknown'}</span></td>
+		const rows = this.recSources.map((r, i) => `<tr><td>${escapeHtml(r.label)}<br><span class="muted">${r.st.scored} scored · ${r.st.established} established · ${r.st.stars} stars · last activity ${r.st.latest ? dur(now - r.st.latest) + ' ago' : 'unknown'} · <b>${r.missing ? `${r.missing} newer than here` : 'nothing newer'}</b></span></td>
 			<td><button type="button" class="btn" data-act="recover" data-i="${i}">Restore</button>${r.game ? `<button type="button" class="btn" data-act="recover" data-i="${i}" data-game="1">+ game</button>` : ''}</td></tr>`).join('');
 		this.openModal('Recover progress', `<p class="muted">Now: ${cur ? `${cur.scored} scored · ${cur.established} established · ${cur.stars} stars` : 'unavailable (store.js missing: reload the page)'}.${EPHEMERAL ? ' <b>This is the ?debug page: it never saves. Open the normal page to recover.</b>' : ''}</p>
-			${rows ? `<table class="kv recover">${rows}</table><p class="muted">Restore keeps the more advanced copy of each unit (stars, then score, then newer) and never lowers a unit you have now.</p>` : '<p>No saved progress was found in this browser. Use 🛠 Edit values on a unit in the Map to set values by hand.</p>'}`);
+			${rows ? `<table class="kv recover">${rows}</table><p class="muted">Restore takes a unit only when its last answer is newer in that copy, or missing here. "+ game" also brings back coins and unlocks from a later game; your level and unlocked units never go down.</p>` : '<p>No saved progress was found in this browser. Use 🛠 Edit values on a unit in the Map to set values by hand.</p>'}`);
 	}
 
 	recoverFrom(i, withGame = false) {
 		const src = (this.recSources || [])[i], St = window.FC2Store;
 		if (!src || !St) return;
-		const r = St.bestOf(this.prog, src.packed, id => this.units.has(id));
-		this.prog = r.prog;
-		if (withGame && src.game) {   // snapshots from this version on also hold the game (coins, level, unlocks, upgrades): replace the current one
-			const blank = G.blankGame(this.clock.sec());
-			this.g = { ...blank, ...src.game, cos: { ...blank.cos, ...src.game.cos }, totals: { ...blank.totals, ...src.game.totals } };
-			this.g.owned = this.g.owned.filter(id => this.units.has(id));
-		}
-		for (const id of r.changed) { this.saveUnit(id); if (this.unitOf(id).score > 0 && !this.g.owned.includes(id)) this.g.owned.push(id); }
-		this.save(); this.flush(); this.updateHud(); this.findRecoverable(); this.render();
+		const changed = this.recovered({ packed: src.packed, game: withGame ? src.game : null, src: src.src });
 		if (!this.modalHidden()) this.recoverOpen();
-		this.toast(r.changed.length ? `Restored ${r.changed.length} units` : 'Nothing to restore: you already have this or better');
+		this.toast(changed.length ? `Restored ${changed.length} units` : 'Nothing to restore: you already have this or better');
+	}
+
+	/** FC2Core.recoverProgress, saved and shown. Returns the changed ids. */
+	recovered(from) {
+		const changed = this.core.recoverProgress(from);
+		this.saveUnits(changed);
+		this.save(); this.flush(); this.updateHud(); this.findRecoverable(); this.render();
+		return changed;
 	}
 
 	/** Writes everything now and reads it back to prove it stuck: game, session, progress copy, snapshots, and every unit in the database. */
@@ -1576,7 +1581,14 @@ class FC2App {
 	restore() {
 		const msg = this.$('#backup-msg');
 		try {
-			const r = this.core.loadBackup(this.$('#backup-text').value);
+			const text = this.$('#backup-text').value, fix = window.FC2Store && window.FC2Store.unpackRepair ? window.FC2Store.unpackRepair(text) : null;
+			if (fix) {   // a repair text only adds what was lost
+				const o0 = this.g.owned.length, n = this.recovered({ packed: fix.units, owned: fix.owned, level: fix.level, src: 'repair' }).length;
+				this.closeModal(); this.toast(`Repaired ${n} units, ${this.g.owned.length - o0} unlocked again`);
+				return;
+			}
+			const l0 = this.g.level, o0 = this.g.owned.length, r = this.core.loadBackup(text);
+			this.core.logEvent('rc', { s: 'backup', n: r.ids.length, gm: 1, l0, lv: this.g.level, o0, ow: this.g.owned.length });
 			if (r.flags) this.flags = r.flags;   // older backups carried flags; newer ones leave yours alone
 			for (const id of r.ids) this.saveUnit(id);
 			for (const id of r.noteIds) this.saveCell(id, 'notes', this.notes[id]);

@@ -5,13 +5,17 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *
  *   node tools/fc2_telemetry.js pull [--dbg]     download new submissions from the Firebase Realtime Database (--dbg: the ?debug
  *                                                page's fc2_dbg/ instead of fc2/); prints what was added.
- *                                                User Reports in the same inbox go to tools/user_reports.js
+ *                                                User Reports in the same inbox go to tools/user_reports.js. New telemetry in
+ *                                                it triggers prune (below)
+ *   node tools/fc2_telemetry.js prune [--dbg] [--dry-run]  keep at most 500 KB of telemetry per phone in the database: delete the
+ *                                                oldest submissions beyond that (--dry-run: only say which)
  *   node tools/fc2_telemetry.js import <file.tsv> a file saved by Menu > Data > "Save as a file instead"
  *   node tools/fc2_telemetry.js summary [--dbg]  per device: days, sessions, cards, right %, think time, quizzes passed
  *   node tools/fc2_telemetry.js saves [--dbg]    cloud saves (Menu > Data > Cloud save, fc2/cloudsave.js): id, upload time, level,
  *                                                units, size, the player's optional name; newest first
- *   node tools/fc2_telemetry.js save <id|name> [--dbg]  one save's backup text -> local/fc2_saves/<id>.json (a name matches as a
- *                                                case-insensitive substring and must pick one slot)
+ *   node tools/fc2_telemetry.js save <id|name> [--dbg]  one save's backup text -> local/fc2_saves/<id>_<upload time>.json, so
+ *                                                earlier downloads stay (a name matches as a case-insensitive substring and
+ *                                                must pick one slot). What it lost: tools/fc2_save_audit.js
  *
  * Storage (local/ is gitignored): local/fc2_telemetry/records.tsv (records_dbg.tsv for --dbg), one record per line in the app's
  * shape plus dv=<device label>; duplicates (a file imported and also submitted) are skipped. state.json keeps the last pulled
@@ -23,7 +27,10 @@ if (typeof require === 'function' && typeof module !== 'undefined' && require.ma
  *     (or the downloaded file as named, local/<project>-firebase-adminsdk-<id>.json)
  *                                         (signed here with node:crypto, exchanged for a 1-hour access token; no dependency)
  *   FIREBASE_DB_SECRET in local/keys.env  Project settings > Service accounts > Database secrets (legacy, still works)
- * Nothing is deleted from the database: clear it in the Firebase console when you want to.
+ *
+ * Submissions add up in the database (a phone can only add, never change or delete), so the limit is applied here, with those
+ * credentials. prune deletes only submissions already pulled whose every record is in records.tsv, never a phone's newest one, a User
+ * Report or a cloud save. records.tsv itself is never shortened: after a prune it is the ONLY copy of the older history.
  */
 'use strict';
 if (process.argv.includes('--help') || process.argv.includes('-h')) require('./cli_help.js').exitWithHeaderHelp(__filename);
@@ -91,10 +98,11 @@ function pushKeyAt(ms) { let t = Math.floor(ms), s = ''; for (let i = 0; i < 8; 
 /** The form of a key made by the database. The app only posts, so an entry under any other key was put there by hand. */
 const isPushKey = k => /^-[-0-9A-Z_a-z]{19}$/.test(k);
 /** Download submissions newer than the last pulled key into records(.dbg).tsv. User Reports among them go to
- * tools/user_reports.js. Returns { submissions, added, reports, lastKey }. */
-async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL, auth = null, now = Date.now() } = {}) {
+ * tools/user_reports.js. New telemetry triggers prune. Returns { submissions, added, reports, lastKey, pruned (prune's result, or null),
+ * pruneError }. */
+async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL, auth = null, now = Date.now(), limit = KEEP_BYTES } = {}) {
 	const node = dbg ? 'fc2_dbg' : 'fc2', stateFile = path.join(dirOf(repo), 'state.json'), state = readJson(stateFile, {});
-	const q = new URLSearchParams(auth || await authParam(repo, fetchFn, env));
+	const cred = auth || await authParam(repo, fetchFn, env), q = new URLSearchParams(cred);
 	const last = (state.lastKey || {})[node];
 	// From just after the last key (so the last entry is not downloaded again) to tomorrow: anyone can add an entry under a key of their
 	// choice, and one from the far future would otherwise become the last key and hide every later entry.
@@ -111,7 +119,9 @@ async function pull({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env 
 		fs.mkdirSync(dirOf(repo), { recursive: true });
 		fs.writeFileSync(stateFile, JSON.stringify({ ...state, lastKey: { ...(state.lastKey || {}), [node]: keys[keys.length - 1] } }, null, 1));
 	}
-	return { submissions: keys.length, added, reports, lastKey: keys.length ? keys[keys.length - 1] : last || null };
+	let pruned = null, pruneError = null;
+	if (keys.some(k => data[k] && data[k].tsv)) try { pruned = await prune({ repo, dbg, fetchFn, env, url, auth: cred, limit }); } catch (e) { pruneError = e; }   // the pull itself is done
+	return { submissions: keys.length, added, reports, lastKey: keys.length ? keys[keys.length - 1] : last || null, pruned, pruneError };
 }
 /** A saved .tsv (header "# fc2 telemetry v1\tdevice=..."): its records into records.tsv. Returns { records, added }. */
 function importFile(file, { repo = ROOT, dbg = false } = {}) {
@@ -120,6 +130,53 @@ function importFile(file, { repo = ROOT, dbg = false } = {}) {
 	const m = head.match(/\tdevice=([^\t]*)/), lines = toStored(text, m ? m[1] : '-');
 	return { records: lines.length, added: appendNew(repo, dbg, lines) };
 }
+
+// ---------------------------------------------------------------- prune
+/** Telemetry kept per phone in the database: two to three weeks of heavy play (~30 KB a day); 2000 phones fit the free 1 GB. */
+const KEEP_BYTES = 500 * 1024;
+/**
+ * Delete each phone's oldest submissions while it has more than `limit` bytes. Returns { devices: { d: { n, bytes, drop: [{ key, at, bytes }] } },
+ * deleted, freed, kept: submissions over the limit that were not safe to delete }.
+ */
+async function prune({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch, env = process.env, url = Tel.DB_URL, auth = null, limit = KEEP_BYTES, dryRun = false } = {}) {
+	const node = dbg ? 'fc2_dbg' : 'fc2', q = new URLSearchParams(auth || await authParam(repo, fetchFn, env));
+	const res = await fetchFn(`${url}/${node}.json?${q}`);
+	if (!res.ok) throw new Error(`the database answered ${res.status}`);
+	const data = (await res.json()) || {}, last = (readJson(path.join(dirOf(repo), 'state.json'), {}).lastKey || {})[node] || '', have = new Set(readLines(recordsFile(repo, dbg)));
+	const by = new Map(), out = { devices: {}, deleted: 0, freed: 0, kept: 0 };
+	for (const key of Object.keys(data).filter(isPushKey).sort((a, b) => (a < b ? -1 : 1))) {
+		const s = data[key];
+		if (!s || s.kind === 'report' || typeof s.tsv !== 'string' || !s.tsv) continue;
+		const d = String(s.d || '-');
+		if (!by.has(d)) by.set(d, []);
+		by.get(d).push({ key, at: String(s.at || ''), bytes: Buffer.byteLength(JSON.stringify(s)), safe: key <= last && toStored(s.tsv, s.d).every(l => have.has(l)) });
+	}
+	for (const [d, subs] of by) {
+		const total = subs.reduce((n, s) => n + s.bytes, 0), drop = [];
+		let left = total;
+		for (const s of subs.slice(0, -1)) {   // oldest first; the newest always stays
+			if (left <= limit) break;
+			if (!s.safe) { out.kept++; continue; }
+			drop.push(s); left -= s.bytes;
+		}
+		out.devices[d] = { n: subs.length, bytes: total, drop };
+		for (const s of drop) {
+			if (!dryRun) {
+				const r = await fetchFn(`${url}/${node}/${s.key}.json?${q}`, { method: 'DELETE' });
+				if (!r.ok) throw new Error(`could not delete submission ${s.key}: the database answered ${r.status}`);
+			}
+			out.deleted++; out.freed += s.bytes;
+		}
+	}
+	return out;
+}
+const kb = n => `${Math.round(n / 1024)} KB`;
+function pruneText(r, dryRun = false) {
+	return [...Object.entries(r.devices).map(([d, x]) => `${d}: ${x.n} submission(s), ${kb(x.bytes)} of ${kb(KEEP_BYTES)} in the database${x.drop.length ? `; ${dryRun ? 'would delete' : 'deleted'} the oldest ${x.drop.length} (${kb(x.drop.reduce((n, s) => n + s.bytes, 0))}, sent ${x.drop[0].at.slice(0, 10)} to ${x.drop[x.drop.length - 1].at.slice(0, 10)}; kept in records.tsv)` : ''}`),
+		...(r.kept ? [`${r.kept} submission(s) over the limit kept: not in records.tsv yet (run pull)`] : [])].join('\n') || 'no telemetry in the database';
+}
+/** What a pull's size check did, as lines to print (none when nothing was deleted). */
+const pullNotes = r => [...(r.pruned && r.pruned.deleted ? [pruneText(r.pruned)] : []), ...(r.pruneError ? [`the size check failed (nothing is lost; it runs again with the next submission): ${r.pruneError.message}`] : [])];
 
 // ---------------------------------------------------------------- summary
 const median = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
@@ -159,13 +216,15 @@ async function listSaves({ repo = ROOT, dbg = false, fetchFn = globalThis.fetch,
 	return Object.entries(data).map(([id, s]) => ({ id, name: s.name || '', at: s.at || '', lv: s.lv, ow: s.ow, b: s.b || '-', bytes: String(s.data || '').length, data: String(s.data || '') }))
 		.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
 }
-/** One save by id, or by name (case-insensitive substring; must match one slot) -> local/fc2_saves/<id>.json. Returns { save, file }. */
+/** One save by id, or by name (case-insensitive substring; must match one slot) -> local/fc2_saves/<id>_<upload time>.json (a slot holds only
+ * the last upload, so each download is kept). Returns { save, file }. */
 async function fetchSave(which, opts = {}) {
 	const repo = opts.repo || ROOT, all = await listSaves(opts), w = String(which).toLowerCase();
 	const hits = all.filter(s => s.id === which).concat(all.filter(s => s.id !== which && s.name.toLowerCase().includes(w)));
 	if (!hits.length) throw new Error(`no save with id or name "${which}" (list them: node tools/fc2_telemetry.js saves)`);
 	if (hits.length > 1 && hits[0].id !== which) throw new Error(`"${which}" matches ${hits.length} saves: ${hits.map(s => `${s.id} (${s.name})`).join(', ')}; give the id`);
-	const save = hits[0], dir = path.join(repo, 'local', 'fc2_saves'), file = path.join(dir, `${save.id}${opts.dbg ? '_dbg' : ''}.json`);
+	const save = hits[0], at = new Date(save.at), when = (Number.isNaN(at.getTime()) ? new Date() : at).toISOString().replace(/[-:]|\.\d+/g, '');
+	const dir = path.join(repo, 'local', 'fc2_saves'), file = path.join(dir, `${save.id}_${when}${opts.dbg ? '_dbg' : ''}.json`);
 	fs.mkdirSync(dir, { recursive: true });
 	fs.writeFileSync(file, save.data);
 	return { save, file };
@@ -176,6 +235,10 @@ async function main(argv) {
 	if (cmd === 'pull') {
 		const r = await pull({ dbg });
 		console.log(`${r.submissions} new submission(s), ${r.added} new record(s) -> ${path.relative(ROOT, recordsFile(ROOT, dbg))}${r.reports ? `; ${r.reports} new user report(s): node tools/user_reports.js` : ''}`);
+		for (const t of pullNotes(r)) console.log(t);
+	} else if (cmd === 'prune') {
+		const dryRun = rest.includes('--dry-run');
+		console.log(pruneText(await prune({ dbg, dryRun }), dryRun));
 	} else if (cmd === 'import') {
 		if (!args[0]) throw new Error('import needs a file: node tools/fc2_telemetry.js import <file.tsv>');
 		const r = importFile(args[0], { dbg });
@@ -188,8 +251,8 @@ async function main(argv) {
 		if (!args[0]) throw new Error('save needs an id or name: node tools/fc2_telemetry.js save <id|name> [--dbg]');
 		const r = await fetchSave(args[0], { dbg });
 		console.log(`${r.save.id} ${r.save.name ? `(${r.save.name}) ` : ''}uploaded ${r.save.at} -> ${path.relative(ROOT, r.file)}\n  load it: Menu > Data > Backup / restore (paste), or node tools/save_inspect.js summary ${path.relative(ROOT, r.file)}`);
-	} else { console.log('usage: node tools/fc2_telemetry.js pull|import <file>|summary|saves|save <id|name> [--dbg] (details: --help)'); if (cmd) process.exitCode = 1; }
+	} else { console.log('usage: node tools/fc2_telemetry.js pull|prune [--dry-run]|import <file>|summary|saves|save <id|name> [--dbg] (details: --help)'); if (cmd) process.exitCode = 1; }
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(e => { console.error(String(e && e.message || e)); process.exitCode = 1; });
-module.exports = { pushKeyAt, isPushKey, pull, importFile, summarize, summaryText, toStored, authParam, serviceAccountToken, recordsFile, listSaves, fetchSave };
+module.exports = { pushKeyAt, isPushKey, pull, prune, pullNotes, KEEP_BYTES, importFile, summarize, summaryText, toStored, authParam, serviceAccountToken, recordsFile, listSaves, fetchSave };

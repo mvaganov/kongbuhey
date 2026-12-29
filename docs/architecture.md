@@ -286,14 +286,16 @@ Rules that keep them exact:
   `tools/agent_log.js`), session = one page load (the clock in base 36, no random draw). `FC2Core.logEvent` writes the records
   (`core.tel`): `ss` session start (build, device, level, unlocked, study ids), `an` self-score (unit, mode l/h/p, score, ms on the card,
   score and stars after), `tt` trial (type, ok, ms, chosen unit), `sq` sentence quiz (ok, reverse, ms in the quiz, verified template
-  id, units credited, Bonus Points), `tc` tally cleared, `rs` score raised for coins, `ro` round end, `pu` pull, `tb` tab shown; `FC2Telemetry.CODES` is the single
+  id, units credited, Bonus Points), `tc` tally cleared, `rs` score raised for coins, `rc` progress restored, `mt` "Mature all", `ro` round end, `pu` pull, `tb` tab shown; `FC2Telemetry.CODES` is the single
   source. Ids and codes only, never sentence text (textbook). The app keeps them in localStorage (`<ns>tel`, newest 10000 (~700 KB), written with
   the game save) and Menu > Data > Submit telemetry POSTs them to the owner's Firebase Realtime Database by REST (no SDK; `fc2/` from a
   real page, `fc2_dbg/` from a ?debug page), then drops them; on failure it offers a .tsv download (header line + records). The database's
   access rules (the owner's, since 2026-12-11; checked live 2026-12-29, no expiry; a refused write answers 401):
   anyone may add a new entry under `fc2/` or `fc2_dbg/` (shape and size validated), nobody may read or change one. `tools/fc2_telemetry.js` reads them back with owner credentials that bypass the rules (a service account key, signed
   with node:crypto, or a legacy database secret, both in `local/`) into `local/fc2_telemetry/records.tsv` (+ `dv=<device>`),
-  incrementally by push key, skipping duplicates; `import` takes a saved file, `summary` reports per device.
+  incrementally by push key, skipping duplicates; `import` takes a saved file, `summary` reports per device. Submissions add up in the
+  database; a phone cannot delete there, so a pull that brought new telemetry runs `prune`: at most 500 KB per phone, oldest submissions first,
+  only ones already in `records.tsv` (which keeps everything and is then the only copy).
   Enforced: `fc2_game_test` (format, submit with a fake fetch), `fc2_sim_test` (records per answer, no Hangul), scene `telemetry`,
   `fc2_telemetry_test` (the tool against a fake database).
 - **Cloud save** (2026-12-11, `fc2/cloudsave.js`): Menu > Data > Cloud save PUTs the Backup / restore text to `saves/<id>` in the
@@ -302,7 +304,7 @@ Rules that keep them exact:
   upload and kept in localStorage `<ns>cloud`, outside the backup (a restored backup on another phone gets its own slot). Ownership
   is enforced by the database rules, not the app: a write is accepted only when the slot is new or carries the slot's key, and
   nobody can read, so the key stays secret. Losing localStorage loses the key: the old slot stays, the phone gets a new one.
-  `tools/fc2_telemetry.js saves` lists slots (never keys), `save <id|name>` writes one to `local/fc2_saves/<id>.json`.
+  `tools/fc2_telemetry.js saves` lists slots (never keys), `save <id|name>` writes one to `local/fc2_saves/<id>_<upload time>.json`.
   Enforced: `fc2_game_test` (id, key, payload, PUT with a fake fetch), scene `cloud-save`, `fc2_telemetry_test` (saves, save).
 - **No nursery cap** (2026-12-01): pulls are limited by coins only; units in learning are not capped (the class sets the pace).
   So reviews cannot starve: `nextCard` interleaves a due review (units outside the study groups first; wilted, ripe, dormant) every `T.REVIEW_EVERY` (4)
@@ -406,7 +408,15 @@ Rules that keep them exact:
   2. A localStorage mirror (`kb.fc2.v1.prog`) of the same progress, merged on load (`FC2Store.mergeProg`: newer timestamp wins; database
      records missing progress columns are healed from the mirror). Never written when `store.js` is missing or the progress is empty.
      Writes are debounced; `flush()` runs on pagehide/visibilitychange.
+     The mirror and the database are written together, so "newer wins" only matters when one of them failed.
   3. Rolling snapshots (6, richest pinned, with game state) and the session (combo, round, learning queue; restored if < 3 h old).
+  **Invariant: the newest answer of a unit wins, never the higher score** (`FC2Store.newestOf`; `mergeGame` for the game: more answers = later,
+  level and unlocks never drop). Honest answers lower scores, so "higher" is not "better saved". Until 2026-12-29 restores kept the higher
+  star and score, and the Map prompt counted units above 0: overdue units falling below 0 brought it up in ordinary play, and accepting it put old
+  scores and dates back over new answers (one player: 62 units, 250 unlocks). The prompt now needs 5 units with answers this page lacks.
+  Everything that brings back progress goes through `FC2Core.recoverProgress`, which logs `rc`; "Mature all" ages the snapshots and logs `mt`.
+  Suspected loss: `tools/fc2_save_audit.js check` (save against telemetry), `repair` makes a short text for Menu > Backup / restore.
+  Enforced: `fc2_game_test` (newestOf, mergeGame), `fc2_ui_test` (prompt, + game, repair text), `fc2_telemetry_test` (audit, repair).
   Menu > Data has Recover progress (every source with counts), Force save (write + read back + report) and backup/restore.
 - **`?debug` pages never save** (`EPHEMERAL`): scenes replace the whole game, and a debug page that saved wiped real progress once.
   Tests use `?debug&persist`. Enforced: fc2 UI test "debug pages never save".
