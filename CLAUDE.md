@@ -174,5 +174,5 @@ Deterministic checks (ESLint rules, `test.js` stages, hooks, golden fixtures) ar
 The owner is cost-conscious, and that is why he invests in learning good agentic-development habits: a habit fixed once is
 cheaper than the same mistake repeated across sessions. Spending a few tokens to point out a costly pattern is worth it.
 When finishing a task, end with **Workflow note:** one or two sentences naming something concrete that cost time or caused a wrong turn
-(an ambiguous request, a misleading doc, a missing check, a confusing file or folder name) and the specific change that would prevent it.
+(an ambiguous request, a misleading doc, a missing check, a confusing file or folder name, a bugfix that deserves to be more durably folded into architecture) and the specific change that would prevent it.
 Be direct; skip the note when there is nothing real to say. Propose larger changes (restructuring, new checks, process) as a short plan.
