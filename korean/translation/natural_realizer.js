@@ -505,7 +505,7 @@ function realizeNaturalClause(clause, ast, isSubordinate = false) {
 
 		// Special case: 있다 / 없다
 		if (!isAction && (vKo === "있다" || vKo === "없다")) {
-			const isNegExist = vKo === "없다" || polarity === K.NEGATIVE;
+			const isNegExist = (vKo === "없다" && !npiSaysNot) || polarity === K.NEGATIVE;   // "was not at all present": one "not"
 			if (objectParts.length > 0) {
 				// Possession ("The student has a book")
 				const haveV = tense === K.PAST

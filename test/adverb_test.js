@@ -490,7 +490,8 @@ for (const npi of npiList) {
 	const D = require('../data/data.js');
 	const idOf = ko => D.KR_EN_languageUnits.find(u => u[D.DATA_SCHEMA.Korean] === ko)[D.DATA_SCHEMA.Id];
 	for (const ko of ['전혀', '별로']) {
-		const xs = Array.from(gen(idOf(ko), 8, {})).filter(x => x.ko.includes(ko));
+		// many draws: 전혀 + 없다 is rare (8 sentences missed it until new units moved the draw, 2027-01-02)
+		const xs = [0, 1, 2, 3, 4, 5].flatMap(seed => Array.from(gen(idOf(ko), 30, { seed }))).filter(x => x.ko.includes(ko));
 		const bad = xs.filter(x => /\bnot not\b/.test(x.enNatural || ''));
 		assert(xs.length > 0 && bad.length === 0, `${ko}: no doubled "not" in natural English (${xs.length} sentences)`, bad.slice(0, 2).map(x => x.enNatural).join(' | '));
 	}

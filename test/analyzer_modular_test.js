@@ -596,6 +596,16 @@ check("Sentence-final bare -아/어 is the informal ending (#1113); a connective
 	assert.deepStrictEqual(wrong, [], 'template slots ending a sentence with -아/어 tagged #459');
 });
 
+check("인터넷 사기 (scam) is the noun, any other 사기 stays 사다 + -기; 생활비 and 주로 are whole words", () => {
+	const words = s => require('../korean/analyzer/index.js').analyzePassage(s, 't').knownVocab.map(x => x.unit[1]);
+	assert.ok(words('인터넷 사기가 많아요.').includes('인터넷 사기'));
+	const buy = words('모자를 사기 전에 써 봐요.');
+	assert.ok(buy.includes('사다') && !buy.some(w => /사기/.test(w)), buy.join());
+	assert.ok(words('이번 달 생활비가 부족해요.').includes('생활비'));
+	assert.ok(words('저는 주로 버스를 타요.').includes('주로'));
+	assert.ok(!words('다음 주로 바꿨어요.').includes('주로'), 'next week + -(으)로');
+});
+
 console.log("\n======================================================");
 console.log(`RESULTS: ${passedTests}/${totalTests} tests passed, ${failedTests} failed.`);
 console.log("======================================================");
